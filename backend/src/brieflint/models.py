@@ -1,0 +1,131 @@
+"""API contract (SPEC §6). Shared by the API and the CLI.
+
+Mirror of addin/src/api/types.ts: change both together.
+"""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+# --- Enumerations -------------------------------------------------------------
+
+Location = Literal["body", "footnote"]
+Depth = Literal["fast", "full"]
+CitationKind = Literal["full", "short", "id", "supra", "statute", "other"]
+Verdict = Literal["verified", "warning", "problem", "unverifiable", "not_checked"]
+CheckName = Literal["existence", "metadata", "quote", "proposition", "pinpoint"]
+FindingStatus = Literal["pass", "fail", "unknown"]
+Stage = Literal["deterministic", "nli", "llm"]
+
+MAX_REQUEST_CHARS = 200_000
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+# --- POST /checks ---------------------------------------------------------------
+
+
+class Paragraph(_Model):
+    id: str
+    text: str
+    location: Location = "body"
+
+
+class CheckOptions(_Model):
+    depth: Depth = "full"
+    privacy_mode: bool = False
+
+
+class CheckRequest(_Model):
+    paragraphs: list[Paragraph]
+    options: CheckOptions = Field(default_factory=CheckOptions)
+
+
+class CheckAccepted(_Model):
+    check_id: str
+    citation_count: int
+
+
+# --- Citation result object -------------------------------------------------------
+
+
+class Evidence(_Model):
+    snippet: str = ""
+    source_url: str = ""
+    # Only evidence.py may set this to True, after string-verifying the snippet.
+    verified: bool = False
+
+
+class Finding(_Model):
+    check: CheckName
+    status: FindingStatus
+    summary: str
+    evidence: Evidence | None = None
+    stage: Stage = "deterministic"
+    confidence: float = Field(default=0.0, ge=0.0, le=1.0)
+
+
+class ResolvedCase(_Model):
+    cluster_id: int
+    case_name: str = ""
+    court: str = ""
+    date_filed: str = ""
+    url: str = ""
+
+
+class CitationResult(_Model):
+    id: str
+    paragraph_id: str
+    matched_text: str
+    full_text: str
+    kind: CitationKind
+    resolves_to: str | None = None
+    resolved: ResolvedCase | None = None
+    verdict: Verdict
+    findings: list[Finding] = Field(default_factory=list)
+
+
+# --- SSE event payloads (GET /checks/{id}/events) ---------------------------------
+
+
+class ProgressEvent(_Model):
+    done: int
+    total: int
+
+
+class BudgetEvent(_Model):
+    courtlistener_remaining: int | None
+    degraded: bool
+
+
+class CheckSummary(_Model):
+    """Payload of the `done` event."""
+
+    citations: int
+    verified: int = 0
+    problems: int = 0
+    warnings: int = 0
+    unverifiable: int = 0
+    not_checked: int = 0
+    footnotes_checked: bool = False
+
+
+class ErrorEvent(_Model):
+    message: str
+
+
+# --- GET /health, GET /budget ------------------------------------------------------
+
+
+class Health(_Model):
+    status: Literal["ok"] = "ok"
+    version: str
+
+
+class Budget(_Model):
+    courtlistener_remaining: int | None
+    degraded: bool
