@@ -40,6 +40,54 @@ Do not commit anything under `data/`.
   - 2 "not found" outside the well-covered reporters (D10-P2);
   - 4 year or partial-name differences.
 
+## M3 diagnostics: quote checking (C3) live sample
+
+**This is a rough signal, not a headline number.** It covers 20 checked misquotes and 51 checked clean quotes from `aux_train` (D3), so one quote moves recall by 5 points. M5 reports C3 on the eval split.
+
+- `m3_c3_sample_plan.py` (offline): picks 19 misquote rows whose misquote can be checked (the quote is attached to a cite whose full cite is in the excerpt) and 20 clean rows that contain quotation marks. Seeds are 20261216 and 20261215. It cut misquote rows until the cost estimate was at most 60 requests. Output: `reports/m3_c3_sample_plan.json`.
+- `m3_c3_sample_run.py` (live, hard cap of 60 requests): the full pipeline. Output: `reports/m3_c3_sample.json`, which keeps row numbers and quote offsets but no text. Responses are cached, so a rerun is free except for the cases that the cap cut off.
+- Run on 2026-12-15 with the D14 thresholds unchanged: **60 requests** (2 Citation Lookup, 51 opinions, 7 retries after 429s). The cap cut off 4 clean quotes.
+
+How often misquotes can be checked at all: of the 127 misquotes in `aux_train`, **68 (53.5%) can't be checked because the excerpt cuts off the full cite** (a short cite with nothing to resolve to). 45 can be checked, 8 have no owning cite, 5 have an ambiguous owner and 1 isn't in quotation marks.
+
+| Misquotes (23 in the sample) | count |
+|---|---|
+| problem | 4 |
+| warning | 16 |
+| pass | 0 |
+| unknown: no owning citation / case not resolved | 2 / 1 |
+
+All 20 checked misquotes were flagged. Every diff shows the dataset's word swaps (for example, "trier"→"finder" and "unexpected"→"unanticipated"). Most are warnings rather than problems because one or two swapped words keep the match score at 80 or above (D14).
+
+| Clean quotes (152 in the sample) | count |
+|---|---|
+| pass | 41 |
+| warning | 6 |
+| problem | 4 |
+| unknown: no owning citation | 50 |
+| unknown: full cite cut from the excerpt | 33 |
+| unknown: case not resolved (C1) | 8 |
+| unknown: owned by a statute or other non-case cite | 4 |
+| unknown: checking limit reached | 4 |
+| unknown: too short / owner ambiguous | 1 / 1 |
+
+The 10 clean-quote alarms, one by one (D7-style guard):
+
+| Row (line) | Result | Cause | Whose error |
+|---|---|---|---|
+| 335 | problem | The quote comes from the record ("(App. at 202 n.3)", in a footnote merged into the text), but it was attached to Freeman | Brieflint: owner (D15) |
+| 226 | problem | The quote comes from the PSR ("the PSR … noted that"), but it was attached to the case cited after the next quote | Brieflint: owner (D15) |
+| 74 | problem | The quote comes from the district court's order (cited "A12."), but it was attached to the preceding case | Brieflint: owner (D15) |
+| 277 | problem | "Id." was resolved to Mullane, which is cited only inside a "(quoting in part …)" parenthetical, instead of Freeman | Brieflint: Id. resolution |
+| 335 | warning | `th[is] [declaratory] claim[]`: empty brackets (letters removed) weren't treated as an alteration | Brieflint: brackets (D14) |
+| 206 | warning | `produce[s]`: a bracketed suffix wasn't treated as an alteration | Brieflint: brackets (D14) |
+| 247 | warning | "benefitted" vs "benefited": a spelling variant | Brieflint: arguably a pass with a note |
+| 122 | warning | Bostic: the brief drops "to be" from "is to be performed", with no ellipsis | The brief (correct catch) |
+| 109 | warning | Elkind: the brief puts "not" inside the quotation marks; the opinion doesn't have it there | The brief (correct catch) |
+| 300 | warning | Doe v. A Corp.: the brief adds "his" ("adjudication of his rights") | The brief (correct catch) |
+
+**All 4 clean-quote problems are Brieflint false alarms**, and these must be fixed before M5. 3 of the 6 warnings are real misquotes in the source briefs. No thresholds were changed based on this run; the fixes are proposed in DECISIONS.
+
 ## Dataset notes: labelling errors we found
 
 These citations are labelled clean in LePhantomCite, but they are mistakes in the source brief. Brieflint flags them correctly, so they are **not** counted as false positives (`KNOWN_LABEL_ERRORS` in `m1_clean_breakdown.py`). They should be reported to the dataset authors, as their README asks.
