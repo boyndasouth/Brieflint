@@ -29,7 +29,7 @@ from brieflint.models import Paragraph
 from brieflint.quote_spans import attach_quotes
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from m1_reporter_probe import core, prep_text  # noqa: E402
+from m1_reporter_probe import core, prep_text
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "eval" / "data" / "lephantomcite" / "aux_train.jsonl"
