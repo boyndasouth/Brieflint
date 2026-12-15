@@ -42,51 +42,62 @@ Do not commit anything under `data/`.
 
 ## M3 diagnostics: quote checking (C3) live sample
 
-**This is a rough signal, not a headline number.** It covers 20 checked misquotes and 51 checked clean quotes from `aux_train` (D3), so one quote moves recall by 5 points. M5 reports C3 on the eval split.
+**This is a rough signal, not a headline number.** It covers about 20 checked misquotes and about 50 checked clean quotes from `aux_train` (D3), so one quote moves misquote recall by 5 points. M5 reports C3 on the eval split.
 
 - `m3_c3_sample_plan.py` (offline): picks 19 misquote rows whose misquote can be checked (the quote is attached to a cite whose full cite is in the excerpt) and 20 clean rows that contain quotation marks. Seeds are 20261216 and 20261215. It cut misquote rows until the cost estimate was at most 60 requests. Output: `reports/m3_c3_sample_plan.json`.
-- `m3_c3_sample_run.py` (live, hard cap of 60 requests): the full pipeline. Output: `reports/m3_c3_sample.json`, which keeps row numbers and quote offsets but no text. Responses are cached, so a rerun is free except for the cases that the cap cut off.
-- Run on 2026-12-15 with the D14 thresholds unchanged: **60 requests** (2 Citation Lookup, 51 opinions, 7 retries after 429s). The cap cut off 4 clean quotes.
+- `m3_c3_sample_run.py` (live, with a hard request cap): the full pipeline. The reports keep row numbers and quote offsets, never the text. Responses are cached, so a rerun costs only what isn't cached yet.
+  - **v1** (`reports/m3_c3_sample_v1.json`, M3 code before D17/D18): **60 requests** (2 Citation Lookup, 51 opinions, 7 retries after 429s). The cap cut off 4 cases.
+  - **v2** (`reports/m3_c3_sample.json`, with D17/D18 and the limiter fix): replayed from the cache, plus **4 live requests** for the cases v1 skipped. 0 × 429.
+- The D14 thresholds are unchanged in both runs.
 
 How often misquotes can be checked at all: of the 127 misquotes in `aux_train`, **68 (53.5%) can't be checked because the excerpt cuts off the full cite** (a short cite with nothing to resolve to). 45 can be checked, 8 have no owning cite, 5 have an ambiguous owner and 1 isn't in quotation marks.
 
-| Misquotes (23 in the sample) | count |
-|---|---|
-| problem | 4 |
-| warning | 16 |
-| pass | 0 |
-| unknown: no owning citation / case not resolved | 2 / 1 |
+| Misquotes | v1 | v2 |
+|---|---|---|
+| quotes in the sample | 23 | 23 |
+| checked | 20 | 19 |
+| problem | 4 | 4 |
+| warning | 16 | 15 |
+| pass | 0 | 0 |
+| unknown: no owning citation | 2 | 3 |
+| unknown: case not resolved (C1) | 1 | 1 |
 
-All 20 checked misquotes were flagged. Every diff shows the dataset's word swaps (for example, "trier"→"finder" and "unexpected"→"unanticipated"). Most are warnings rather than problems because one or two swapped words keep the match score at 80 or above (D14).
+In v1 and v2, every checked misquote was flagged, and each diff shows the dataset's word swaps (for example, "trier"→"finder"). Most are warnings rather than problems because one or two swapped words keep the score at 80 or above; this is revisited at M5. The one misquote lost in v2 (row 335) is next to a footnote that the dataset text splices into the middle of the sentence ("2 As the district court held, … (App. at 202 n.3)"). Because of that, D17's record rule treats the quote as the record's, even though "Freeman, 56 F.3d at 1400" follows it directly.
 
-| Clean quotes (152 in the sample) | count |
-|---|---|
-| pass | 41 |
-| warning | 6 |
-| problem | 4 |
-| unknown: no owning citation | 50 |
-| unknown: full cite cut from the excerpt | 33 |
-| unknown: case not resolved (C1) | 8 |
-| unknown: owned by a statute or other non-case cite | 4 |
-| unknown: checking limit reached | 4 |
-| unknown: too short / owner ambiguous | 1 / 1 |
+| Clean quotes | v1 | v2 |
+|---|---|---|
+| quotes in the sample | 152 | 154 |
+| checked | 51 | 45 |
+| pass | 41 | 41 |
+| warning | 6 | 4 |
+| **problem** | **4** | **0** |
+| unknown: no owning citation (incl. record sources, D17) | 50 | 69 |
+| unknown: full cite cut from the excerpt | 33 | 28 |
+| unknown: case not resolved (C1) | 8 | 6 |
+| unknown: owned by a statute or other non-case cite | 4 | 4 |
+| unknown: checking limit reached | 4 | 0 |
+| unknown: too short / owner ambiguous | 1 / 1 | 1 / 1 |
 
-The 10 clean-quote alarms, one by one (D7-style guard):
+"Clean" means the owning cite is labelled clean. D17 changes some owners, so the count moves from 152 to 154.
 
-| Row (line) | Result | Cause | Whose error |
-|---|---|---|---|
-| 335 | problem | The quote comes from the record ("(App. at 202 n.3)", in a footnote merged into the text), but it was attached to Freeman | Brieflint: owner (D15) |
-| 226 | problem | The quote comes from the PSR ("the PSR … noted that"), but it was attached to the case cited after the next quote | Brieflint: owner (D15) |
-| 74 | problem | The quote comes from the district court's order (cited "A12."), but it was attached to the preceding case | Brieflint: owner (D15) |
-| 277 | problem | "Id." was resolved to Mullane, which is cited only inside a "(quoting in part …)" parenthetical, instead of Freeman | Brieflint: Id. resolution |
-| 335 | warning | `th[is] [declaratory] claim[]`: empty brackets (letters removed) weren't treated as an alteration | Brieflint: brackets (D14) |
-| 206 | warning | `produce[s]`: a bracketed suffix wasn't treated as an alteration | Brieflint: brackets (D14) |
-| 247 | warning | "benefitted" vs "benefited": a spelling variant | Brieflint: arguably a pass with a note |
-| 122 | warning | Bostic: the brief drops "to be" from "is to be performed", with no ellipsis | The brief (correct catch) |
-| 109 | warning | Elkind: the brief puts "not" inside the quotation marks; the opinion doesn't have it there | The brief (correct catch) |
-| 300 | warning | Doe v. A Corp.: the brief adds "his" ("adjudication of his rights") | The brief (correct catch) |
+Clean-quote alarms, one by one (D7-style guard):
 
-**All 4 clean-quote problems are Brieflint false alarms**, and these must be fixed before M5. 3 of the 6 warnings are real misquotes in the source briefs. No thresholds were changed based on this run. The fixes are proposed for a decision and not yet built.
+| Row (line) | v1 | v2 | Cause | Whose error |
+|---|---|---|---|---|
+| 335 | problem | none (record) | The quote comes from the record ("(App. at 202 n.3)") | Brieflint, fixed by D17 item 1 |
+| 226 | problem | none (no owner) | A PSR quote, then a second quote, then the case cite | Brieflint, fixed by D17 items 1–2 |
+| 74 | problem | none (no owner) | "Id. Here, the District Court found that …" (record: "A12.") | Brieflint, fixed by D17 items 1 and 3 |
+| 277 | problem | none (passes against Freeman) | "Id." after "(quoting in part Mullane …)" was resolved to Mullane | Brieflint, fixed by D17 item 4 |
+| 266 | (cap reached) | none (record) | "Id." refers back to "Br. App’x 23", a record cite | Brieflint, fixed by D17 item 1 (found in the v2 replay) |
+| 335 | warning | pass | `th[is] [declaratory] claim[]` | Brieflint, fixed by D18 item 1 |
+| 206 | warning | pass | `produce[s]` | Brieflint, fixed by D18 item 1 |
+| 247 | warning | pass, with a note | "benefitted" vs "benefited" | Brieflint, fixed by D18 item 2 |
+| 122 | warning | warning | Bostic: the brief drops "to be" from "is to be performed", with no ellipsis | The brief (a correct catch) |
+| 109 | warning | warning | Elkind: the brief puts "not" inside the quotation marks | The brief (a correct catch) |
+| 300 | warning | warning | Doe v. A Corp.: the brief adds "his" | The brief (a correct catch) |
+| 114 | (cap reached) | warning | Apple: "would [have] been lost", but the opinion says "would be lost", so the unbracketed "been" is changed | The brief (a correct catch) |
+
+**v2 has 0 false alarms on clean quotes.** The 4 warnings are real differences in the source briefs. These rows are labelled clean in LePhantomCite, which labels hallucinated quotes, not small slips like these.
 
 ## Dataset notes: labelling errors we found
 
