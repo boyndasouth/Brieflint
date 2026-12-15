@@ -42,3 +42,31 @@ def test_missing_file_is_an_error(tmp_path, capsys):
 def test_requires_command():
     with pytest.raises(SystemExit):
         main([])
+
+
+def test_fixture3_prints_the_quote_diff(capsys, monkeypatch):
+    """M3 exit check, CLI side: the altered quote is a problem and the diff is printed."""
+    from conftest import mock_recorded_lookup, mock_recorded_opinions
+
+    monkeypatch.setenv("COURTLISTENER_TOKEN", "test-token")
+    with respx.mock(assert_all_called=False) as router:
+        mock_recorded_lookup(router, "altered_excerpt")
+        mock_recorded_opinions(router)
+        code = main(["check", str(FIXTURES / "altered_excerpt.txt"), "--no-cache"])
+    out = capsys.readouterr().out
+    assert code == 1
+    assert "PROBLEM       Quote not found in opinion." in out
+    assert '  Brief:   "Incorrect legal statements are sanctionable under Rule 11(b)(2)' in out
+    assert "  Changes: Incorrect legal statements are {+not+} sanctionable" in out
+    assert "  Link:    https://www.courtlistener.com/opinion/783938/" in out
+    assert "Diff: [-words-] only in the brief, {+words+} only in the opinion." in out
+    assert "9 citations · 8 verified · 1 problems · 0 warnings" in out
+
+
+def test_summary_line_counts_quotes_over_the_limit():
+    from brieflint.cli import summary_line
+
+    assert summary_line([], quotes_over_limit=3).endswith(
+        " · 3 quotes not checked (checking limit)"
+    )
+    assert "checking limit" not in summary_line([])
