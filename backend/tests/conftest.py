@@ -95,3 +95,31 @@ def mock_recorded_lookup(router: respx.MockRouter, fixture_stem: str) -> respx.R
         return httpx.Response(e["status_code"], json=e["json"], headers=headers)
 
     return router.post(LOOKUP_URL).mock(side_effect=handler)
+
+
+def recorded_llm(*stems: str):
+    """A `complete` that replays recorded judge responses (scripts/record_llm.py), matched on a
+    hash of the prompt. An unrecorded prompt fails loudly. `.calls` lists (model, key) per call."""
+    import hashlib
+
+    by_key: dict[str, dict] = {}
+    for stem in stems:
+        path = RECORDED / "llm" / f"{stem}.json"
+        if not path.exists():
+            pytest.skip(f"{path.name} not recorded yet: run scripts/record_llm.py (see README)")
+        for e in json.loads(path.read_text(encoding="utf-8"))["exchanges"]:
+            by_key[e["key"]] = e
+    calls: list[tuple[str, str]] = []
+
+    async def complete(model, msgs, fmt):
+        key = hashlib.sha256(
+            json.dumps(msgs, sort_keys=True, ensure_ascii=False).encode()
+        ).hexdigest()
+        calls.append((model, key))
+        e = by_key.get(key)
+        if e is None or not model.startswith(e["provider"]):
+            raise AssertionError(f"No recorded {model} response for this prompt")
+        return e["response"]
+
+    complete.calls = calls
+    return complete

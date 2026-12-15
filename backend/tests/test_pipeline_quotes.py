@@ -127,11 +127,20 @@ async def test_budget_exhausted_marks_quotes_unverifiable_and_degraded():
     assert result.budget_degraded is True and result.quotes_over_limit == 1
 
 
-async def test_fast_depth_fetches_nothing():
+async def test_existence_depth_fetches_nothing():
+    """The eval-only C1/C2 depth (D19 item 1) keeps the M1 numbers comparable."""
     text = (FIXTURES / "clean_excerpt.txt").read_text(encoding="utf-8")
-    result, route = await run(paragraphs_from_text(text), depth="fast")
+    result, route = await run(paragraphs_from_text(text), depth="existence")
     assert route.call_count == 0 and result.quotes_checked == 0
     assert all(f.check != "quote" for r in result.results for f in r.findings)
+
+
+async def test_fast_depth_is_c1_to_c3():
+    """D19: depth=fast checks quotes but not propositions."""
+    text = (FIXTURES / "clean_excerpt.txt").read_text(encoding="utf-8")
+    result, route = await run(paragraphs_from_text(text), depth="fast")
+    assert route.call_count == 5 and result.quotes_checked == 8
+    assert all(f.check != "proposition" for r in result.results for f in r.findings)
 
 
 async def test_signal_before_cite_is_ambiguous_and_fetches_nothing():

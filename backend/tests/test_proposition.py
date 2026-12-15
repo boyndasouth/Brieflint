@@ -135,7 +135,9 @@ async def test_not_addressed_with_zero_key_term_hits_is_a_problem(opinions, groq
     assert decide("full", [o]) == "problem"
     terms = {t.term: t.hits for t in o.finding.proposition.key_terms}
     assert terms == {"award attorney": 0, "attorney fee": 0, "prevailing party": 0, "claim fail": 0}
-    assert o.finding.evidence is None  # nothing from the opinion is quoted for "not addressed"
+    # The evidence is the verified absence of the key terms; no opinion passage is quoted.
+    assert o.finding.evidence.verified and "None found" in o.finding.evidence.snippet
+    assert o.finding.proposition.passage_text == ""
 
 
 async def test_not_addressed_stays_a_warning_otherwise(opinions, groq, monkeypatch):

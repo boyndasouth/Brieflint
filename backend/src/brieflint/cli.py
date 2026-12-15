@@ -19,11 +19,19 @@ from pathlib import Path
 from brieflint import __version__
 from brieflint.cache import open_cache
 from brieflint.courtlistener import DEFAULT_BASE_URL, CourtListener
+from brieflint.evidence import strip_unverified
 from brieflint.extract import paragraphs_from_text
 from brieflint.models import CitationResult, Depth, Finding
+from brieflint.nli import get_nli
 from brieflint.pipeline import CheckRun, run_check
 from brieflint.ratelimit import Budget, LimitConfig
 from brieflint.verdict import summarize
+
+PROPOSITIONS_UNAVAILABLE = (
+    "Note: propositions weren't checked: this machine has neither the comparison model "
+    "(uv sync --extra nli) nor an AI review key (GROQ_API_KEY), or privacy mode is on without "
+    "the comparison model."
+)
 
 DISCLAIMER = (
     "Not legal advice. Brieflint is not a citator: it does not tell you whether a case is "
@@ -143,18 +151,28 @@ def render_table(results: list[CitationResult]) -> str:
     return "\n".join(lines)
 
 
-def summary_line(results: list[CitationResult], *, quotes_over_limit: int = 0) -> str:
-    s = summarize(results, quotes_over_limit=quotes_over_limit)
+def summary_line(
+    results: list[CitationResult], *, quotes_over_limit: int = 0, propositions_over_limit: int = 0
+) -> str:
+    s = summarize(
+        results,
+        quotes_over_limit=quotes_over_limit,
+        propositions_over_limit=propositions_over_limit,
+    )
     line = (
         f"{s.citations} citations · {s.verified} verified · {s.problems} problems · "
         f"{s.warnings} warnings · {s.unverifiable} unverifiable · {s.not_checked} not checked"
     )
     if s.quotes_over_limit:
         line += f" · {s.quotes_over_limit} quotes not checked (checking limit)"
+    if s.propositions_over_limit:
+        line += f" · {s.propositions_over_limit} propositions not checked (checking limit)"
     return line
 
 
-async def _check(text: str, *, offline: bool, use_cache: bool, depth: Depth) -> CheckRun:
+async def _check(
+    text: str, *, offline: bool, use_cache: bool, depth: Depth, privacy_mode: bool = False
+) -> CheckRun:
     token = "" if offline else os.environ.get("COURTLISTENER_TOKEN", "").strip()
     cache = open_cache(enabled=use_cache)
     cl = None
@@ -162,7 +180,14 @@ async def _check(text: str, *, offline: bool, use_cache: bool, depth: Depth) -> 
         base_url = os.environ.get("COURTLISTENER_BASE_URL", "").strip() or DEFAULT_BASE_URL
         cl = CourtListener(token, Budget(LimitConfig.from_env()), base_url=base_url)
     try:
-        return await run_check(paragraphs_from_text(text), cl=cl, cache=cache, depth=depth)
+        return await run_check(
+            paragraphs_from_text(text),
+            cl=cl,
+            cache=cache,
+            depth=depth,
+            privacy_mode=privacy_mode,
+            nli=get_nli() if depth == "full" else None,
+        )
     finally:
         await cache.close()
         if cl is not None:
@@ -183,22 +208,39 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Can't read {args.path}: {exc}", file=sys.stderr)
         return 2
     load_env()
-    if args.depth == "full":
-        print("Note: proposition checks arrive in a later version.", file=sys.stderr)
     run = asyncio.run(
-        _check(text, offline=args.offline, use_cache=not args.no_cache, depth=args.depth)
+        _check(
+            text,
+            offline=args.offline,
+            use_cache=not args.no_cache,
+            depth=args.depth,
+            privacy_mode=args.privacy_mode,
+        )
     )
     results = run.results
+    strip_unverified(results)
+    if run.propositions_unavailable:
+        print(PROPOSITIONS_UNAVAILABLE, file=sys.stderr)
     if args.json:
         payload = {
             "citations": [r.model_dump() for r in results],
-            "summary": summarize(results, quotes_over_limit=run.quotes_over_limit).model_dump(),
+            "summary": summarize(
+                results,
+                quotes_over_limit=run.quotes_over_limit,
+                propositions_over_limit=run.propositions_over_limit,
+            ).model_dump(),
         }
         print(json.dumps(payload, indent=2, ensure_ascii=False))
     else:
         print(render_table(results))
         print()
-        print(summary_line(results, quotes_over_limit=run.quotes_over_limit))
+        print(
+            summary_line(
+                results,
+                quotes_over_limit=run.quotes_over_limit,
+                propositions_over_limit=run.propositions_over_limit,
+            )
+        )
         if run.budget_degraded:
             print("Checking limit reached for some citations. Try again later.")
         print(DISCLAIMER)

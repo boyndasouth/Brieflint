@@ -34,7 +34,7 @@ LABELS: tuple[Label, ...] = ("supports", "contradicts", "not_addressed")
 Downgrade = Literal["bad_passage_id", "evidence_unverified", "bad_output", "provider_error"]
 
 DEFAULT_GROQ_MODEL = "groq/openai/gpt-oss-120b"
-DEFAULT_GEMINI_MODEL = "gemini/gemini-2.5-flash-lite"
+DEFAULT_GEMINI_MODEL = "gemini/gemini-3.5-flash-lite"
 TIMEOUT_S = 45.0
 NO_PASSAGE = "none"
 

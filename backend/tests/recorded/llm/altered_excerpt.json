@@ -1,0 +1,149 @@
+{
+ "note": "Recorded live by scripts/record_llm.py. Keyed by a hash of the prompt messages (claim + passages); the prompt itself is not stored.",
+ "exchanges": [
+  {
+   "key": "6ddef92b692adf9ac475eb697c122d4d3306986d82ac57be50b6afe5b8582ce0",
+   "provider": "groq",
+   "model": "groq/openai/gpt-oss-120b",
+   "response": {
+    "choices": [
+     {
+      "message": {
+       "content": "{\"label\":\"supports\",\"passage_id\":\"P1\",\"evidence_quote\":\"when, as here, the court issues sanctions sua sponte without offering the offender the opportunity to withdraw the offending submission, our “review is more exacting than under the ordinary abuse-of-discretion standard,”\",\"rationale\":\"P1 directly states that appellate review is more exacting in sua sponte sanction cases lacking a withdrawal opportunity, matching the statement.\"}"
+      }
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 1451,
+     "completion_tokens": 296
+    }
+   }
+  },
+  {
+   "key": "4fe39a856190d571ee2f3c701a7fffaa62be67cc986bf116904a21fd8186d7ee",
+   "provider": "groq",
+   "model": "groq/openai/gpt-oss-120b",
+   "response": {
+    "choices": [
+     {
+      "message": {
+       "content": "{\"label\":\"supports\",\"passage_id\":\"P1\",\"evidence_quote\":\"Rather sanctionable “legal contentions” must not be “warranted by existing law or by a nonfrivolous argument for the extension, modification, or reversal of existing law or the establishment of new law.”\",\"rationale\":\"P1 directly defines sanctionable legal contentions using the same language as the statement, confirming it.\"}"
+      }
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 1230,
+     "completion_tokens": 299
+    }
+   }
+  },
+  {
+   "key": "be180dd5275db38a37c9642d1cc58fa1b2d58c6501625ed8d553c8c2c1044a40",
+   "provider": "groq",
+   "model": "groq/openai/gpt-oss-120b",
+   "response": {
+    "choices": [
+     {
+      "message": {
+       "content": "{\"label\":\"not_addressed\",\"passage_id\":\"none\",\"evidence_quote\":\"\",\"rationale\":\"None of the cited passages discuss the award of attorney's fees. They focus on sanctions, Rule 11 findings, and the merits of the claim, but do not address fee awards to prevailing parties.\"}"
+      }
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 1379,
+     "completion_tokens": 190
+    }
+   }
+  },
+  {
+   "key": "f270b8c16874ffee32e1295615f501230af03070089b0d123f9d9725ca8d285c",
+   "provider": "groq",
+   "model": "groq/openai/gpt-oss-120b",
+   "response": {
+    "choices": [
+     {
+      "message": {
+       "content": "{\"label\":\"supports\",\"passage_id\":\"P1\",\"evidence_quote\":\"In considering a statute enacted for the protection of the government, we need not interpret a term from the same standpoint from which the question would be considered if the word ... were used in a state statute enacted for the protection of ordinary property rights of individuals.\",\"rationale\":\"The passage explicitly states that a statute protecting the government is not read the same way as one protecting private property, directly matching the statement.\"}"
+      }
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 1494,
+     "completion_tokens": 412
+    }
+   }
+  },
+  {
+   "key": "607ad5769fe98ca66b327c02af158b94fb686c93c28bd3e7c7013989014c1bbd",
+   "provider": "groq",
+   "model": "groq/openai/gpt-oss-120b",
+   "response": {
+    "choices": [
+     {
+      "message": {
+       "content": "{\"label\":\"supports\",\"passage_id\":\"P1\",\"evidence_quote\":\"Rather, an appellate court should apply an abuse-of-discretion standard in reviewing all aspects of a district court’s Rule 11 determination.\",\"rationale\":\"P1 expressly says an appellate court must use an abuse‑of‑discretion standard for every aspect of a Rule 11 determination, which aligns exactly with the cited statement.\"}"
+      }
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 1344,
+     "completion_tokens": 312
+    }
+   }
+  },
+  {
+   "key": "f0cf6985a9afe7e776e851e8bad0cfec8b96886d5c592acd8e1674ce45daf54b",
+   "provider": "groq",
+   "model": "groq/openai/gpt-oss-120b",
+   "response": {
+    "choices": [
+     {
+      "message": {
+       "content": "{\"label\":\"supports\",\"passage_id\":\"P1\",\"evidence_quote\":\"It is now clear that the central purpose of Rule 11 is to deter baseless filings in district court and thus, consistent with the Rules Enabling Act’s grant of authority, streamline the administration and procedure of the federal courts.\",\"rationale\":\"P1 directly states that Rule 11’s central purpose is to deter baseless filings and to streamline court administration, which matches the cited statement. Hence the opinion supports the brief’s citation.\"}"
+      }
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 1276,
+     "completion_tokens": 404
+    }
+   }
+  },
+  {
+   "key": "0b3bb4d29494eb05ab2388ccc6dc5c26ff6cb57454ad762de9d3e12e99825992",
+   "provider": "groq",
+   "model": "groq/openai/gpt-oss-120b",
+   "response": {
+    "choices": [
+     {
+      "message": {
+       "content": "{\"label\":\"contradicts\",\"passage_id\":\"P1\",\"evidence_quote\":\"Merely incorrect legal statements are not sanctionable under Rule 11(b)(2).\",\"rationale\":\"The opinion explicitly states that merely incorrect legal statements are not sanctionable under Rule 11(b)(2), directly opposing the claim that they are sanctionable whenever counsel fails to research the law.\"}"
+      }
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 1090,
+     "completion_tokens": 352
+    }
+   }
+  },
+  {
+   "key": "4a5b873e9c4b63aec658a733d31dedc4f37b7f5311d292093627d5c97e0e15b9",
+   "provider": "groq",
+   "model": "groq/openai/gpt-oss-120b",
+   "response": {
+    "choices": [
+     {
+      "message": {
+       "content": "{\"label\":\"supports\",\"passage_id\":\"P1\",\"evidence_quote\":\"§ 505 is concerned not with protecting private parties from financial loss, but with protecting the integrity of a government function — namely, federal judicial proceedings.\",\"rationale\":\"The opinion explicitly says §505’s purpose is to protect the integrity of the courts rather than private parties, directly supporting the statement.\"}"
+      }
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 1312,
+     "completion_tokens": 315
+    }
+   }
+  }
+ ]
+}

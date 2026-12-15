@@ -24,6 +24,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from brieflint import __version__, cli
 from brieflint.cache import Cache, open_cache
 from brieflint.courtlistener import DEFAULT_BASE_URL, CourtListener
+from brieflint.evidence import strip_unverified
 from brieflint.models import (
     MAX_REQUEST_CHARS,
     CheckRequest,
@@ -31,6 +32,7 @@ from brieflint.models import (
     ErrorEvent,
     Health,
 )
+from brieflint.nli import NLI, get_nli
 from brieflint.pipeline import run_check
 from brieflint.ratelimit import Budget, LimitConfig
 from brieflint.verdict import summarize
@@ -46,6 +48,7 @@ class Services:
 
     cache: Cache
     cl: CourtListener | None
+    nli: NLI | None = None  # loaded once at startup (D24)
     # One check at a time: keeps the shared CourtListener budget and the SQLite cache simple.
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
@@ -64,7 +67,7 @@ def build_services() -> Services:
         cl = CourtListener(token, Budget(LimitConfig.from_env()), base_url=base_url)
     else:
         log.warning("COURTLISTENER_TOKEN is not set: citations will come back unverifiable")
-    return Services(cache=open_cache(), cl=cl)
+    return Services(cache=open_cache(), cl=cl, nli=get_nli())
 
 
 def cors_origins() -> list[str]:
@@ -126,13 +129,25 @@ async def create_check(body: CheckRequest, request: Request) -> CheckResponse | 
     started = time.perf_counter()
     async with services.lock:
         run = await run_check(
-            body.paragraphs, cl=services.cl, cache=services.cache, depth=body.options.depth
+            body.paragraphs,
+            cl=services.cl,
+            cache=services.cache,
+            depth=body.options.depth,
+            # D25: enforced here, on the server. The pipeline makes no LLM call when it is set.
+            privacy_mode=body.options.privacy_mode,
+            nli=services.nli,
         )
-    summary = summarize(run.results, quotes_over_limit=run.quotes_over_limit)
+    strip_unverified(run.results)
+    summary = summarize(
+        run.results,
+        quotes_over_limit=run.quotes_over_limit,
+        propositions_over_limit=run.propositions_over_limit,
+    )
     log.info(
         "%s: %d paragraphs, %d chars, %d citations (%d problem, %d warning, %d unverifiable, "
         "%d verified, %d not checked), %d lookups, %d cache hits, %d quotes, "
-        "%d opinion requests, %d quotes over limit, %.2fs",
+        "%d opinion requests, %d quotes over limit, %d propositions (%d over limit, stages %s, "
+        "%d LLM calls, %d downgrades), privacy=%s, %.2fs",
         check_id,
         len(body.paragraphs),
         total_chars,
@@ -147,6 +162,12 @@ async def create_check(body: CheckRequest, request: Request) -> CheckResponse | 
         run.quotes_checked,
         run.opinion_requests,
         run.quotes_over_limit,
+        run.propositions_checked,
+        run.propositions_over_limit,
+        run.stages,
+        sum(run.llm_calls.values()),
+        sum(run.llm_downgrades.values()),
+        body.options.privacy_mode,
         time.perf_counter() - started,
     )
     return CheckResponse(

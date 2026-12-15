@@ -15,13 +15,14 @@ opinion text. If it fails, C4 is `unknown` ("prop_unverified"). Never logs claim
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 import re
 from dataclasses import dataclass, field
 
 from brieflint.claims import Claim
-from brieflint.evidence import make_evidence
+from brieflint.evidence import make_evidence, verify_absent
 from brieflint.llm import Complete, JudgeResult, JudgeStats, judge, providers
 from brieflint.models import Evidence, Finding, KeyTermHits, PropositionDetail, Stage
 from brieflint.nli import NLI, NLIScore
@@ -360,7 +361,8 @@ async def check_claim(
     nli_scores: list[NLIScore] = []
     if ctx.nli is not None and top:
         ctx.nli_calls += 1
-        nli_scores = ctx.nli.scores(claim.text, [p.text for p in top])
+        # CPU-bound: run off the event loop so the API stays responsive.
+        nli_scores = await asyncio.to_thread(ctx.nli.scores, claim.text, [p.text for p in top])
     best_entail = max(range(len(nli_scores)), key=lambda i: nli_scores[i].entailment, default=None)
     if best_entail is not None and nli_scores[best_entail].entailment >= ENTAIL_PASS:
         p = top[best_entail]
@@ -462,11 +464,16 @@ def _from_judge(
             and len(terms) >= MIN_KEY_TERMS
             and all(t.hits == 0 for t in terms)
         )
+        # The evidence for "not addressed" is the absence of the key terms, verified again by
+        # evidence.py on the opinion text. If that check finds a term, it stays a warning.
+        ev = verify_absent([t.term for t in terms], opinion_text, url) if confirmed else None
+        confirmed = confirmed and ev is not None and ev.verified
         return _outcome(
             "prop_not_addressed_confirmed" if confirmed else "prop_not_addressed",
             NOT_ADDRESSED_CONFIRMED if confirmed else NOT_ADDRESSED,
             claim,
             stage="llm",
+            evidence=ev if confirmed else None,
             rationale=r.rationale,
             label="not_addressed",
             terms=terms,

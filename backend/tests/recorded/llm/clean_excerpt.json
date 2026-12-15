@@ -1,0 +1,185 @@
+{
+ "note": "Recorded live by scripts/record_llm.py. Keyed by a hash of the prompt messages (claim + passages); the prompt itself is not stored.",
+ "exchanges": [
+  {
+   "key": "d2d8b4d0a72d978a25618c1f7ea6ea2ab36862a532053a9a8f41ab69242a221c",
+   "provider": "groq",
+   "model": "groq/openai/gpt-oss-120b",
+   "response": {
+    "choices": [
+     {
+      "message": {
+       "content": "{\"label\":\"supports\",\"passage_id\":\"P1\",\"evidence_quote\":\"Under Rule 11, a court may sanction an attorney for, among other things, misrepresenting facts or making frivolous legal arguments.\",\"rationale\":\"P1 directly states that Rule 11 authorizes sanctions for misrepresenting facts or making frivolous arguments, which matches the statement.\"}"
+      }
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 1618,
+     "completion_tokens": 218
+    }
+   }
+  },
+  {
+   "key": "bab07983d88498a7add7ff91aa918e3b5199cf804540f470c26197b1ddbb5891",
+   "provider": "groq",
+   "model": "groq/openai/gpt-oss-120b",
+   "response": {
+    "choices": [
+     {
+      "message": {
+       "content": "{\"label\":\"supports\",\"passage_id\":\"P1\",\"evidence_quote\":\"Merely incorrect legal statements are not sanctionable under Rule 11(b)(2).\",\"rationale\":\"P1 directly states that merely incorrect legal statements are not sanctionable under Rule 11(b)(2), which aligns with the statement being evaluated.\"}"
+      }
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 1266,
+     "completion_tokens": 371
+    }
+   }
+  },
+  {
+   "key": "4b1fe30cbdc8dc5c799ac4868ca85f3af47c665bd6582b96a1b06d6390ee5685",
+   "provider": "groq",
+   "model": "groq/openai/gpt-oss-120b",
+   "response": {
+    "choices": [
+     {
+      "message": {
+       "content": "{\"label\":\"supports\",\"passage_id\":\"P1\",\"evidence_quote\":\"The fact that a legal theory is a long-shot does not necessarily mean it is sanctionable.\",\"rationale\":\"P1 contains the exact language stating that a long‑shot legal theory is not automatically sanctionable, directly affirming the statement.\"}"
+      }
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 1418,
+     "completion_tokens": 270
+    }
+   }
+  },
+  {
+   "key": "68ac7a1713052c011131dd85c887424b4526f67f390016680c1be65926689ac6",
+   "provider": "groq",
+   "model": "groq/openai/gpt-oss-120b",
+   "response": {
+    "choices": [
+     {
+      "message": {
+       "content": "{\"label\":\"supports\",\"passage_id\":\"P1\",\"evidence_quote\":\"The operative question is whether the argument is frivolous, i.e., the legal position has “no chance of success,” and there is “no reasonable argument to extend, modify or reverse the law as it stands.”\",\"rationale\":\"P1 explicitly defines a frivolous argument as one that has no chance of success, which aligns with the statement’s claim.\"}"
+      }
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 1385,
+     "completion_tokens": 637
+    }
+   }
+  },
+  {
+   "key": "8538eb1b4aaab14839b2b5f1e4ea297de0d61d206cbc30d2f3cee5084cafb939",
+   "provider": "groq",
+   "model": "groq/openai/gpt-oss-120b",
+   "response": {
+    "choices": [
+     {
+      "message": {
+       "content": "{\"label\":\"not_addressed\",\"passage_id\":\"none\",\"evidence_quote\":\"\",\"rationale\":\"No single passage both notes that the claim was foreclosed by law and that the court nonetheless imposed sanctions. One passage describes the sanctions, another discusses the claim being barred, but neither alone supports the combined statement.\"}"
+      }
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 1370,
+     "completion_tokens": 799
+    }
+   }
+  },
+  {
+   "key": "bd9a6fe8c47eab4ed50ca7dd49459c0757b1e68e29a92905d55c9073749dfc83",
+   "provider": "groq",
+   "model": "groq/openai/gpt-oss-120b",
+   "response": {
+    "choices": [
+     {
+      "message": {
+       "content": "{\"label\":\"supports\",\"passage_id\":\"P1\",\"evidence_quote\":\"We have upheld the district court’s conclusion that DeBartolo’s Rule 10b-13 claim was not “warranted by existing law ….” ... the district court was required to impose sanctions with respect to that claim.\",\"rationale\":\"The passage explicitly states the court imposed sanctions because the claim was not warranted by existing law, confirming that sanctions are applied when the law forecloses a claim.\"}"
+      }
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 1167,
+     "completion_tokens": 395
+    }
+   }
+  },
+  {
+   "key": "d9e8b2bfc1de61f39778d97eac6c8096268ff0133a2fd5f8995abd809176eace",
+   "provider": "groq",
+   "model": "groq/openai/gpt-oss-120b",
+   "response": {
+    "choices": [
+     {
+      "message": {
+       "content": "{\"label\":\"supports\",\"passage_id\":\"P1\",\"evidence_quote\":\"The filing of complaints, papers, or other motions without taking the necessary care in their preparation is a separate abuse of the judicial system, subject to separate sanction.\",\"rationale\":\"P1 explicitly describes filing papers without the necessary care as an abuse of the judicial system, which directly aligns with the statement.\"}"
+      }
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 1349,
+     "completion_tokens": 300
+    }
+   }
+  },
+  {
+   "key": "a902eae762f32504e07d221d91f22c8e3f30191542f5819abb66858200d79138",
+   "provider": "groq",
+   "model": "groq/openai/gpt-oss-120b",
+   "response": {
+    "choices": [
+     {
+      "message": {
+       "content": "{\"label\":\"supports\",\"passage_id\":\"P1\",\"evidence_quote\":\"But neither is a federal court forbidden to sanction bad‑faith conduct by means of the inherent power simply because that conduct could also be sanctioned under the statute or the Rules.\",\"rationale\":\"The passage states a court may rely on its inherent power even when a statute such as 28 U.S.C. § 1927 could also sanction the conduct, confirming the court can act under both the statute and its inherent authority.\"}"
+      }
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 1185,
+     "completion_tokens": 626
+    }
+   }
+  },
+  {
+   "key": "494dedc47ea6c34a84eef35716a6d5cf57e8e73e4346e10fa53a0f0221bd16db",
+   "provider": "groq",
+   "model": "groq/openai/gpt-oss-120b",
+   "response": {
+    "choices": [
+     {
+      "message": {
+       "content": "{\"label\":\"supports\",\"passage_id\":\"P1\",\"evidence_quote\":\"By contrast, § 505 is concerned not with protecting private parties from financial loss, but with protecting the integrity of a government function — namely, federal judicial proceedings.\",\"rationale\":\"P1 directly says the statute is concerned with protecting the integrity of a government function, which matches the statement.\"}"
+      }
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 1402,
+     "completion_tokens": 309
+    }
+   }
+  },
+  {
+   "key": "1541d335ef92d0bca2d84742411da05973131bb1daf1166de8dc08c7725757e9",
+   "provider": "groq",
+   "model": "groq/openai/gpt-oss-120b",
+   "response": {
+    "choices": [
+     {
+      "message": {
+       "content": "{\"label\":\"supports\",\"passage_id\":\"P1\",\"evidence_quote\":\"If a litigant could purge his violation of Rule 11 merely by taking a dismissal, he would lose all incentive to “stop, think and investigate more carefully before serving and filing papers.”\",\"rationale\":\"P1 states that without Rule 11 sanctions a litigant would lose the incentive to stop, think, and investigate, directly confirming the statement that Rule 11 provides that incentive.\"}"
+      }
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 1253,
+     "completion_tokens": 344
+    }
+   }
+  }
+ ]
+}

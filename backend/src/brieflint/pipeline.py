@@ -1,8 +1,15 @@
-"""Check pipeline: extract -> D7 local checks -> cache -> Citation Lookup -> C1/C2 -> C3 -> verdict.
+"""Check pipeline: extract -> D7 local checks -> cache -> Citation Lookup -> C1/C2 -> C3 -> C4 ->
+verdict.
 
 C3 (M3, DECISIONS D13-D15): quotes are attached to citations; the cases they point to (short
 cites, Id. and supra through the full cite they resolve to) are fetched once each, in document
 order, within the per-check cap and the CourtListener budget, and each quote is checked.
+
+C4 (M4, DECISIONS D19-D25): each case cite's claim (claims.py) is checked against the opinion
+of the case it cites (proposition.py). Opinions fetched for C3 are reused; other cases are fetched
+in D19 priority order within what is left of the same per-check cap. A cite whose resolved case is
+a different case (name_mismatch) gets no C4. If neither the NLI model nor an LLM is available
+(or privacy mode is on without NLI), C4 doesn't run and `propositions_unavailable` says so.
 
 Shared by the CLI and the API. Logs counts only, never document text.
 """
@@ -11,12 +18,16 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
+from typing import Literal
 
-from brieflint import existence, metadata, quotes
+from brieflint import existence, metadata, proposition, quotes
 from brieflint.cache import Cache
+from brieflint.claims import Claim, extract_claims
 from brieflint.courtlistener import CourtListener, LookupResult
 from brieflint.extract import Document, ExtractedCitation, extract_document
+from brieflint.llm import Complete, providers
 from brieflint.models import CitationResult, Depth, Paragraph, ResolvedCase
+from brieflint.nli import NLI
 from brieflint.opinion_text import OpinionLoad, load_opinions, max_fetches_from_env
 from brieflint.outcome import CheckOutcome, Signal
 from brieflint.quote_spans import Quote, attach_quotes
@@ -31,6 +42,16 @@ _LOAD_SIGNAL: dict[str, Signal] = {
     "error": "quote_fetch_error",
     "not_configured": "quote_not_configured",
 }
+_PROP_LOAD_SIGNAL: dict[str, Signal] = {
+    "no_text": "prop_no_text",
+    "budget": "prop_over_limit",
+    "cap": "prop_over_limit",
+    "error": "prop_fetch_error",
+    "not_configured": "prop_not_configured",
+}
+
+# "existence" is internal (eval scripts that measure C1/C2 only, D19 item 1).
+RunDepth = Depth | Literal["existence"]
 
 
 @dataclass
@@ -46,6 +67,17 @@ class CheckRun:
     quotes_over_limit: int = 0  # quotes not checked: per-check cap or budget reached (D13)
     opinion_requests: int = 0  # GET /opinions/ calls made for this document
     opinion_cache_hits: int = 0
+    # C4 (M4)
+    propositions_checked: int = 0
+    propositions_over_limit: int = 0  # D19: cap or budget reached
+    propositions_unavailable: bool = False  # no NLI and no LLM (or privacy mode without NLI)
+    stages: dict[str, int] = field(default_factory=dict)  # stage that decided C4 -> count
+    nli_calls: int = 0
+    llm_calls: dict[str, int] = field(default_factory=dict)
+    llm_failures: dict[str, int] = field(default_factory=dict)
+    llm_downgrades: dict[str, int] = field(default_factory=dict)
+    llm_tokens_in: int = 0
+    llm_tokens_out: int = 0
 
 
 @dataclass
@@ -57,6 +89,14 @@ class _Resolved:
     clusters: dict[str, dict]
     lookup_keys: set[str]
     quote_outcomes: dict[str, list[CheckOutcome]] = field(default_factory=dict)
+    prop_outcomes: dict[str, list[CheckOutcome]] = field(default_factory=dict)
+
+    def own(self, cid: str) -> list[CheckOutcome]:
+        return [
+            *self.outcomes.get(cid, []),
+            *self.quote_outcomes.get(cid, []),
+            *self.prop_outcomes.get(cid, []),
+        ]
 
 
 def _resolved(cluster: dict) -> ResolvedCase:
@@ -176,8 +216,9 @@ def _strong(q: Quote, owner: ExtractedCitation, cites: dict[str, ExtractedCitati
 
 async def _check_quotes(
     res: _Resolved, *, cl: CourtListener | None, cache: Cache, max_fetches: int
-) -> tuple[int, int, int, int, bool]:
-    """C3 for one document. Returns (quotes checked, over limit, requests, cache hits, degraded)."""
+) -> tuple[int, int, int, int, bool, dict[int, OpinionLoad]]:
+    """C3 for one document. Returns (quotes checked, over limit, requests, cache hits, degraded,
+    the opinions loaded, for C4 to reuse)."""
     targets = _quote_targets(res)
     # Only cases with a quote to check are fetched, once each, in document order (D13).
     wanted = [
@@ -214,6 +255,69 @@ async def _check_quotes(
                 over += o.signal == "quote_over_limit"
                 degraded = degraded or load.status == "budget"
         res.quote_outcomes.setdefault(owner.id, []).append(o)
+    return checked, over, requests, hits, degraded, loads
+
+
+def _fetch_priority(claim: Claim, cluster_id: int, loaded: dict[int, OpinionLoad]) -> int:
+    """D19 item 3: already loaded, then explanatory parentheticals, then plain signals, then
+    Cf./See generally/Compare."""
+    if cluster_id in loaded:
+        return 0
+    if claim.where == "parenthetical":
+        return 1
+    return 2 if claim.signal == "plain" else 3
+
+
+async def _check_propositions(
+    res: _Resolved,
+    *,
+    cl: CourtListener | None,
+    cache: Cache,
+    max_fetches: int,
+    loaded: dict[int, OpinionLoad],
+    ctx: proposition.PropositionContext,
+) -> tuple[int, int, int, int, bool]:
+    """C4 for one document. Returns (checked, over limit, requests, cache hits, degraded)."""
+    claims = extract_claims(res.doc.text, res.doc.citations)
+    targets: list[tuple[int, Claim, ExtractedCitation, dict]] = []
+    for n, c in enumerate(res.doc.citations):
+        k = claims.get(c.id)
+        cluster = res.clusters.get(c.id)
+        if k is None or cluster is None:
+            continue  # not a case cite, or C1 already explains why there is no case
+        if any(o.signal == "name_mismatch" for o in res.outcomes.get(c.id, [])):
+            continue  # D19 item 4: the resolved case is not the case the brief means
+        if k.skip:
+            o = proposition.skipped(k)
+            if o is not None:
+                res.prop_outcomes.setdefault(c.id, []).append(o)
+            continue
+        targets.append((n, k, c, cluster))
+    order = sorted(
+        targets, key=lambda t: (_fetch_priority(t[1], int(t[3].get("id") or 0), loaded), t[0])
+    )
+    wanted = [int(t[3].get("id") or 0) for t in order if int(t[3].get("id") or 0) not in loaded]
+    loads = dict(loaded)
+    requests = hits = 0
+    if wanted:
+        fresh, stats = await load_opinions(wanted, cl=cl, cache=cache, max_fetches=max_fetches)
+        loads.update(fresh)
+        requests, hits = stats.requests, stats.cache_hits
+    checked = over = 0
+    degraded = False
+    for _, k, c, cluster in targets:
+        checked += 1
+        load = loads[int(cluster.get("id") or 0)]
+        if load.status == "ok":
+            citation = cluster.get("case_name") or c.full_text
+            o = await proposition.check_claim(
+                k, citation, load.opinions, existence.cluster_url(cluster), ctx
+            )
+        else:
+            o = proposition.not_checked(_PROP_LOAD_SIGNAL[load.status], k.text)
+            over += o.signal == "prop_over_limit"
+            degraded = degraded or load.status == "budget"
+        res.prop_outcomes.setdefault(c.id, []).append(o)
     return checked, over, requests, hits, degraded
 
 
@@ -221,7 +325,7 @@ def _results(res: _Resolved) -> list[CitationResult]:
     results: list[CitationResult] = []
     for c in res.doc.citations:
         cluster = res.clusters.get(c.id)
-        own = [*res.outcomes.get(c.id, []), *res.quote_outcomes.get(c.id, [])]
+        own = res.own(c.id)
         results.append(
             CitationResult(
                 id=c.id,
@@ -243,13 +347,20 @@ async def run_checks(
     *,
     cl: CourtListener | None,
     cache: Cache,
-    depth: Depth = "full",
+    depth: RunDepth = "full",
     max_opinion_fetches: int | None = None,
+    privacy_mode: bool = False,
+    nli: NLI | None = None,
+    llm_complete: Complete | None = None,
 ) -> list[CheckRun]:
     """Check several documents with ONE batched lookup of their unique cache misses.
 
-    depth="fast" runs C1/C2 only (SPEC §6). The opinion-fetch cap applies per document.
+    depth (D19): "fast" = C1-C3, "full" = C1-C4, "existence" (eval only) = C1/C2. The
+    opinion-fetch cap applies per document and is shared by C3 and C4. `privacy_mode` means no
+    LLM call, ever (D25). `nli` is the loaded model (None: no NLI stage); `llm_complete` replaces
+    the LiteLLM call (tests replay recorded responses).
     """
+    c4_available = nli is not None or (not privacy_mode and bool(providers()))
     docs = [extract_document(paragraphs) for paragraphs in documents]
     prepared = [_prepare(d.citations) for d in docs]
     keys = [c.lookup_key or "" for _, need in prepared for c in need]
@@ -259,25 +370,35 @@ async def run_checks(
     for doc, (outcomes, need) in zip(docs, prepared, strict=True):
         res = _resolve(doc, outcomes, need, lookups)
         checked = over = requests = hits = 0
-        quote_degraded = False
-        if depth == "full":
-            checked, over, requests, hits, quote_degraded = await _check_quotes(
+        quote_degraded = prop_degraded = False
+        loaded: dict[int, OpinionLoad] = {}
+        if depth in ("fast", "full"):
+            checked, over, requests, hits, quote_degraded, loaded = await _check_quotes(
                 res, cl=cl, cache=cache, max_fetches=cap
             )
+        ctx = proposition.PropositionContext(nli, privacy_mode, complete=llm_complete)
+        p_checked = p_over = 0
+        if depth == "full" and c4_available:
+            p_checked, p_over, p_req, p_hits, prop_degraded = await _check_propositions(
+                res,
+                cl=cl,
+                cache=cache,
+                max_fetches=max(0, cap - requests),
+                loaded=loaded,
+                ctx=ctx,
+            )
+            requests += p_req
+            hits += p_hits
         results = _results(res)
         lookup_hits = sum(1 for k in res.lookup_keys if k in lookups and lookups[k].from_cache)
-        all_outcomes = [
-            o
-            for cid in {c.id for c in doc.citations}
-            for o in (*res.outcomes.get(cid, []), *res.quote_outcomes.get(cid, []))
-        ]
-        degraded = quote_degraded or any(o.signal == "budget_exhausted" for o in all_outcomes)
-        signals = {
-            c.id: [
-                o.signal for o in (*res.outcomes.get(c.id, []), *res.quote_outcomes.get(c.id, []))
-            ]
-            for c in doc.citations
-        }
+        all_outcomes = [o for cid in {c.id for c in doc.citations} for o in res.own(cid)]
+        degraded = (
+            quote_degraded
+            or prop_degraded
+            or any(o.signal == "budget_exhausted" for o in all_outcomes)
+        )
+        signals = {c.id: [o.signal for o in res.own(c.id)] for c in doc.citations}
+        js = ctx.judge_stats
         runs.append(
             CheckRun(
                 results,
@@ -290,11 +411,22 @@ async def run_checks(
                 quotes_over_limit=over,
                 opinion_requests=requests,
                 opinion_cache_hits=hits,
+                propositions_checked=p_checked,
+                propositions_over_limit=p_over,
+                propositions_unavailable=depth == "full" and not c4_available,
+                stages=dict(ctx.stages),
+                nli_calls=ctx.nli_calls,
+                llm_calls=dict(js.calls),
+                llm_failures=dict(js.failures),
+                llm_downgrades=dict(js.downgrades),
+                llm_tokens_in=js.tokens_in,
+                llm_tokens_out=js.tokens_out,
             )
         )
     log.info(
         "check: %d documents, %d citations, %d unique lookups, %d cache hits, %d quotes, "
-        "%d opinion requests, %d quotes over limit",
+        "%d opinion requests, %d quotes over limit, %d propositions, %d over limit, "
+        "stages %s, %d LLM calls, %d LLM downgrades",
         len(documents),
         sum(len(r.results) for r in runs),
         len(set(keys)) - cache_hits,
@@ -302,6 +434,11 @@ async def run_checks(
         sum(r.quotes_checked for r in runs),
         sum(r.opinion_requests for r in runs),
         sum(r.quotes_over_limit for r in runs),
+        sum(r.propositions_checked for r in runs),
+        sum(r.propositions_over_limit for r in runs),
+        {k: sum(r.stages.get(k, 0) for r in runs) for k in ("deterministic", "nli", "llm")},
+        sum(sum(r.llm_calls.values()) for r in runs),
+        sum(sum(r.llm_downgrades.values()) for r in runs),
     )
     return runs
 
@@ -311,10 +448,20 @@ async def run_check(
     *,
     cl: CourtListener | None,
     cache: Cache,
-    depth: Depth = "full",
+    depth: RunDepth = "full",
     max_opinion_fetches: int | None = None,
+    privacy_mode: bool = False,
+    nli: NLI | None = None,
+    llm_complete: Complete | None = None,
 ) -> CheckRun:
     (run,) = await run_checks(
-        [paragraphs], cl=cl, cache=cache, depth=depth, max_opinion_fetches=max_opinion_fetches
+        [paragraphs],
+        cl=cl,
+        cache=cache,
+        depth=depth,
+        max_opinion_fetches=max_opinion_fetches,
+        privacy_mode=privacy_mode,
+        nli=nli,
+        llm_complete=llm_complete,
     )
     return run
