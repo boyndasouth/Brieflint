@@ -438,3 +438,91 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   - **Ruled out:** the hourly and daily buckets (none of the 429s asked for a long wait) and `wait_until` handling (every retry succeeded).
   - **Not tested:** other traffic on the token, but nothing points to it.
 - **Fix:** every attempt is counted again from when its response arrives (`Budget.settle`), which is never earlier than the server's count. A test with a simulated rolling-window server shows 2 rejections without the fix and 0 with it. Retries still count against the run cap.
+
+## D19: C4 fetch budget and `depth` (overrides SPEC §6 "`depth=fast`: C1+C2 only")
+
+- **Context:** C3 fetched only quoted cases. Almost every cite has a proposition, so C4 roughly doubles the opinion fetches. Measured offline in the M4 plan: fixtures need 5 / 3 / 2 extra fetches, and the M3 sample needs 55 extra fetches over 39 rows (median 1 per row). A real brief citing 30–40 cases would use nearly the whole hourly allowance (50).
+- **Decision:**
+  1. **Depth.** `fast` = C1–C3. `full` = C1–C4 (the default). The M1 eval scripts get an eval-only "existence and metadata only" switch, so their numbers don't change.
+  2. **Shared cap.** C3 and C4 share the per-check cap `CL_MAX_OPINION_FETCHES_PER_CHECK` (10). C3's cases are fetched first, as in M3.
+  3. **C4 fetch priority**, for cases not already loaded:
+     1. cases already fetched for C3, or in the cache (cost nothing);
+     2. cites with an explanatory parenthetical;
+     3. cites with no signal, "See" or "See also", in document order;
+     4. "Cf.", "See generally", "Compare".
+  4. **Never fetched for C4:**
+     - a cite that appears only inside "(quoting X)" or "(citing X)";
+     - a "But see" / "But cf." / "Contra" cite (D21);
+     - a cite whose C1/C2 already says the resolved case is a different case (`name_mismatch`): the opinion we would read is not the case the brief means, so C4 would check the wrong opinion. *(Added while building; it follows from evidence-or-nothing and only removes fetches. It takes fixture 1 from 5 extra fetches to 0.)*
+  5. **Over the cap or the budget:** C4 is `unknown`, the cite `unverifiable` (SPEC §8), with "Checking limit reached. Try again later. Cases fetched this time are saved, so running the check again will check more citations." The summary counts it ("N propositions not checked (checking limit)"). It never produces a wrong verdict.
+- **Status:** Approved (2026-12-15)
+
+## D20: What the claim is (fills in SPEC §5 C4 "Claim = the sentence the citation supports, plus any explanatory parenthetical")
+
+- **Decision:**
+  1. **Explanatory parenthetical:** the claim is the parenthetical, with lead-in verbs removed ("holding that", "explaining that", "noting", "finding"…). Ownership strong. "(quoting X)", "(citing X)", "(per curiam)", "(en banc)", "(emphasis added)" and similar are not explanatory.
+  2. **Citation sentence after the claim** ("Claim. See X, 1 F.3d 1."): the claim is the previous sentence. Strong.
+  3. **Cite ending the sentence it supports** ("Courts hold that … X, 1 F.3d 1."): the claim is the text from the sentence start up to the case name, without the signal. Strong. If that text is over 50 words, the claim is only the last clause before the cite (after the last `;`, `:` or `,`-joined clause boundary), and ownership becomes weak.
+  4. **String cite** (several case cites for one claim, separated by `;`): each cite is checked on its own against the same claim. Weak (each case may support only part), so at most a warning. A cite with its own explanatory parenthetical is strong for that parenthetical.
+  5. **`Id.`, short cite, `supra`:** the claim comes from its own sentence (rules 2–3), checked against the full cite's opinion. Strength follows D17: an `Id.` whose full cite is in another paragraph is weak.
+  6. **Weak ownership** caps C4 at `warning`. Claim text is returned in the response only, never logged or stored.
+- **Status:** Approved (2026-12-15)
+
+## D21: Signals and C4
+
+- **Decision** (each has a test):
+  - **No signal, "e.g.", "See", "See, e.g.", "See also", "Accord":** checked normally ("plain").
+  - **"Cf.", "See generally", "Compare":** at most a warning. Supports → pass; contradicts → warning; not addressed → `unknown`, with no effect on the verdict (background cites are expected not to state the claim).
+  - **"But see", "But cf.", "Contra":** C4 does not run. The finding is `unknown`, "Cited as contrary authority; proposition not checked.", and doesn't affect the verdict. Not inverted: an inverted LLM label is a new way to get a false problem.
+- **Status:** Approved (2026-12-15)
+
+## D22: C4 verdicts (amends SPEC §5 verdict rules for C4)
+
+- **Decision:** "strong" = strong ownership (D20) and a plain signal (D21).
+
+  | Result | Verdict |
+  |---|---|
+  | Contradicts, LLM, verified evidence, strong | `problem` |
+  | Contradicts, NLI only (incl. privacy mode), or not strong | `warning` |
+  | Supports (NLI entailment ≥ 0.8, or LLM), verified evidence | pass |
+  | Not addressed, LLM, strong, **and** the key-term check (below) finds 0 hits | `problem` |
+  | Not addressed, otherwise | `warning` |
+  | Uncertain, or evidence failed verification | `unknown` → cite `unverifiable` (SPEC §5: "evidence failed verification") |
+
+  1. **NLI alone never makes a problem.** SPEC let NLI contradiction ≥ 0.8 fail a cite directly; legal text is where NLI is weakest, and a false problem is our worst error.
+  2. **"Not addressed" → `problem` needs a deterministic confirmation.** The LLM must say `not_addressed` with strong ownership and a plain signal, **and** none of the claim's key legal terms appears anywhere in the full cleaned opinion text (every opinion of the case). The finding names the terms searched and says each had 0 hits.
+     - **Key terms (fixed rule, not the LLM, tested in `proposition.py`):** words are lowercased, possessive `'s`/`s'` and a plural `s` are dropped, and stopwords and digits are removed. A key term is a pair of content words that are adjacent in the claim (no stopword or punctuation between them), unless both words are on a short generic-legal list (court, district, circuit, appeals, case, law, rule, …). At least 2 key terms are needed, otherwise the rule doesn't fire. A term "hits" if its two words are adjacent in the opinion after the same normalization (stopwords removed), which can only make hits more likely.
+     - Its clean-cite false-alarm rate is measured in the item-10 sample before it is final. Until then it is on, behind `C4_NOT_ADDRESSED_PROBLEM` (default on), so it can be turned off without a code change.
+  3. **Fixture 3 (Fishoff).** For `problem`, either the LLM labels the claim "contradicts" and quotes a verified passage, or the not-addressed rule fires. If neither, the exit check fails, reported as such. The fixture is not tuned to pass.
+  4. **Unknown and the verdict.** `unknown` from uncertainty, a failed evidence check or the checking limit makes the cite `unverifiable` (SPEC §5/§8: "verified" needs every check that ran to pass with verified evidence). D21's contrary-authority and background not-addressed `unknown`s don't affect the verdict.
+- **Status:** Approved (2026-12-15)
+
+## D23: Passages and retrieval
+
+- **Decision:**
+  - **Passages:** the D13-cleaned text (star pages and footnote markers removed) of every opinion of the case, split on paragraphs. Paragraphs under 40 words are merged with the next; paragraphs over 200 words are split into windows of about 150 words with 30 words of overlap. Footnote text stays as its own passages. Each passage keeps its opinion's type and author.
+  - **Retrieval:** bm25s with English stopwords, k = 5. A stemmer only if its package installs from a wheel.
+  - **Measurement:** the right passage marked by hand for every fixture 2 and 3 proposition; recall@1/3/5 reported. k changes only if recall@5 is poor.
+- **Status:** Approved (2026-12-15)
+
+## D24: The NLI model
+
+- **Decision:**
+  - **Candidates:** `cross-encoder/nli-deberta-v3-base`, `-small`, `-xsmall`, `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli`. Licenses taken from the model cards, not assumed.
+  - **Hand labels first.** About 30 claim–passage pairs (fixtures, plus clean cites from opinions cached in M3) are labelled by hand **and committed before any model is run** (`eval/data/m4_nli_pairs.jsonl`). The set includes clean pairs where the passage only partly supports the claim.
+  - **Measured:** accuracy on those pairs, CPU time per pair, peak RAM, load time; the free Space's CPU and RAM from the HF docs.
+  - **Dependency:** torch CPU-only on Linux (PyTorch CPU index through uv sources; one lockfile; Windows gets the CPU wheel by default), ONNX Runtime as the fallback. The model loads once, at startup. The NLI packages are an optional extra (`nli`), so CI never installs or downloads them; CI uses a stub.
+- **Status:** Approved (2026-12-15)
+
+## D25: The LLM judge, privacy, and the `proposition` block (fills in SPEC §5 LLM judge contract, extends SPEC §6 Finding)
+
+- **Decision:**
+  1. **Judge:** LiteLLM, Groq first, temperature 0, output schema enforced `{label, passage_id, evidence_quote, rationale}`. Input is only the claim, the citation and passages P1–P5.
+  2. **Gemini fallback is off by default** (`GEMINI_FALLBACK=false`). Gemini's free tier may use prompts to improve Google's products, and claims are client text. If it is off and Groq fails (429/503/timeout/bad output), C4 is `unknown`; one failure never fails the whole check.
+  3. **Checks on the answer** (each downgrade is counted):
+     - `passage_id` must be one of the 5 passages sent. Otherwise `unknown`.
+     - `evidence_quote` must appear word for word (after `evidence.normalize`) in the named passage. Otherwise `unknown`.
+  4. **Privacy mode** (`options.privacy_mode`): C4 stops after NLI; anything NLI doesn't decide is `unknown`. Enforced on the server; a test checks zero LLM calls.
+  5. **`proposition` block** on a C4 finding: `{claim, passage_text, rationale, label, stage, key_terms}`. `passage_text` is filled only from verified evidence; the API strips any unverified snippet before responding (test). `claim` is document text: returned only, never logged or stored. Same change in `models.py` and `types.ts`.
+  6. **Plain-English stages in the pane:** "Exact text" (deterministic), "Automated comparison" (NLI), "AI review" (LLM).
+- **Status:** Approved (2026-12-15)
