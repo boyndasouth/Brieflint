@@ -8,6 +8,14 @@ const webpack = require("webpack");
 const urlDev = "https://localhost:3000/";
 const urlProd = "https://www.contoso.com/"; // CHANGE THIS TO YOUR PRODUCTION DEPLOYMENT LOCATION
 
+// The pane calls the API on its own origin (/api/v1/...). In dev, the dev server proxies /api to
+// the local backend, so there is no mixed content (https pane -> http API) and no CORS in Word
+// desktop or Word on the web. Production sets BRIEFLINT_API_BASE to the Space URL at build (M6).
+const apiTarget = process.env.BRIEFLINT_API_TARGET || "http://localhost:8000";
+const apiBase = process.env.BRIEFLINT_API_BASE || "/api/v1";
+// How long the pane waits for /health on open (Spaces cold starts can take longer than 60 s).
+const wakeTimeoutMs = Number(process.env.BRIEFLINT_WAKE_TIMEOUT_MS || 120000);
+
 async function getHttpsOptions() {
   const httpsOptions = await devCerts.getHttpsServerOptions();
   return { ca: httpsOptions.ca, key: httpsOptions.key, cert: httpsOptions.cert };
@@ -93,6 +101,10 @@ module.exports = async (env, options) => {
       new webpack.ProvidePlugin({
         Promise: ["es6-promise", "Promise"],
       }),
+      new webpack.DefinePlugin({
+        __BRIEFLINT_API_BASE__: JSON.stringify(apiBase),
+        __BRIEFLINT_WAKE_TIMEOUT_MS__: JSON.stringify(wakeTimeoutMs),
+      }),
     ],
     devServer: {
       hot: true,
@@ -104,6 +116,13 @@ module.exports = async (env, options) => {
         options: env.WEBPACK_BUILD || options.https !== undefined ? options.https : await getHttpsOptions(),
       },
       port: process.env.npm_package_config_dev_server_port || 3000,
+      proxy: [
+        {
+          context: ["/api"],
+          target: apiTarget,
+          pathRewrite: { "^/api": "" },
+        },
+      ],
     },
   };
 

@@ -61,6 +61,46 @@ On Word on the web: **Insert → Add-ins → Upload My Add-in →** `addin/manif
 
 Copy `.env.example` to `.env` and fill in the values. Never commit `.env`.
 
+### Run the add-in locally (Windows)
+
+The pane is served from `https://localhost:3000`. It calls the API on that same origin (`/api/v1/...`), and the dev server forwards `/api` to the backend on `http://localhost:8000`. The browser never talks to the backend directly, so there's no mixed-content or CORS trouble in Word desktop or in Word on the web.
+
+One-time setup:
+
+1. Copy `.env.example` to `.env` in the repo root and set `COURTLISTENER_TOKEN`. Without it every case citation comes back "Couldn't check".
+2. In PowerShell, from `addin\`: `npm install`, then `npx office-addin-dev-certs install`. Accept the Windows certificate prompt.
+3. From `backend\`: `uv sync`.
+
+Each session, open two terminals.
+
+**Terminal 1: backend.** From `backend\`:
+
+```
+uv run uvicorn brieflint.api:app --port 8000
+```
+
+Check it with `http://localhost:8000/v1/health`, which should show `{"status":"ok",...}`. Lookups are cached in `%LOCALAPPDATA%`, the same cache as the CLI, so re-checking a document costs no CourtListener requests.
+
+**Terminal 2: add-in.**
+
+- **Word desktop.** From `addin\`, run `npm start`. It starts the dev server, sideloads `manifest.xml`, and opens Word. Open a document, then **Home → Brieflint**. When you're done, run `npm stop` to stop the dev server and remove the sideloaded add-in.
+- **Word on the web.** From `addin\`, run `npm run dev-server`, then open `https://localhost:3000/taskpane.html` once in the same browser. It should load without a certificate warning. Then:
+  1. Open a document on word.cloud.microsoft (or office.com).
+  2. Go to **Home → Add-ins → More Add-ins → My Add-ins → Upload My Add-in** (older layouts: **Insert → Add-ins**), and choose `addin\manifest.xml`.
+  3. Then **Home → Brieflint**.
+  - The upload lasts for that browser session. Upload it again in a new session.
+  - If the browser asks whether the site may reach devices on your local network, allow it. The pane comes from `localhost`.
+
+Optional environment variables for the add-in build:
+
+| Variable | Default | Use |
+|---|---|---|
+| `BRIEFLINT_API_TARGET` | `http://localhost:8000` | Where the dev server forwards `/api` |
+| `BRIEFLINT_WAKE_TIMEOUT_MS` | `120000` | How long the pane waits for the server on open before showing an error |
+| `BRIEFLINT_API_BASE` | `/api/v1` | API base URL baked into the build (the production backend in M6) |
+
+Fixture documents for a manual run are in `fixtures/word/`. See its README for the matching CLI commands.
+
 ## License
 
 MIT. See [LICENSE](LICENSE). The LePhantomCite dataset is CC BY 4.0 and is not included in this repo.
