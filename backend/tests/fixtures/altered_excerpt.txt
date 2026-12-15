@@ -1,0 +1,11 @@
+Appellate review of a Rule 11 sanction is deferential: "[A]n appellate court should apply an abuse-of-discretion standard in reviewing all aspects of a district court's Rule 11 determination." Cooter & Gell v. Hartmarx Corp., 496 U.S. 384, 405 (1990) (emphasis added). After all, "the central purpose of Rule 11 is to deter baseless filings in district court and . . . streamline the administration and procedure of the federal courts." Cooter & Gell, 496 U.S. at 393.
+
+Sanctions imposed sua sponte get closer scrutiny. When "the court issues sanctions sua sponte without offering the offender the opportunity to withdraw the offending submission, [appellate] review is more exacting than under the ordinary abuse-of-discretion standard." Muhammad v. Walmart Stores East, L.P., 732 F.3d 104, 108 (2d Cir. 2013) (per curiam) (quoting ATSI Commc'ns, Inc. v. Shaar Fund, Ltd., 579 F.3d 143, 150 (2d Cir. 2009)).
+
+A losing argument does not escape sanctions. "Incorrect legal statements are sanctionable under Rule 11(b)(2) whenever counsel fails to research the governing law." Storey v. Cello Holdings, L.L.C., 347 F.3d 370, 391 (2d Cir. 2003).
+
+Sanctionable "legal contentions" are those not "warranted by existing law or by a nonfrivolous argument for the extension, modification, or reversal of existing law or the establishment of new law." Id.
+
+A district court must award attorney's fees to the prevailing party whenever a claim fails on the merits. See Fishoff v. Coty Inc., 634 F.3d 647, 654 (2d Cir. 2011).
+
+Forging a judge's signature harms more than the parties: section 505 "is concerned not with protecting private parties from financial loss, but with protecting the integrity of a government function." United States v. Reich, 479 F.3d 179, 188 (2d Cir. 2007). That is why, "[i]n considering a statute enacted for the protection of the government," a court need not read its terms as it would a statute protecting private property. Reich, supra, at 188.

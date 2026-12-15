@@ -1,9 +1,10 @@
-"""Build the M2 Word fixtures and their plain-text twins from one spec.
+"""Build the Word fixtures and their plain-text twins from one spec.
 
-    uv run --project backend --with python-docx python fixtures/word/make_docx.py
+    uv run --project backend --with python-docx python fixtures/word/make_docx.py [1 2 3]
 
-Writes fixtures/word/fixture1_mata.docx and fixture2_clean.docx, plus
-backend/tests/fixtures/mata_excerpt_word.txt and clean_excerpt_word.txt. Each twin has the same
+Writes fixtures/word/fixture1_mata.docx, fixture2_clean.docx and fixture3_altered.docx, plus
+backend/tests/fixtures/mata_excerpt_word.txt, clean_excerpt_word.txt and
+altered_excerpt_word.txt (pass fixture numbers to rebuild only some; default all). Each twin has the same
 text as its .docx, one block per Word paragraph (table cells included), so
 `brieflint check <twin>.txt` is the CLI reference for the manual Word run.
 
@@ -14,10 +15,15 @@ tests). The additions exercise Word anchoring:
   - cites inside a table;
   - a non-breaking space and a double space inside cites (the D12 raw-slice fix);
   - an empty paragraph (paragraph ids are the original body.paragraphs indexes).
+
+Fixture 3 (M3) is the text of backend/tests/fixtures/altered_excerpt.txt with Word's smart
+quotes and apostrophes (what AutoFormat produces as you type), so C3 sees curly quotes.
 """
 
 from __future__ import annotations
 
+import re
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -132,6 +138,24 @@ FIXTURE_2: list[Block] = [
 ]
 
 
+def smart_quotes(text: str) -> str:
+    """Straight quotes -> curly, as Word's AutoFormat does: an opening mark after a space or an
+    opening bracket (or at the start), a closing mark otherwise; apostrophes become ’."""
+    text = re.sub(r'(^|[\s(\[])"', "\\1\u201c", text)
+    return text.replace('"', "\u201d").replace("'", "\u2019")
+
+
+def fixture_3() -> list[Block]:
+    source = TWINS / "altered_excerpt.txt"
+    paras = [b for b in re.split(r"\n\s*\n", source.read_text(encoding="utf-8")) if b.strip()]
+    blocks: list[Block] = [
+        Para("Fixture 3: real citations, one altered quote, one misattributed proposition", True),
+        Para(""),
+    ]
+    blocks += [Para(smart_quotes(b.strip())) for b in paras]
+    return blocks
+
+
 def write_docx(blocks: list[Block], path: Path) -> None:
     doc = Document()
     normal = doc.styles["Normal"]
@@ -184,10 +208,14 @@ def check_roundtrip(blocks: list[Block], path: Path) -> None:
 
 def main() -> None:
     TWINS.mkdir(parents=True, exist_ok=True)
-    for blocks, docx_name, twin_name in (
-        (FIXTURE_1, "fixture1_mata.docx", "mata_excerpt_word.txt"),
-        (FIXTURE_2, "fixture2_clean.docx", "clean_excerpt_word.txt"),
+    wanted = set(sys.argv[1:]) or {"1", "2", "3"}
+    for number, blocks, docx_name, twin_name in (
+        ("1", FIXTURE_1, "fixture1_mata.docx", "mata_excerpt_word.txt"),
+        ("2", FIXTURE_2, "fixture2_clean.docx", "clean_excerpt_word.txt"),
+        ("3", fixture_3(), "fixture3_altered.docx", "altered_excerpt_word.txt"),
     ):
+        if number not in wanted:
+            continue
         path = HERE / docx_name
         write_docx(blocks, path)
         check_roundtrip(blocks, path)

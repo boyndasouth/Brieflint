@@ -286,7 +286,8 @@ def _fuzzy_chain(idx: _Index, frags: list[Fragment]) -> tuple[list[_FragMatch], 
 _CITE_LIKE = re.compile(
     r"\d+\s+[A-Z][A-Za-z.\d' ]{0,20}?\s+\d+|\sv\.\s|\bId\.|\bsupra\b|\bU\.S\.C\b|§",
 )
-_QUOTE_MARKS = re.compile(r"[\"“”‘’]|(?<!\w)'|'(?!\w)")
+# Quotation marks, not apostrophes: a single mark between letters ("court’s") is an apostrophe.
+_QUOTE_MARKS = re.compile(r"[\"“”]|(?<!\w)['‘’]|['‘’](?!\w)")
 
 
 @dataclass
@@ -318,6 +319,21 @@ def _case_differs(
     return False
 
 
+_TRAILING_PUNCT = re.compile(r"[^\w\s“‘]*")
+
+
+def _segment(text: str, toks: list[Tok], a: int, b: int, last: int) -> str:
+    """Display text for tokens [a, b): up to the next token, so punctuation and spaces between
+    words are kept; the fragment's last segment keeps its closing punctuation ("(2)." / "”")."""
+    if b <= a:
+        return ""
+    if b < last:
+        return text[toks[a].start : toks[b].start]
+    end = toks[b - 1].end
+    end += _TRAILING_PUNCT.match(text, end).end() - end  # type: ignore[union-attr]
+    return text[toks[a].start : end]
+
+
 def _classify(
     frags: list[Fragment],
     matches: list[_FragMatch],
@@ -335,8 +351,8 @@ def _classify(
             diff.append(DiffPart(op="gap", brief=" … ", opinion=" … "))
         parts.append(_slice(op.text, idx.toks, m.lo, m.hi))
         for tag, a1, a2, b1, b2 in m.opcodes:
-            brief = _slice(f.text, f.tokens, a1, a2)
-            opinion = _slice(op.text, idx.toks, b1, b2)
+            brief = _segment(f.text, f.tokens, a1, a2, len(f.tokens))
+            opinion = _segment(op.text, idx.toks, b1, b2, m.hi)
             if tag == "equal":
                 if _case_differs(f, a1, a2, b1, idx, op, altered):
                     notes.add(NOTE_CASE)
@@ -433,7 +449,7 @@ def check_quote(
         opinion_text=evidence.snippet,
         opinion_type=r.opinion.label,
         opinion_author=r.opinion.author,
-        notes=r.notes,
+        notes=r.notes if r.status == "pass" else [],  # pass notes only (D14 item 3)
         diff=r.diff,
     )
     if r.status == "short":

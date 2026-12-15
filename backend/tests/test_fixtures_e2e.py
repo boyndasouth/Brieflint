@@ -8,7 +8,7 @@ from collections import Counter
 import httpx
 import pytest
 import respx
-from conftest import FIXTURES, mock_recorded_lookup
+from conftest import FIXTURES, mock_recorded_lookup, mock_recorded_opinions
 
 from brieflint.cache import SQLiteCache
 from brieflint.courtlistener import CourtListener
@@ -45,6 +45,7 @@ async def run_fixture(stem: str, text_stem: str | None = None):
     budget = Budget(LimitConfig(), clock=lambda: clock_t[0], sleep=sleep)
     with respx.mock(assert_all_called=False) as router:
         mock_recorded_lookup(router, stem)
+        mock_recorded_opinions(router)
         cl = CourtListener("test-token", budget, client=httpx.AsyncClient(), sleep=sleep)
         text = (FIXTURES / f"{text_stem or stem}.txt").read_text(encoding="utf-8")
         try:
@@ -102,14 +103,19 @@ def _norm(s: str) -> str:
 @pytest.mark.parametrize("stem", ["mata_excerpt", "clean_excerpt"])
 async def test_word_twin_matches_original(stem):
     """The .docx fixtures only repeat cites, so every cite keeps the original fixture's verdict
-    and reason; the extra text exercises Word anchoring."""
+    and case-level (C1/C2) reasons; the extra text exercises Word anchoring. Quote findings
+    belong to one occurrence of a cite (M3), so a repeat without the quote has none."""
     original = await run_fixture(stem)
     twin = await run_fixture(stem, f"{stem}_word")
+
+    def key(r):
+        return (r.verdict, [f.summary for f in r.findings if f.check != "quote"])
+
     by_cite = {}
     for r in original.results:
-        by_cite.setdefault(_norm(r.matched_text), (r.verdict, [f.summary for f in r.findings]))
+        by_cite.setdefault(_norm(r.matched_text), key(r))
     for r in twin.results:
-        assert by_cite[_norm(r.matched_text)] == (r.verdict, [f.summary for f in r.findings])
+        assert by_cite[_norm(r.matched_text)] == key(r)
     assert {_norm(r.matched_text) for r in twin.results} == set(by_cite)
 
     texts = [r.matched_text for r in twin.results]
@@ -120,3 +126,62 @@ async def test_word_twin_matches_original(stem):
     # Table cells are their own paragraphs, after the body text: a repeated cite lands there.
     last_body_para = max(int(r.paragraph_id[1:]) for r in original.results)
     assert sum(int(r.paragraph_id[1:]) > last_body_para + 1 for r in twin.results) == 2
+
+
+# --- M3 exit check: C3 quote fidelity ---------------------------------------------------------
+
+
+def _quote_findings(run):
+    return [(r, f) for r in run.results for f in r.findings if f.check == "quote"]
+
+
+async def test_fixture2_every_quote_passes_and_verdicts_are_unchanged():
+    run = await run_fixture("clean_excerpt")
+    quotes = _quote_findings(run)
+    assert len(quotes) == 8
+    for r, f in quotes:
+        assert f.status == "pass", (r.matched_text, f.summary)
+        assert f.evidence is not None and f.evidence.verified
+    # Verdicts as at M2 (DECISIONS D11 exit check): quotes passing changes nothing.
+    assert [r.verdict for r in run.results] == ["verified"] * 8 + [
+        "not_checked",
+        "verified",
+        "not_checked",
+        "verified",
+    ]
+
+
+@pytest.mark.parametrize("text_stem", ["altered_excerpt", "altered_excerpt_word"])
+async def test_fixture3_altered_quote_is_a_problem_with_diff(text_stem):
+    run = await run_fixture("altered_excerpt", text_stem)
+    storey = next(r for r in run.results if r.matched_text == "347 F.3d 370")
+    assert storey.verdict == "problem"
+    (f,) = [f for f in storey.findings if f.check == "quote"]
+    assert f.status == "fail" and f.summary == "Quote not found in opinion."
+    assert f.evidence is not None and f.evidence.verified
+    changed = [(d.op, d.brief.strip(), d.opinion.strip()) for d in f.quote.diff if d.op != "equal"]
+    assert ("insert", "", "not") in changed  # the brief dropped the opinion's "not"
+    assert f.quote.brief_text.startswith("Incorrect legal statements are sanctionable")
+
+
+@pytest.mark.parametrize("text_stem", ["altered_excerpt", "altered_excerpt_word"])
+async def test_fixture3_correct_quotes_pass_and_short_forms_inherit(text_stem):
+    run = await run_fixture("altered_excerpt", text_stem)
+    by_id = {r.id: r for r in run.results}
+    quotes = _quote_findings(run)
+    assert len(quotes) == 8
+    passed = [(r.kind, f.quote.brief_text[:20]) for r, f in quotes if f.status == "pass"]
+    assert len(passed) == 7  # brackets, ellipsis, (emphasis added), Id., short cite, supra
+    assert {k for k, _ in passed} == {"full", "short", "id", "supra"}
+    for r in run.results:
+        if r.kind in ("short", "id", "supra"):
+            target = by_id[r.resolves_to]
+            assert r.resolved == target.resolved and r.resolved is not None
+    kinds = {r.kind: by_id[r.resolves_to].matched_text for r in run.results if r.resolves_to}
+    assert kinds == {"short": "496 U.S. 384", "id": "347 F.3d 370", "supra": "479 F.3d 179"}
+    # The misattributed proposition (Fishoff) is for M4's C4; at M3 it must not break anything.
+    fishoff = next(r for r in run.results if r.matched_text == "634 F.3d 647")
+    assert fishoff.verdict == "verified"
+    assert sum(r.verdict == "problem" for r in run.results) == 1
+    # Only cases with quotes are fetched: Cooter, Muhammad, Storey, Reich (not ATSI, Fishoff).
+    assert run.opinion_requests == 4

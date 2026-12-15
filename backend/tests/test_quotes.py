@@ -81,7 +81,9 @@ def test_multi_word_bracket_is_a_gap_and_sic_is_dropped():
 def test_changed_word_is_a_near_miss_with_word_diff():
     o = check("The fact that a legal theory is a long shot does not always mean it is sanctionable")
     assert o.signal == "quote_near_miss" and o.finding.summary == MSG_NEAR
-    changed = [(d.op, d.brief, d.opinion) for d in o.finding.quote.diff if d.op != "equal"]
+    changed = [
+        (d.op, d.brief.strip(), d.opinion.strip()) for d in o.finding.quote.diff if d.op != "equal"
+    ]
     assert changed == [("replace", "always", "necessarily")]
     assert o.finding.evidence.verified
 
@@ -89,7 +91,7 @@ def test_changed_word_is_a_near_miss_with_word_diff():
 def test_added_word_without_ellipsis_is_a_near_miss():
     o = check("Rule 11 is not a fee-shifting statute and its sole central purpose is to deter")
     assert o.signal == "quote_near_miss"
-    assert ("delete", "sole") in [(d.op, d.brief) for d in o.finding.quote.diff]
+    assert ("delete", "sole") in [(d.op, d.brief.strip()) for d in o.finding.quote.diff]
 
 
 def test_fabricated_long_quote_is_not_found():

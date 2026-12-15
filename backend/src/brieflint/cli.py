@@ -12,6 +12,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -19,7 +20,7 @@ from brieflint import __version__
 from brieflint.cache import open_cache
 from brieflint.courtlistener import DEFAULT_BASE_URL, CourtListener
 from brieflint.extract import paragraphs_from_text
-from brieflint.models import CitationResult
+from brieflint.models import CitationResult, Depth, Finding
 from brieflint.pipeline import CheckRun, run_check
 from brieflint.ratelimit import Budget, LimitConfig
 from brieflint.verdict import summarize
@@ -72,10 +73,57 @@ def _reason(r: CitationResult) -> str:
         return "Statutes, rules and secondary sources aren't checked."
     for status in ("fail", "unknown", "pass"):
         for f in r.findings:
+            # A quote note that didn't change the verdict ("too short", unclear owner) isn't the
+            # reason for it; quote unknowns are the reason only when the cite is unverifiable.
+            if status == "unknown" and f.check == "quote" and r.verdict != "unverifiable":
+                continue
             if f.status == status:
                 prefix = f"Refers to {r.resolves_to}. " if r.resolves_to else ""
                 return prefix + f.summary
     return ""
+
+
+DIFF_LEGEND = "Diff: [-words-] only in the brief, {+words+} only in the opinion."
+
+
+def _mark(text: str, left: str, right: str) -> str:
+    """Wrap the words, keep the spacing after them outside the marks."""
+    core = text.rstrip()
+    return f"{left}{core}{right}{text[len(core) :]}" if core else ""
+
+
+def _diff_text(f: Finding) -> str:
+    out = []
+    for d in f.quote.diff if f.quote else []:
+        if d.op == "equal":
+            out.append(d.brief)
+        elif d.op == "gap":
+            out.append(" … ")
+        elif d.op == "insert":
+            out.append(_mark(d.opinion, "{+", "+}"))
+        elif d.op == "delete":
+            out.append(_mark(d.brief, "[-", "-]"))
+        else:
+            out.append(_mark(d.brief, "[-", "-]") + _mark(d.opinion, "{+", "+}"))
+    return re.sub(r"\s+", " ", "".join(out)).strip()
+
+
+def quote_details(r: CitationResult, indent: str = "      ") -> list[str]:
+    """The C3 diff block printed under a cite whose quote failed or warned (M3 exit check)."""
+    lines: list[str] = []
+    for f in r.findings:
+        if f.check != "quote" or f.status != "fail" or f.quote is None:
+            continue
+        lines.append(f'{indent}  Brief:   "{f.quote.brief_text}"')
+        if f.quote.opinion_text:
+            kind = f.quote.opinion_type
+            label = "Opinion" if kind in ("", "lead", "combined", "unanimous") else kind.title()
+            lines.append(f'{indent}  {label + ":":<9}"{f.quote.opinion_text}"')
+        if any(d.op not in ("equal", "gap") for d in f.quote.diff):
+            lines.append(f"{indent}  Changes: {_diff_text(f)}")
+        if f.evidence and f.evidence.source_url:
+            lines.append(f"{indent}  Link:    {f.evidence.source_url}")
+    return lines
 
 
 def render_table(results: list[CitationResult]) -> str:
@@ -89,18 +137,24 @@ def render_table(results: list[CitationResult]) -> str:
             f"{r.id:<5} {r.paragraph_id:<5} {cite:<{cite_w}} {r.kind:<8} "
             f"{_VERDICT_LABEL[r.verdict]:<13} {_reason(r)}"
         )
+        lines.extend(quote_details(r))
+    if any(quote_details(r) for r in rows):
+        lines += ["", DIFF_LEGEND]
     return "\n".join(lines)
 
 
-def summary_line(results: list[CitationResult]) -> str:
-    s = summarize(results)
-    return (
+def summary_line(results: list[CitationResult], *, quotes_over_limit: int = 0) -> str:
+    s = summarize(results, quotes_over_limit=quotes_over_limit)
+    line = (
         f"{s.citations} citations · {s.verified} verified · {s.problems} problems · "
         f"{s.warnings} warnings · {s.unverifiable} unverifiable · {s.not_checked} not checked"
     )
+    if s.quotes_over_limit:
+        line += f" · {s.quotes_over_limit} quotes not checked (checking limit)"
+    return line
 
 
-async def _check(text: str, *, offline: bool, use_cache: bool) -> CheckRun:
+async def _check(text: str, *, offline: bool, use_cache: bool, depth: Depth) -> CheckRun:
     token = "" if offline else os.environ.get("COURTLISTENER_TOKEN", "").strip()
     cache = open_cache(enabled=use_cache)
     cl = None
@@ -108,7 +162,7 @@ async def _check(text: str, *, offline: bool, use_cache: bool) -> CheckRun:
         base_url = os.environ.get("COURTLISTENER_BASE_URL", "").strip() or DEFAULT_BASE_URL
         cl = CourtListener(token, Budget(LimitConfig.from_env()), base_url=base_url)
     try:
-        return await run_check(paragraphs_from_text(text), cl=cl, cache=cache)
+        return await run_check(paragraphs_from_text(text), cl=cl, cache=cache, depth=depth)
     finally:
         await cache.close()
         if cl is not None:
@@ -130,19 +184,21 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     load_env()
     if args.depth == "full":
-        print("Note: quote and proposition checks arrive in later versions.", file=sys.stderr)
-    run = asyncio.run(_check(text, offline=args.offline, use_cache=not args.no_cache))
+        print("Note: proposition checks arrive in a later version.", file=sys.stderr)
+    run = asyncio.run(
+        _check(text, offline=args.offline, use_cache=not args.no_cache, depth=args.depth)
+    )
     results = run.results
     if args.json:
         payload = {
             "citations": [r.model_dump() for r in results],
-            "summary": summarize(results).model_dump(),
+            "summary": summarize(results, quotes_over_limit=run.quotes_over_limit).model_dump(),
         }
         print(json.dumps(payload, indent=2, ensure_ascii=False))
     else:
         print(render_table(results))
         print()
-        print(summary_line(results))
+        print(summary_line(results, quotes_over_limit=run.quotes_over_limit))
         if run.budget_degraded:
             print("Checking limit reached for some citations. Try again later.")
         print(DISCLAIMER)

@@ -4,7 +4,7 @@ import json
 
 import pytest
 import respx
-from conftest import FIXTURES, mock_recorded_lookup
+from conftest import FIXTURES, mock_recorded_lookup, mock_recorded_opinions
 from fastapi.testclient import TestClient
 
 from brieflint import __version__, cli
@@ -38,12 +38,15 @@ def _request_body(stem: str) -> dict:
         ("clean_excerpt", "clean_excerpt"),
         ("mata_excerpt_word", "mata_excerpt"),  # text of fixtures/word/fixture1_mata.docx
         ("clean_excerpt_word", "clean_excerpt"),  # text of fixtures/word/fixture2_clean.docx
+        ("altered_excerpt", "altered_excerpt"),  # fixture 3 (M3)
+        ("altered_excerpt_word", "altered_excerpt"),  # text of fixtures/word/fixture3_altered.docx
     ],
 )
 def test_checks_match_cli(stem, recorded, with_token, capsys):
     """The pane must show what the CLI shows: same result objects, same summary."""
     with respx.mock(assert_all_called=False) as router:
         route = mock_recorded_lookup(router, recorded)
+        mock_recorded_opinions(router)
         expected = _cli_json(stem, capsys)
         cli_calls = route.call_count
         with TestClient(create_app()) as client:

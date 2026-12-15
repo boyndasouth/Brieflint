@@ -125,11 +125,14 @@ async def create_check(body: CheckRequest, request: Request) -> CheckResponse | 
     check_id = f"chk_{secrets.token_hex(8)}"
     started = time.perf_counter()
     async with services.lock:
-        run = await run_check(body.paragraphs, cl=services.cl, cache=services.cache)
-    summary = summarize(run.results)
+        run = await run_check(
+            body.paragraphs, cl=services.cl, cache=services.cache, depth=body.options.depth
+        )
+    summary = summarize(run.results, quotes_over_limit=run.quotes_over_limit)
     log.info(
         "%s: %d paragraphs, %d chars, %d citations (%d problem, %d warning, %d unverifiable, "
-        "%d verified, %d not checked), %d lookups, %d cache hits, %.2fs",
+        "%d verified, %d not checked), %d lookups, %d cache hits, %d quotes, "
+        "%d opinion requests, %d quotes over limit, %.2fs",
         check_id,
         len(body.paragraphs),
         total_chars,
@@ -141,6 +144,9 @@ async def create_check(body: CheckRequest, request: Request) -> CheckResponse | 
         summary.not_checked,
         run.lookups_requested,
         run.cache_hits,
+        run.quotes_checked,
+        run.opinion_requests,
+        run.quotes_over_limit,
         time.perf_counter() - started,
     )
     return CheckResponse(

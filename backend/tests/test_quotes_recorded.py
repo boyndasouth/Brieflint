@@ -57,4 +57,4 @@ def test_one_swapped_word_is_a_near_miss():
         o = check_quote(changed, opinions, "u")
         assert o.signal == "quote_near_miss", (passage, o.signal)
         replaced = [d for d in o.finding.quote.diff if d.op == "replace"]
-        assert [d.brief for d in replaced] == ["zqxwv"]
+        assert ["".join(ch for ch in d.brief if ch.isalnum()) for d in replaced] == ["zqxwv"]

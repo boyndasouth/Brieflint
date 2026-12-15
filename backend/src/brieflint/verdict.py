@@ -59,7 +59,9 @@ def decide(kind: CitationKind, outcomes: Iterable[CheckOutcome]) -> Verdict:
     return "unverifiable"
 
 
-def summarize(results: list[CitationResult], *, footnotes_checked: bool = False) -> CheckSummary:
+def summarize(
+    results: list[CitationResult], *, footnotes_checked: bool = False, quotes_over_limit: int = 0
+) -> CheckSummary:
     counts = {v: 0 for v in ("verified", "problem", "warning", "unverifiable", "not_checked")}
     for r in results:
         counts[r.verdict] += 1
@@ -71,4 +73,5 @@ def summarize(results: list[CitationResult], *, footnotes_checked: bool = False)
         unverifiable=counts["unverifiable"],
         not_checked=counts["not_checked"],
         footnotes_checked=footnotes_checked,
+        quotes_over_limit=quotes_over_limit,
     )
