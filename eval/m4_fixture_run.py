@@ -1,0 +1,175 @@
+"""M4 exit check on fixtures 1-3 with the real NLI model and no live calls.
+
+CourtListener is replayed from backend/tests/recorded/ and the LLM judge from
+backend/tests/recorded/llm/ (an unrecorded prompt fails that claim, it never goes live). Each
+fixture runs twice: fast (C1-C3, the M3 behaviour) and full (C1-C4), so "no new problems on
+correct cites" is the set of cites that are problems in full but not in fast.
+
+Writes eval/reports/m4_fixtures.json: cites, verdicts, C4 labels and stages, counts. No claim text
+or opinion text is written.
+
+Usage (from repo root): uv run --project backend --extra nli python eval/m4_fixture_run.py
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+TESTS = ROOT / "backend" / "tests"
+sys.path.insert(0, str(TESTS))
+
+os.environ["HF_HUB_OFFLINE"] = "1"  # the model is in the local cache; no download
+os.environ["GROQ_API_KEY"] = "replay"  # providers() needs a key; every call is replayed
+os.environ["GEMINI_API_KEY"] = ""
+os.environ["GEMINI_FALLBACK"] = "false"
+os.environ["BRIEFLINT_NLI"] = "on"
+os.environ.pop("COURTLISTENER_TOKEN", None)
+
+import httpx
+import respx
+from brieflint import llm
+from brieflint.cache import SQLiteCache
+from brieflint.courtlistener import CourtListener
+from brieflint.evidence import strip_unverified
+from brieflint.extract import paragraphs_from_text
+from brieflint.nli import get_nli
+from brieflint.pipeline import run_check
+from brieflint.ratelimit import Budget, LimitConfig
+from conftest import (
+    FIXTURES,
+    mock_recorded_lookup,
+    mock_recorded_opinions,
+    recorded_llm,
+)
+
+STEMS = ["mata_excerpt", "clean_excerpt", "altered_excerpt"]
+LLM_STEMS = ["clean_excerpt", "altered_excerpt"]
+OUT = ROOT / "eval" / "reports" / "m4_fixtures.json"
+
+
+async def _no_live(*a, **k):
+    raise RuntimeError("live LLM call blocked")
+
+
+async def run(stem: str, depth: str, nli, complete):
+    async def sleep(s: float) -> None:
+        return None
+
+    budget = Budget(LimitConfig(), sleep=sleep)
+    with respx.mock(assert_all_called=False) as router:
+        mock_recorded_lookup(router, stem)
+        route = mock_recorded_opinions(router)
+        cl = CourtListener("replay", budget, client=httpx.AsyncClient(), sleep=sleep)
+        text = (FIXTURES / f"{stem}.txt").read_text(encoding="utf-8")
+        try:
+            r = await run_check(
+                paragraphs_from_text(text),
+                cl=cl,
+                cache=SQLiteCache(":memory:"),
+                depth=depth,
+                nli=nli if depth == "full" else None,
+                llm_complete=complete,
+            )
+        finally:
+            await cl.aclose()
+    return r, len(route.calls)
+
+
+def row(res) -> dict:
+    out = {
+        "id": res.id,
+        "cite": res.matched_text,
+        "kind": res.kind,
+        "verdict": res.verdict,
+    }
+    for f in res.findings:
+        if f.check == "proposition":
+            out["c4"] = {
+                "status": f.status,
+                "stage": f.stage,
+                "label": f.proposition.label if f.proposition else "",
+                "summary": f.summary,
+                "evidence_verified": bool(f.evidence and f.evidence.verified),
+                "key_terms": [t.model_dump() for t in f.proposition.key_terms]
+                if f.proposition
+                else [],
+            }
+    return out
+
+
+async def main() -> int:
+    llm._litellm_complete = _no_live  # belt and braces: replay only
+    t0 = time.monotonic()
+    nli = get_nli()
+    if nli is None:
+        print("NLI model not available (install the 'nli' extra).", file=sys.stderr)
+        return 1
+    complete = recorded_llm(*LLM_STEMS)
+    report: dict = {"nli_model": getattr(nli, "name", ""), "fixtures": {}}
+    ok = True
+    for stem in STEMS:
+        fast, fast_fetches = await run(stem, "fast", None, complete)
+        n_calls = len(complete.calls)
+        full, full_fetches = await run(stem, "full", nli, complete)
+        stripped = strip_unverified(full.results)
+        fast_problems = {r.id for r in fast.results if r.verdict == "problem"}
+        new_problems = [
+            r.matched_text
+            for r in full.results
+            if r.verdict == "problem" and r.id not in fast_problems
+        ]
+        unverified_shown = sum(
+            1
+            for r in full.results
+            for f in r.findings
+            if (f.evidence and not f.evidence.verified and f.evidence.snippet)
+            or (
+                f.proposition and f.proposition.passage_text and not f.evidence.verified
+            )
+        )
+        report["fixtures"][stem] = {
+            "opinion_fetches": {"fast": fast_fetches, "full": full_fetches},
+            "propositions_checked": full.propositions_checked,
+            "propositions_over_limit": full.propositions_over_limit,
+            "stages": full.stages,
+            "nli_calls": full.nli_calls,
+            "llm_calls_replayed": len(complete.calls) - n_calls,
+            "llm_failures": full.llm_failures,
+            "llm_downgrades": full.llm_downgrades,
+            "stripped_by_last_guard": stripped,
+            "unverified_text_shown": unverified_shown,
+            "problems_fast": sorted(
+                r.matched_text for r in fast.results if r.verdict == "problem"
+            ),
+            "new_problems_full": new_problems,
+            "verdict_changes": [
+                {"cite": b.matched_text, "fast": a.verdict, "full": b.verdict}
+                for a, b in zip(fast.results, full.results, strict=True)
+                if a.verdict != b.verdict
+            ],
+            "citations": [row(r) for r in full.results],
+        }
+        print(
+            f"{stem}: C4 checked {full.propositions_checked}, stages {full.stages}, "
+            f"llm replayed {len(complete.calls) - n_calls}, failures {full.llm_failures}, "
+            f"downgrades {full.llm_downgrades}, new problems {new_problems}, "
+            f"unverified shown {unverified_shown}, stripped {stripped}"
+        )
+        if unverified_shown or stripped:
+            ok = False
+    report["seconds"] = round(time.monotonic() - t0, 1)
+    OUT.write_text(
+        json.dumps(report, indent=1, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    print(f"-> {OUT.relative_to(ROOT)} ({report['seconds']} s)")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(asyncio.run(main()))

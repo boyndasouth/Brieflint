@@ -539,6 +539,7 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   - **Contradiction is unreliable at every size** (3–5 wrong of 7–9), mostly on unrelated passages. So an NLI "contradicts" is never final when the LLM is available: it goes to the judge. "NLI only → warning" (D22) applies when there is no LLM (privacy mode, or the judge failed).
   - **MoritzLaurer not measured:** the dev machine's disk filled up during its download (246 MB free). The xsmall/small downloads were deleted after measuring. It can be run later with `--models MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli`; the choice is provisional until then.
   - **Cost per cite:** 5 passages ≈ 2.7 s on 2 threads, unbatched. A 40-cite brief would spend about 2 minutes in NLI on the free Space.
+- **Fixtures with the real model (`eval/m4_fixture_run.py`, CourtListener and Groq replayed, no live calls):** NLI decided 8 of the 18 C4 claims in fixtures 2 and 3 (all "supports"); the other 10 went to the LLM. Verdicts are the same as with the LLM alone.
 - **Status:** Approved (2026-12-15)
 
 ## D25: The LLM judge, privacy, and the `proposition` block (fills in SPEC §5 LLM judge contract, extends SPEC §6 Finding)

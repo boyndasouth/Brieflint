@@ -11,7 +11,7 @@ Every finding comes with evidence from the source opinion.
 
 > **Not legal advice. Not a citator.** Brieflint helps you review citations. It does not tell you whether a case is still good law, and it can be wrong. Always read the cases you cite.
 
-**Status:** early development. Done: M1 (case lookup and metadata, `brieflint check` CLI), M2 (Word add-in) and M3 (quote checking). Proposition support is M4. See [SPEC.md](SPEC.md) for the plan and [DECISIONS.md](DECISIONS.md) for departures from it.
+**Status:** early development. Done: M1 (case lookup and metadata, `brieflint check` CLI), M2 (Word add-in), M3 (quote checking) and M4 (proposition support; the Word run of its exit check is still to do). See [SPEC.md](SPEC.md) for the plan and [DECISIONS.md](DECISIONS.md) for departures from it.
 
 ## What it does not do
 
@@ -32,6 +32,23 @@ Every finding comes with evidence from the source opinion.
 - **Cost:** each quoted case costs one CourtListener request the first time; the opinion text is then cached for good. At most 10 cases are fetched per check (`CL_MAX_OPINION_FETCHES_PER_CHECK`). Quotes past that limit, or past CourtListener's limits, read "Checking limit reached. Try again later." The summary line counts them.
 - **Not detected:** block quotes set off by indentation, without quotation marks.
 - **Where the words are:** the whole opinion is searched, so a quote from the wrong page still passes (pin cites aren't checked). When CourtListener has only a single "combined" text for a case, a quote from its dissent can't be told apart from the majority.
+
+### Proposition checking: how it works and its limits (M4)
+
+- **What is checked:** for each case citation, the statement it is cited for (the "claim"): its parenthetical, or else the sentence it ends, or for a citation sentence the sentence before it (DECISIONS D20). The opinion is split into passages and the 5 that best match the claim are compared with it, first by an automated comparison model that runs on the server, then, if that isn't sure, by an AI review (Groq). The AI is given only the claim, the citation and those 5 passages, never the rest of your brief.
+- **What you see:** "supports" passes; "says otherwise" and "doesn't address this" are warnings. Each comes with the opinion passage it relied on, shown only if that exact text was found in the opinion, and which stage decided ("Automated comparison" or "AI review").
+- **When it is a problem:** only when the AI says the case contradicts the claim and quotes a passage that is verified in the opinion, or when it says the case doesn't address the claim **and** none of the claim's key legal terms (e.g. "attorney fee", "prevailing party") appears anywhere in the opinion. The finding lists the terms searched and their hits (D22). The automated comparison alone never makes a problem.
+- **Signals:** "Cf.", "See generally" and "Compare" are background cites: at most a warning. "But see", "But cf." and "Contra" are contrary authority and aren't checked. A case cited only inside "(quoting …)" isn't checked either (D21).
+- **Couldn't check:** if the AI review is unavailable (free-tier limits), its answer can't be verified, or the checking limit is reached, the citation reads "Couldn't check". The checking limit (10 cases per check, shared with quote checking) says so, and since fetched cases are saved, running the check again checks more citations (D19).
+- **Depth:** `fast` checks existence, metadata and quotes (C1–C3); `full` (the default) adds propositions.
+- **Limits:** a judgement call, not proof. A paraphrased claim can be missed or wrongly flagged; an AI quote that shortens the opinion with "…" can't be verified and reads "Couldn't check". Check every warning yourself.
+
+### Data handling
+
+- **Your document:** paragraphs are sent to the backend for one check and are never stored or logged. The server logs only counts, IDs, timings and verdicts. The cache holds only public CourtListener data (case records and opinion text).
+- **AI review (Groq):** receives one claim sentence plus 5 opinion passages per call, never the whole brief. Groq's [data terms](https://console.groq.com/docs/your-data) (read 2026-12-15) say it does not retain inference data by default, but may log inputs and outputs for up to 30 days to troubleshoot errors or investigate abuse. Zero Data Retention can be turned on in Groq's Data Controls; turn it on for any deployment.
+- **Gemini fallback: off by default** (`GEMINI_FALLBACK=false`). On Google's free tier, prompts may be used to improve Google's products, and claims are client text. With it off, if Groq fails the proposition reads "Couldn't check". The fallback isn't verified live yet (DECISIONS D25).
+- **Privacy mode** (API option `privacy_mode`, CLI `--privacy-mode`; the pane switch comes in M6): no AI calls at all, enforced on the server. Propositions the automated comparison can't decide read "Couldn't check".
 
 ### Stretch goals (not in v1)
 
@@ -121,7 +138,8 @@ Add-in checks: `npm test`, `npm run lint`, `npx tsc --noEmit`, `npm run build`. 
   - After the pane is reloaded, it can only remove Brieflint's red or yellow highlight. It leaves other highlighting alone.
   - A citation that had several highlight colours gets none.
 - **Quotes (M3):** a quote that differs or isn't found shows under its citation. You see your brief's text with the words that aren't in the opinion struck through, the opinion's text with the words that aren't in your brief underlined, and a link to the opinion on CourtListener.
-- **Not in M2/M3:** footnotes and Word comments (M6). The pane uses WordApi 1.1 only, and its footer shows which requirement sets the host supports. Track Changes behaviour is being checked (see `fixtures/word/MANUAL_CHECK.md`).
+- **Propositions (M4):** under a citation with a proposition warning or problem, the pane shows what your brief says, the opinion passage (only if verified), the key terms searched with their hits, why, which stage decided, and a link. The summary line counts propositions not checked because of the checking limit.
+- **Not in M2–M4:** footnotes and Word comments (M6). The pane uses WordApi 1.1 only, and its footer shows which requirement sets the host supports. Track Changes behaviour is being checked (see `fixtures/word/MANUAL_CHECK.md`).
 
 ## License
 

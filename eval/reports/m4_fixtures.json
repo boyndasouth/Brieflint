@@ -1,0 +1,499 @@
+{
+ "nli_model": "cross-encoder/nli-deberta-v3-base",
+ "fixtures": {
+  "mata_excerpt": {
+   "opinion_fetches": {
+    "fast": 0,
+    "full": 0
+   },
+   "propositions_checked": 0,
+   "propositions_over_limit": 0,
+   "stages": {},
+   "nli_calls": 0,
+   "llm_calls_replayed": 0,
+   "llm_failures": {},
+   "llm_downgrades": {},
+   "stripped_by_last_guard": 0,
+   "unverified_text_shown": 0,
+   "problems_fast": [
+    "174 F.3d 366",
+    "516 F.3d 1237",
+    "556 F.2d 713",
+    "738 F.2d 1153",
+    "772 F.3d 1278",
+    "905 F. Supp. 2d 121",
+    "92 F.3d 1074",
+    "925 F.3d 1339",
+    "925 F.3d at 1345",
+    "Id. at 1255"
+   ],
+   "new_problems_full": [],
+   "verdict_changes": [],
+   "citations": [
+    {
+     "id": "c1",
+     "cite": "925 F.3d 1339",
+     "kind": "full",
+     "verdict": "problem"
+    },
+    {
+     "id": "c2",
+     "cite": "2013 IL App (1st) 111279-U",
+     "kind": "full",
+     "verdict": "warning"
+    },
+    {
+     "id": "c3",
+     "cite": "905 F. Supp. 2d 121",
+     "kind": "full",
+     "verdict": "problem"
+    },
+    {
+     "id": "c4",
+     "cite": "2019 WL 4639462",
+     "kind": "full",
+     "verdict": "unverifiable"
+    },
+    {
+     "id": "c5",
+     "cite": "2017 WL 2418825",
+     "kind": "full",
+     "verdict": "unverifiable"
+    },
+    {
+     "id": "c6",
+     "cite": "174 F.3d 366",
+     "kind": "full",
+     "verdict": "problem"
+    },
+    {
+     "id": "c7",
+     "cite": "516 F.3d 1237",
+     "kind": "full",
+     "verdict": "problem"
+    },
+    {
+     "id": "c8",
+     "cite": "Id. at 1255",
+     "kind": "id",
+     "verdict": "problem"
+    },
+    {
+     "id": "c9",
+     "cite": "738 F.2d 1153",
+     "kind": "full",
+     "verdict": "problem"
+    },
+    {
+     "id": "c10",
+     "cite": "92 F.3d 1074",
+     "kind": "full",
+     "verdict": "problem"
+    },
+    {
+     "id": "c11",
+     "cite": "772 F.3d 1278",
+     "kind": "full",
+     "verdict": "problem"
+    },
+    {
+     "id": "c12",
+     "cite": "556 F.2d 713",
+     "kind": "full",
+     "verdict": "problem"
+    },
+    {
+     "id": "c13",
+     "cite": "925 F.3d at 1345",
+     "kind": "short",
+     "verdict": "problem"
+    }
+   ]
+  },
+  "clean_excerpt": {
+   "opinion_fetches": {
+    "fast": 5,
+    "full": 8
+   },
+   "propositions_checked": 10,
+   "propositions_over_limit": 0,
+   "stages": {
+    "llm": 6,
+    "nli": 4
+   },
+   "nli_calls": 10,
+   "llm_calls_replayed": 6,
+   "llm_failures": {},
+   "llm_downgrades": {
+    "evidence_unverified": 1
+   },
+   "stripped_by_last_guard": 0,
+   "unverified_text_shown": 0,
+   "problems_fast": [],
+   "new_problems_full": [],
+   "verdict_changes": [
+    {
+     "cite": "682 F.3d 170",
+     "fast": "verified",
+     "full": "warning"
+    },
+    {
+     "cite": "186 F.3d 157",
+     "fast": "verified",
+     "full": "unverifiable"
+    }
+   ],
+   "citations": [
+    {
+     "id": "c1",
+     "cite": "732 F.3d 104",
+     "kind": "full",
+     "verdict": "verified",
+     "c4": {
+      "status": "pass",
+      "stage": "llm",
+      "label": "supports",
+      "summary": "The opinion supports this statement.",
+      "evidence_verified": true,
+      "key_terms": []
+     }
+    },
+    {
+     "id": "c2",
+     "cite": "347 F.3d 370",
+     "kind": "full",
+     "verdict": "verified",
+     "c4": {
+      "status": "pass",
+      "stage": "nli",
+      "label": "supports",
+      "summary": "The opinion supports this statement.",
+      "evidence_verified": true,
+      "key_terms": []
+     }
+    },
+    {
+     "id": "c3",
+     "cite": "634 F.3d 647",
+     "kind": "full",
+     "verdict": "verified",
+     "c4": {
+      "status": "pass",
+      "stage": "nli",
+      "label": "supports",
+      "summary": "The opinion supports this statement.",
+      "evidence_verified": true,
+      "key_terms": []
+     }
+    },
+    {
+     "id": "c4",
+     "cite": "Id.",
+     "kind": "id",
+     "verdict": "verified",
+     "c4": {
+      "status": "pass",
+      "stage": "llm",
+      "label": "supports",
+      "summary": "The opinion supports this statement.",
+      "evidence_verified": true,
+      "key_terms": []
+     }
+    },
+    {
+     "id": "c5",
+     "cite": "682 F.3d 170",
+     "kind": "full",
+     "verdict": "warning",
+     "c4": {
+      "status": "unknown",
+      "stage": "llm",
+      "label": "not_addressed",
+      "summary": "Couldn't find where the opinion supports this statement.",
+      "evidence_verified": false,
+      "key_terms": [
+       {
+        "term": "nonetheless imposed",
+        "hits": 0
+       },
+       {
+        "term": "imposed sanction",
+        "hits": 1
+       },
+       {
+        "term": "existing law",
+        "hits": 0
+       },
+       {
+        "term": "law plainly",
+        "hits": 0
+       },
+       {
+        "term": "plainly foreclosed",
+        "hits": 0
+       }
+      ]
+     }
+    },
+    {
+     "id": "c6",
+     "cite": "186 F.3d 157",
+     "kind": "full",
+     "verdict": "unverifiable",
+     "c4": {
+      "status": "unknown",
+      "stage": "llm",
+      "label": "",
+      "summary": "Couldn't verify the opinion text behind this result, so it isn't shown.",
+      "evidence_verified": false,
+      "key_terms": []
+     }
+    },
+    {
+     "id": "c7",
+     "cite": "496 U.S. 384",
+     "kind": "full",
+     "verdict": "verified",
+     "c4": {
+      "status": "pass",
+      "stage": "llm",
+      "label": "supports",
+      "summary": "The opinion supports this statement.",
+      "evidence_verified": true,
+      "key_terms": []
+     }
+    },
+    {
+     "id": "c8",
+     "cite": "496 U.S. at 398",
+     "kind": "short",
+     "verdict": "verified",
+     "c4": {
+      "status": "pass",
+      "stage": "nli",
+      "label": "supports",
+      "summary": "The opinion supports this statement.",
+      "evidence_verified": true,
+      "key_terms": []
+     }
+    },
+    {
+     "id": "c9",
+     "cite": "28 U.S.C. § 1927",
+     "kind": "statute",
+     "verdict": "not_checked"
+    },
+    {
+     "id": "c10",
+     "cite": "501 U.S. 32",
+     "kind": "full",
+     "verdict": "verified",
+     "c4": {
+      "status": "pass",
+      "stage": "llm",
+      "label": "supports",
+      "summary": "The opinion supports this statement.",
+      "evidence_verified": true,
+      "key_terms": []
+     }
+    },
+    {
+     "id": "c11",
+     "cite": "18 U.S.C. § 505",
+     "kind": "statute",
+     "verdict": "not_checked"
+    },
+    {
+     "id": "c12",
+     "cite": "479 F.3d 179",
+     "kind": "full",
+     "verdict": "verified",
+     "c4": {
+      "status": "pass",
+      "stage": "nli",
+      "label": "supports",
+      "summary": "The opinion supports this statement.",
+      "evidence_verified": true,
+      "key_terms": []
+     }
+    }
+   ]
+  },
+  "altered_excerpt": {
+   "opinion_fetches": {
+    "fast": 4,
+    "full": 5
+   },
+   "propositions_checked": 8,
+   "propositions_over_limit": 0,
+   "stages": {
+    "nli": 4,
+    "llm": 4
+   },
+   "nli_calls": 8,
+   "llm_calls_replayed": 4,
+   "llm_failures": {},
+   "llm_downgrades": {
+    "evidence_unverified": 1
+   },
+   "stripped_by_last_guard": 0,
+   "unverified_text_shown": 0,
+   "problems_fast": [
+    "347 F.3d 370"
+   ],
+   "new_problems_full": [
+    "634 F.3d 647"
+   ],
+   "verdict_changes": [
+    {
+     "cite": "634 F.3d 647",
+     "fast": "verified",
+     "full": "problem"
+    },
+    {
+     "cite": "supra, at 188",
+     "fast": "verified",
+     "full": "unverifiable"
+    }
+   ],
+   "citations": [
+    {
+     "id": "c1",
+     "cite": "496 U.S. 384",
+     "kind": "full",
+     "verdict": "verified",
+     "c4": {
+      "status": "pass",
+      "stage": "nli",
+      "label": "supports",
+      "summary": "The opinion supports this statement.",
+      "evidence_verified": true,
+      "key_terms": []
+     }
+    },
+    {
+     "id": "c2",
+     "cite": "496 U.S. at 393",
+     "kind": "short",
+     "verdict": "verified",
+     "c4": {
+      "status": "pass",
+      "stage": "llm",
+      "label": "supports",
+      "summary": "The opinion supports this statement.",
+      "evidence_verified": true,
+      "key_terms": []
+     }
+    },
+    {
+     "id": "c3",
+     "cite": "732 F.3d 104",
+     "kind": "full",
+     "verdict": "verified",
+     "c4": {
+      "status": "pass",
+      "stage": "nli",
+      "label": "supports",
+      "summary": "The opinion supports this statement.",
+      "evidence_verified": true,
+      "key_terms": []
+     }
+    },
+    {
+     "id": "c4",
+     "cite": "579 F.3d 143",
+     "kind": "full",
+     "verdict": "verified"
+    },
+    {
+     "id": "c5",
+     "cite": "347 F.3d 370",
+     "kind": "full",
+     "verdict": "problem",
+     "c4": {
+      "status": "fail",
+      "stage": "llm",
+      "label": "contradicts",
+      "summary": "The opinion says otherwise. The cited case does not support this statement.",
+      "evidence_verified": true,
+      "key_terms": []
+     }
+    },
+    {
+     "id": "c6",
+     "cite": "Id.",
+     "kind": "id",
+     "verdict": "verified",
+     "c4": {
+      "status": "pass",
+      "stage": "nli",
+      "label": "supports",
+      "summary": "The opinion supports this statement.",
+      "evidence_verified": true,
+      "key_terms": []
+     }
+    },
+    {
+     "id": "c7",
+     "cite": "634 F.3d 647",
+     "kind": "full",
+     "verdict": "problem",
+     "c4": {
+      "status": "fail",
+      "stage": "llm",
+      "label": "not_addressed",
+      "summary": "The opinion doesn't address this statement. None of its key terms appear anywhere in the opinion.",
+      "evidence_verified": true,
+      "key_terms": [
+       {
+        "term": "award attorney",
+        "hits": 0
+       },
+       {
+        "term": "attorney fee",
+        "hits": 0
+       },
+       {
+        "term": "prevailing party",
+        "hits": 0
+       },
+       {
+        "term": "claim fail",
+        "hits": 0
+       }
+      ]
+     }
+    },
+    {
+     "id": "c8",
+     "cite": "479 F.3d 179",
+     "kind": "full",
+     "verdict": "verified",
+     "c4": {
+      "status": "pass",
+      "stage": "nli",
+      "label": "supports",
+      "summary": "The opinion supports this statement.",
+      "evidence_verified": true,
+      "key_terms": []
+     }
+    },
+    {
+     "id": "c9",
+     "cite": "supra, at 188",
+     "kind": "supra",
+     "verdict": "unverifiable",
+     "c4": {
+      "status": "unknown",
+      "stage": "llm",
+      "label": "",
+      "summary": "Couldn't verify the opinion text behind this result, so it isn't shown.",
+      "evidence_verified": false,
+      "key_terms": []
+     }
+    }
+   ]
+  }
+ },
+ "seconds": 81.5
+}
