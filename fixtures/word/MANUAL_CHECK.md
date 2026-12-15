@@ -1,4 +1,4 @@
-# M2 manual check (run in Word desktop AND Word on the web)
+# M2/M3 manual check (run in Word desktop AND Word on the web)
 
 Setup: README → "Run the add-in locally (Windows)". Use copies of the fixture docs, not the originals.
 
@@ -59,6 +59,17 @@ The pane's wording differs from the CLI's in only three places:
 ## 7. Theme
 - [ ] Desktop: File → Account → Office Theme → Black, then click into the pane. It should turn dark. Back to White: it turns light.
 - [ ] Web: switch dark mode on and off (View → Dark Mode, if your Word on the web has it). Report what the pane does.
+
+## 8. Fixture 3 (`fixture3_altered.docx`, M3 quote checks)
+- [x] The summary shows 1 problem and no "quotes not checked" count.
+- [x] Storey (paragraph 3) is a **problem**, "Quote not found in opinion.". The quote section shows "In your brief" with the changed words struck through, then "Closest text in the opinion" with the opinion's words underlined (including **not**), then the legend.
+- [x] "Open opinion on CourtListener" opens Storey v. Cello Holdings (347 F.3d 370), without also selecting the cite.
+- [x] The correct quotes (Cooter, Muhammad, the two Id. quotes, Reich supra) show no quote section.
+- [x] Jumps and "Refers to …": `496 U.S. at 393` → Cooter & Gell, the `Id.` in paragraph 4 → Storey, `Reich, supra, at 188` → Reich.
+- [x] Fishoff (paragraph 5) shows no quote finding (proposition checks are M4).
+- [x] Word on the web: the struck-through and underlined marks and the link render the same as on desktop.
+
+**Result (M3 close-out, 2026-12-15): all pass in Word desktop and Word on the web** (manual run by the project owner).
 
 ## Report back
 For each host:
