@@ -24,6 +24,8 @@ from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 from brieflint.cache import open_cache
 from brieflint.courtlistener import DEFAULT_BASE_URL, CourtListener
 from brieflint.extract import extract_document
@@ -32,7 +34,6 @@ from brieflint.pipeline import run_checks
 from brieflint.quote_spans import attach_quotes
 from brieflint.quotes import MSG_FAIL
 from brieflint.ratelimit import Budget, BudgetExhausted, LimitConfig
-from dotenv import load_dotenv
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from m1_reporter_probe import core, prep_text
@@ -45,7 +46,7 @@ REPORT = ROOT / "eval" / "reports" / "m3_c3_sample.json"
 class CappedBudget(Budget):
     """The normal limiter plus a hard cap on requests for this run (approved spend)."""
 
-    def __init__(self, config: LimitConfig, cap: int, **kw) -> None:
+    def __init__(self, config: LimitConfig, cap: int, **kw: float) -> None:
         super().__init__(config, **kw)
         self.cap = cap
         self.used = 0
@@ -116,9 +117,7 @@ async def main_async(args: argparse.Namespace) -> int:
     cache = open_cache()
     started = datetime.now(UTC)
     try:
-        runs = await run_checks(
-            documents, cl=cl, cache=cache, max_opinion_fetches=10_000
-        )
+        runs = await run_checks(documents, cl=cl, cache=cache, max_opinion_fetches=10_000)
     finally:
         print(cl.stats_line())
         await cl.aclose()
@@ -126,9 +125,7 @@ async def main_async(args: argparse.Namespace) -> int:
 
     records = []
     alarms = []
-    for (sample, line_no), row, docs, run in zip(
-        row_ids, rows, documents, runs, strict=True
-    ):
+    for (sample, line_no), row, docs, run in zip(row_ids, rows, documents, runs, strict=True):
         doc = extract_document(docs)
         by_id = {c.id: c for c in doc.citations}
         results = {r.id: r for r in run.results}
@@ -138,11 +135,7 @@ async def main_async(args: argparse.Namespace) -> int:
             owner = by_id.get(q.owner or "")
             full = None
             if owner is not None:
-                full = (
-                    owner
-                    if owner.kind == "full"
-                    else by_id.get(owner.resolves_to or "")
-                )
+                full = owner if owner.kind == "full" else by_id.get(owner.resolves_to or "")
             if is_misquote(q.text, spans):
                 label = "misquote"
             elif owner is not None and (
@@ -162,9 +155,7 @@ async def main_async(args: argparse.Namespace) -> int:
                     (
                         f
                         for f in res.findings
-                        if f.check == "quote"
-                        and f.quote
-                        and f.quote.brief_text == q.text
+                        if f.check == "quote" and f.quote and f.quote.brief_text == q.text
                     ),
                     None,
                 )
@@ -183,18 +174,14 @@ async def main_async(args: argparse.Namespace) -> int:
                 "label": label,
                 "outcome": out,
                 "confidence": finding.confidence if finding else None,
-                "opinion_type": finding.quote.opinion_type
-                if finding and finding.quote
-                else "",
+                "opinion_type": finding.quote.opinion_type if finding and finding.quote else "",
             }
             records.append(rec)
             if label == "clean" and out in ("problem", "warning"):
                 alarms.append((rec, finding))
 
     def tally(label: str) -> dict[str, int]:
-        return dict(
-            Counter(r["outcome"] for r in records if r["label"] == label).most_common()
-        )
+        return dict(Counter(r["outcome"] for r in records if r["label"] == label).most_common())
 
     mis = [r for r in records if r["label"] == "misquote"]
     checked_mis = [r for r in mis if not r["outcome"].startswith("unknown")]

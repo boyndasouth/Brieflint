@@ -53,7 +53,9 @@ def main() -> None:
             {
                 "words": n,
                 "samples": len(scores),
-                "share_scoring_80_or_more": round(sum(s >= FAIL_BELOW for s in scores) / len(scores), 3),
+                "share_scoring_80_or_more": round(
+                    sum(s >= FAIL_BELOW for s in scores) / len(scores), 3
+                ),
                 "share_exact_match": round(exact / len(scores), 3),
                 "p50": round(scores[len(scores) // 2], 1),
                 "p95": round(scores[int(len(scores) * 0.95)], 1),

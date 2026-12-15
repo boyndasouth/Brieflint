@@ -27,12 +27,13 @@ from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 from brieflint.cache import Cache, open_cache
 from brieflint.existence import local_check
-from brieflint.extract import extract_document
+from brieflint.extract import ExtractedCitation, extract_document
 from brieflint.models import Paragraph
-from brieflint.quote_spans import attach_quotes
-from dotenv import load_dotenv
+from brieflint.quote_spans import Quote, attach_quotes
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from m1_reporter_probe import core, prep_text
@@ -59,11 +60,7 @@ def row_kind(r: dict) -> str | None:
 
 
 def misquote_spans(r: dict) -> list[str]:
-    return [
-        norm(k)
-        for k, v in r["list_hallucinations"].items()
-        if v == "misquote" and norm(k)
-    ]
+    return [norm(k) for k, v in r["list_hallucinations"].items() if v == "misquote" and norm(k)]
 
 
 def is_misquote(quote_text: str, spans: list[str]) -> bool:
@@ -99,16 +96,14 @@ def analyse(r: dict) -> dict:
             out["misquote_checkable"] += 1
         else:
             owner = by_id[q.owner]
-            if labelled.get(core(owner.matched_text)) or labelled.get(
-                core(full.matched_text)
-            ):
+            if labelled.get(core(owner.matched_text)) or labelled.get(core(full.matched_text)):
                 continue  # quote owned by a cite with another label: neither clean nor misquote
             out["clean_quotes"] += 1
         out["quoted_cases"].add(full.lookup_key)
     return out
 
 
-def _full_owner(q, by_id):
+def _full_owner(q: Quote, by_id: dict[str, ExtractedCitation]) -> ExtractedCitation | None:
     owner = by_id.get(q.owner or "")
     if owner is None or q.ambiguous or owner.kind in ("statute", "other"):
         return None
@@ -118,7 +113,7 @@ def _full_owner(q, by_id):
     return full
 
 
-def _span_reason(hits, by_id) -> str:
+def _span_reason(hits: list[Quote], by_id: dict[str, ExtractedCitation]) -> str:
     if not hits:
         return "not in quotation marks"
     q = hits[0]
@@ -165,9 +160,7 @@ async def main_async(args: argparse.Namespace) -> int:
     rows = {i: json.loads(line) for i, line in enumerate(lines) if line.strip()}
     mis_ids = [i for i, r in rows.items() if row_kind(r) == "misquote"]
     clean_ids = [
-        i
-        for i, r in rows.items()
-        if row_kind(r) == "clean" and re.search(r"[\"“]", r["text"])
+        i for i, r in rows.items() if row_kind(r) == "clean" and re.search(r"[\"“]", r["text"])
     ]
     info = {i: analyse(rows[i]) for i in mis_ids}
     reasons: Counter = Counter()
@@ -219,12 +212,8 @@ async def main_async(args: argparse.Namespace) -> int:
         "cost": cost,
     }
     PLAN.write_text(json.dumps(plan, indent=1) + "\n", encoding="utf-8")
-    print(
-        json.dumps({k: v for k, v in plan.items() if not k.endswith("_rows")}, indent=1)
-    )
-    print(
-        f"misquote rows: {len(picked_mis)}  clean rows: {len(picked_clean)}  -> {PLAN}"
-    )
+    print(json.dumps({k: v for k, v in plan.items() if not k.endswith("_rows")}, indent=1))
+    print(f"misquote rows: {len(picked_mis)}  clean rows: {len(picked_clean)}  -> {PLAN}")
     return 0
 
 

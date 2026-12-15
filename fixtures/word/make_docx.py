@@ -4,8 +4,8 @@
 
 Writes fixtures/word/fixture1_mata.docx, fixture2_clean.docx and fixture3_altered.docx, plus
 backend/tests/fixtures/mata_excerpt_word.txt, clean_excerpt_word.txt and
-altered_excerpt_word.txt (pass fixture numbers to rebuild only some; default all). Each twin has the same
-text as its .docx, one block per Word paragraph (table cells included), so
+altered_excerpt_word.txt (pass fixture numbers to rebuild only some; default all).
+Each twin has the same text as its .docx, one block per Word paragraph (table cells included), so
 `brieflint check <twin>.txt` is the CLI reference for the manual Word run.
 
 Every addition to the M1 fixtures repeats a cite that already appears earlier, so CourtListener
