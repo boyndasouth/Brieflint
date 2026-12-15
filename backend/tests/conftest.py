@@ -12,6 +12,28 @@ TESTS = Path(__file__).parent
 FIXTURES = TESTS / "fixtures"
 RECORDED = TESTS / "recorded"
 LOOKUP_URL = f"{DEFAULT_BASE_URL}/citation-lookup/"
+OPINIONS_URL = f"{DEFAULT_BASE_URL}/opinions/"
+
+
+def recorded_opinions(cluster_id: int) -> dict:
+    path = RECORDED / "opinions" / f"{cluster_id}.json"
+    if not path.exists():
+        pytest.skip(f"{path.name} not recorded yet: run scripts/record_opinions.py (see README)")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def mock_recorded_opinions(router: respx.MockRouter) -> respx.Route:
+    """Replay recorded GET /opinions/?cluster=<id> responses; unrecorded clusters fail loudly."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        cid = request.url.params.get("cluster")
+        path = RECORDED / "opinions" / f"{cid}.json"
+        if not cid or not path.exists():
+            raise AssertionError(f"No recorded opinions for cluster {cid!r}")
+        e = json.loads(path.read_text(encoding="utf-8"))
+        return httpx.Response(e["status_code"], json=e["json"])
+
+    return router.get(OPINIONS_URL).mock(side_effect=handler)
 
 
 @pytest.fixture(autouse=True)

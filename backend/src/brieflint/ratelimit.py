@@ -149,6 +149,17 @@ class Budget:
                 b.take(1)
             self.citations.take(citations)
 
+    async def acquire_request(self) -> None:
+        """Reserve one ordinary API request (e.g. an opinion fetch): `user` windows only."""
+        async with self.lock:
+            wait = max(b.wait_time(1) for b in self.user.values())
+            if wait > self.max_wait_s:
+                raise BudgetExhausted(BUDGET_MESSAGE)
+            if wait > 0:
+                await self.sleep(wait)
+            for b in self.user.values():
+                b.take(1)
+
     def block(self, seconds: float, *, citations_only: bool = False) -> None:
         deadline = self.clock() + max(0.0, seconds)
         self.citations.block_until(deadline)

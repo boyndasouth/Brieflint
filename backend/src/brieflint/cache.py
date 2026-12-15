@@ -1,14 +1,16 @@
-"""Cache for Citation Lookup results (SPEC §4/§8, DECISIONS D4).
+"""Cache for Citation Lookup results and opinion text (SPEC §4/§8, DECISIONS D4, D13).
 
 Stores only public data: the normalized citation string (e.g. "925 F.3d 1339"), CourtListener's
-per-citation status and the public cluster records it returned. Never document text.
+per-citation status, the public cluster records it returned, and public opinion text keyed by
+cluster ID. Never document text.
 
 Backends:
 - `SQLiteCache`: stdlib sqlite3; a file for the CLI, ":memory:" for tests.
 - `LibsqlCache`: Turso via the `libsql` package (embedded replica: local file + sync to Turso).
 
 Found results (status 200) are kept forever (clusters don't change identity). Other statuses are
-kept for `NEGATIVE_TTL_S`, because CourtListener adds opinions over time.
+kept for `NEGATIVE_TTL_S`, because CourtListener adds opinions over time. Opinion text is kept
+forever by cluster ID (D13); a case with no usable text is not cached.
 """
 
 from __future__ import annotations
@@ -33,6 +35,13 @@ CREATE TABLE IF NOT EXISTS citation_lookup (
     fetched_at REAL NOT NULL
 )
 """
+_OPINION_SCHEMA = """
+CREATE TABLE IF NOT EXISTS opinion_text (
+    cluster_id INTEGER PRIMARY KEY,
+    opinions TEXT NOT NULL,
+    fetched_at REAL NOT NULL
+)
+"""
 
 # Cluster fields worth keeping; anything else in the response is dropped before caching.
 _CLUSTER_FIELDS = (
@@ -47,6 +56,7 @@ _CLUSTER_FIELDS = (
     "court_id",
     "citations",
     "precedential_status",
+    "sub_opinions",
 )
 
 
@@ -70,6 +80,10 @@ class Cache(Protocol):
         self, citation: str, status: int, clusters: list[dict[str, Any]], error_message: str
     ) -> None: ...
 
+    async def get_opinions(self, cluster_ids: list[int]) -> dict[int, list[dict[str, Any]]]: ...
+
+    async def put_opinions(self, cluster_id: int, opinions: list[dict[str, Any]]) -> None: ...
+
     async def close(self) -> None: ...
 
 
@@ -80,6 +94,7 @@ class _DbApiCache:
         self._conn = conn
         self._clock = clock
         self._conn.execute(_SCHEMA)
+        self._conn.execute(_OPINION_SCHEMA)
         self._conn.commit()
 
     def _get(self, citations: list[str]) -> dict[str, CachedLookup]:
@@ -107,6 +122,26 @@ class _DbApiCache:
         )
         self._conn.commit()
 
+    def _get_opinions(self, cluster_ids: list[int]) -> dict[int, list[dict[str, Any]]]:
+        out: dict[int, list[dict[str, Any]]] = {}
+        for cid in cluster_ids:
+            row = self._conn.execute(
+                "SELECT opinions FROM opinion_text WHERE cluster_id = ?", (cid,)
+            ).fetchone()
+            if row is not None:
+                out[cid] = json.loads(row[0])
+        return out
+
+    def _put_opinions(self, cluster_id: int, opinions: list[dict[str, Any]]) -> None:
+        if not opinions:
+            return
+        self._conn.execute(
+            "INSERT OR REPLACE INTO opinion_text (cluster_id, opinions, fetched_at) "
+            "VALUES (?, ?, ?)",
+            (cluster_id, json.dumps(opinions, ensure_ascii=False), self._clock()),
+        )
+        self._conn.commit()
+
 
 class SQLiteCache(_DbApiCache):
     def __init__(self, path: str | Path = ":memory:", clock: Any = time.time) -> None:
@@ -121,6 +156,12 @@ class SQLiteCache(_DbApiCache):
         self, citation: str, status: int, clusters: list[dict[str, Any]], error_message: str
     ) -> None:
         self._put(citation, status, clusters, error_message)
+
+    async def get_opinions(self, cluster_ids: list[int]) -> dict[int, list[dict[str, Any]]]:
+        return self._get_opinions(cluster_ids)
+
+    async def put_opinions(self, cluster_id: int, opinions: list[dict[str, Any]]) -> None:
+        self._put_opinions(cluster_id, opinions)
 
     async def close(self) -> None:
         self._conn.close()
@@ -144,6 +185,12 @@ class LibsqlCache(_DbApiCache):
         self, citation: str, status: int, clusters: list[dict[str, Any]], error_message: str
     ) -> None:
         await asyncio.to_thread(self._put, citation, status, clusters, error_message)
+
+    async def get_opinions(self, cluster_ids: list[int]) -> dict[int, list[dict[str, Any]]]:
+        return await asyncio.to_thread(self._get_opinions, cluster_ids)
+
+    async def put_opinions(self, cluster_id: int, opinions: list[dict[str, Any]]) -> None:
+        await asyncio.to_thread(self._put_opinions, cluster_id, opinions)
 
     async def close(self) -> None:
         await asyncio.to_thread(self._conn.sync)

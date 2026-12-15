@@ -294,3 +294,79 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   7. **Waking-server timeout:** the pane's `/health` wait on open is configurable, because Spaces cold starts can take longer than 60 s.
 - **Tests:** `tests/test_api.py` checks that `/v1/checks` equals the CLI's `--json` output on both fixtures (recorded responses only). It also covers CORS, the cap and duplicate ids. `tests/test_extract.py` covers the raw slices.
 - **Status:** Approved (2026-12-15)
+
+## D13: Opinion fetch: request path, text field, budget and cap (fills in SPEC §5 C3 "1 opinion fetch", §8)
+
+- **Context:** Opinion fetches spend the scarcest budget we have, the `user` scope: 5/min, 50/hour, 125/day (D2). The v4 docs ([case law](https://wiki.free.law/c/courtlistener/help/api/rest/v4/case-law)) say:
+  - "The `sub_opinions` field provides a list of the opinions that are linked to each cluster."
+  - "In general, the best field for the text of a decision is `html_with_citations`". The other HTML/XML fields are "not usually recommended", and `plain_text` is filled in for opinions that came as PDF or Word files.
+  - Clients should "use Field Selection to omit unnecessary fields".
+  - A filter on `/opinions/` by cluster is **not documented**. Only `cluster__docket__court` and `cluster__docket__docket_number` are.
+- **Decision:**
+  1. **Path.** `OPTIONS /opinions/` (1 request, 2026-12-15) lists `cluster` as a filter (`RelatedFilter`). The docs say to discover filters this way. So one `GET /opinions/?cluster=<id>&fields=…` request returns **every opinion of the case**, with its `type` and author: **1 request per case**, whatever the number of opinions. Citation Lookup supplies the cluster ID, so finding the case costs nothing extra. If a case has more opinions than fit on one page, only the first page is used and the case is logged (count only).
+  2. **Order.** All opinions of the case come in that one request. Quotes are matched against the majority types first: `010combined`, `015unamimous` (CourtListener's spelling), `020lead`, `025plurality`, then `050addendum` to `100trialcourt`. After that, concurrences (`030concurrence`, `035concurrenceinpart`) and dissents (`040dissent`). The `type` choices come from the same OPTIONS response.
+  3. **Text field preference:** `html_with_citations`, `html_columbia`, `html_lawbox`, `xml_harvard`, `html_anon_2020`, `html`, `plain_text`.
+     - Cleanup strips tags, star-page markers and footnote markers.
+     - Every character of the cleaned text keeps its position in the source, so evidence snippets are real opinion text.
+  4. **What gets fetched.** Only cases with at least one quote attached (directly, or through a short cite, `Id.` or `supra`). Each case is fetched once per document. Opinion text is cached **forever by cluster ID** (`opinion` table, public data only).
+  5. **Budget.** `Budget.acquire_request()` spends one request in each `user` window (minute, hour, day). C1/C2 run first for every cite. If fetching an opinion would go past the budget, that cite's C3 is `unknown` and its verdict `unverifiable`, with "Checking limit reached. Try again later." `budget_degraded` is set.
+  6. **Per-check cap.** At most `CL_MAX_OPINION_FETCHES_PER_CHECK` requests (default 10) per check, spent on cases in document order. Cases past the cap get the same budget message. The summary line counts them: "N quotes not checked (checking limit)".
+  7. **Old cache rows.** With the cluster filter, fetching opinions needs only the cluster ID, which every cached row has. `sub_opinions` is therefore **not needed**, and no refresh request is needed. (The batched refresh you approved stays unbuilt, because nothing needs it.) `slim_cluster` keeps `sub_opinions` from now on anyway.
+  8. **Which opinion matched.** The opinion's `type` and author go into the C3 `quote` block (D16). If a quote is found **only** in a concurrence or dissent, C3 is a `warning`: "This language is from the dissent (Judge X), not the majority opinion."
+- **Measured:** filled in after recording.
+- **Status:** Approved (2026-12-15)
+
+## D14: When a quote passes, warns or fails (overrides SPEC §5 C3 "≥95 = pass, 80–95 = warning")
+
+- **Context:**
+  - D3 says LePhantomCite's misquotes are often one or two words swapped for synonyms. With a character-similarity pass mark of 95, a 25-word quote with one word changed scores about 97 and passes.
+  - On the other side, a 3–5 word quote scores high against almost any long opinion, so a fuzzy score on a short quote proves nothing either way.
+- **Decision:**
+  1. **Normalize both sides:**
+     - NFKC, then curly quotes and dashes become straight ones.
+     - Quote marks are dropped, and whitespace runs become one space.
+     - A word split by a hyphen across a line break is rejoined.
+     - Footnote markers are removed.
+     - Comparison is on words, ignoring case and punctuation.
+  2. **Brief-side alterations:**
+     - A one-letter bracket (`[T]he`, `[m]erely`) becomes that letter.
+     - Longer bracketed text is a gap, like an ellipsis.
+     - `[sic]` is dropped.
+     - Ellipses (`...`, `. . .`, `…`) split the quote into fragments, which must match **in order**.
+     - "(emphasis added)", "(citations omitted)", "(internal quotation marks omitted)", "(alteration in original)" and similar don't affect matching.
+  3. **Pass:** every fragment's words appear in the opinion, in order. The evidence is the opinion span itself, string-verified by `evidence.py`.
+     - These differences still **pass, with a note**: case or punctuation only (an unbracketed capital letter changed, curly vs straight quotes, internal quotation marks dropped), and a dropped footnote marker.
+     - So does an omitted internal citation without an ellipsis: extra opinion words inside the span that form a citation.
+  4. **Warning (near-miss):** a word changed, added or removed, with a best match of 80 or more. Shows a word-by-word diff: "Quote differs from the opinion."
+  5. **Problem:** the quote has at least the minimum number of words (item 6) **and** its best match is below 80: "Quote not found in opinion."
+  6. **Minimum length,** below which a fuzzy score can't decide anything: chosen by measurement (below). A quote under the minimum:
+     - passes if it appears exactly (after item 1), with verified evidence;
+     - otherwise C3 is `unknown` ("Quote too short to check reliably"), which doesn't change the cite's verdict. C3 counts as not having run.
+  7. **Matching method:** an alignment over word tokens gives the opinion span. The span's raw text is the evidence snippet. If `evidence.py` can't verify it, C3 is `unknown` and the cite is `unverifiable` (evidence-or-nothing).
+- **Eval guard (as D7):** the LePhantomCite sample reports C3 warnings and problems on **clean** quotes separately from recall.
+- **Minimum length (measured):** filled in after slice 3.
+- **Status:** Approved (2026-12-15)
+
+## D15: Which cite a quote belongs to (fills in SPEC §5 C3 "same or previous sentence, or parenthetical")
+
+- **Decision:**
+  1. A quote in a sentence belongs to the **first case cite after it** in the same sentence. If that sentence has none, it belongs to the first cite of the next sentence, but only when that sentence starts with a cite (a citation sentence).
+  2. A quote inside a cite's explanatory parenthetical belongs to that cite.
+  3. In "(quoting X)" or "(citing X)", the quote belongs to the citing case, not to X. X gets no quote.
+  4. Quotes attached to a short cite, `Id.` or `supra` are checked against the opinion of the full cite it resolves to (eyecite `resolve_citations`, run on the whole document, so it works across paragraphs).
+  5. **Ambiguous owner, so C3 is `unknown` and nothing is fetched:** "Couldn't tell which case this quote is from." This applies when the first cite after the quote carries a `See`/`Cf.`/`But see`/`Compare` signal (a signal means it isn't the direct source).
+  6. A short cite whose full cite isn't in the document stays `unverifiable` (as in M1). Its quote isn't checked.
+- **Out of scope for M3 (stretch):** block quotes, meaning indented paragraphs without quotation marks. The text we receive doesn't say a paragraph is indented, so they aren't detected. Listed in the README limitations.
+- **Status:** Approved (2026-12-15)
+
+## D16: Optional `quote` block on a C3 finding (extends SPEC §6 Finding)
+
+- **Decision:** `Finding.quote` (optional; `null` for other checks):
+  - `brief_text`: the quote as written in the brief.
+  - `opinion_text`: the matched opinion span, the same text as the verified evidence snippet.
+  - `opinion_type`: e.g. "lead", "dissent", "concurrence", "combined".
+  - `opinion_author`.
+  - `notes`: pass notes (D14 item 3).
+  - `diff`: a list of `{op: "equal"|"insert"|"delete"|"replace", brief, opinion}` at word level.
+- `brief_text` is document text. It goes back in the response only and is never logged or stored. Changed in `models.py` and `addin/src/api/types.ts` together.
+- **Status:** Approved (2026-12-15)

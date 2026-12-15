@@ -1,4 +1,4 @@
-"""CourtListener REST v4 client: Citation Lookup (SPEC §4/§8, DECISIONS D2).
+"""CourtListener REST v4 client: Citation Lookup and opinion text (SPEC §4/§8, DECISIONS D2, D13).
 
 Citation Lookup (POST /citation-lookup/, form field `text`) returns one object per citation found
 in the text: `citation`, `normalized_citations`, `start_index`, `end_index`, `status`
@@ -9,6 +9,8 @@ We send only the normalized citation strings joined with "; ", never document te
 that fit the per-minute citation throttle. A request-level 429 carries `wait_until` (ISO-8601) in
 the body; other 429s may carry `Retry-After`. 5xx and network errors back off with jitter; other
 4xx errors are never retried.
+
+Opinion text: GET /opinions/?cluster=<id> returns every opinion of a case in one request (D13).
 """
 
 from __future__ import annotations
@@ -30,6 +32,18 @@ log = logging.getLogger(__name__)
 
 DEFAULT_BASE_URL = "https://www.courtlistener.com/api/rest/v4"
 SEPARATOR = "; "
+# D13: fields requested from /opinions/ (field selection keeps responses small). Text fields are
+# listed in the order of preference the v4 docs give: html_with_citations first.
+TEXT_FIELDS = (
+    "html_with_citations",
+    "html_columbia",
+    "html_lawbox",
+    "xml_harvard",
+    "html_anon_2020",
+    "html",
+    "plain_text",
+)
+OPINION_FIELDS = ("id", "cluster_id", "type", "author_str", "per_curiam", *TEXT_FIELDS)
 
 Outcome = Literal["ok", "budget", "error", "unparsed"]
 
@@ -99,6 +113,7 @@ class CourtListener:
         self.requests_made = 0  # every HTTP attempt, including retries
         self.throttled = 0  # 429 responses
         self.retries = 0  # attempts after the first, for any reason
+        self.opinion_requests = 0  # successful GET /opinions/ calls (one per case)
 
     def stats_line(self) -> str:
         """One line for every live run: requests, 429s and retries (never document text)."""
@@ -110,52 +125,92 @@ class CourtListener:
     async def aclose(self) -> None:
         await self.client.aclose()
 
-    async def _post_lookup(self, text: str, n_citations: int) -> list[dict[str, Any]]:
-        url = f"{self.base_url}/citation-lookup/"
+    async def _request(
+        self,
+        method: str,
+        url: str,
+        *,
+        label: str,
+        acquire: Callable[[], Awaitable[None]],
+        **kwargs: Any,
+    ) -> httpx.Response:
+        """One API call with SPEC §8 retries: 429 waits (`wait_until` / `Retry-After`), 5xx and
+        network errors back off with jitter, other 4xx are never retried. Returns the 200."""
         headers = {"Authorization": f"Token {self.token}"}
         for attempt in range(1, self.max_attempts + 1):
-            await self.budget.acquire_lookup(n_citations)
+            await acquire()
             self.requests_made += 1
             if attempt > 1:
                 self.retries += 1
-                log.warning("citation-lookup retry (attempt %d)", attempt)
+                log.warning("%s retry (attempt %d)", label, attempt)
             try:
-                resp = await self.client.post(url, data={"text": text}, headers=headers)
+                resp = await self.client.request(method, url, headers=headers, **kwargs)
             except httpx.TransportError as exc:
-                log.warning("citation-lookup transport error (attempt %d): %s", attempt, type(exc))
+                log.warning("%s transport error (attempt %d): %s", label, attempt, type(exc))
                 if attempt == self.max_attempts:
                     raise CourtListenerError("CourtListener could not be reached.") from exc
                 await self.sleep(self._backoff(attempt))
                 continue
             if resp.status_code == 200:
-                data = resp.json()
-                if not isinstance(data, list):
-                    raise CourtListenerError("Unexpected response from CourtListener.")
-                return data
+                return resp
             if resp.status_code == 429:
                 self.throttled += 1
                 wait = _wait_seconds(resp, self.now())
-                log.warning("citation-lookup 429, wait %.0fs (attempt %d)", wait or -1, attempt)
+                log.warning("%s 429, wait %.0fs (attempt %d)", label, wait or -1, attempt)
                 if wait is None:
                     wait = self._backoff(attempt)
                 self.budget.block(wait)
                 if wait > self.budget.max_wait_s or attempt == self.max_attempts:
                     raise BudgetExhausted("CourtListener asked us to wait.")
-                continue  # acquire_lookup sleeps until the block lifts
+                continue  # acquire() sleeps until the block lifts
             if resp.status_code >= 500:
-                log.warning("citation-lookup HTTP %d (attempt %d)", resp.status_code, attempt)
+                log.warning("%s HTTP %d (attempt %d)", label, resp.status_code, attempt)
                 if attempt == self.max_attempts:
                     raise CourtListenerError(f"CourtListener error (HTTP {resp.status_code}).")
                 await self.sleep(self._backoff(attempt))
                 continue
             # Other 4xx: never retried.
-            log.warning("citation-lookup HTTP %d, not retrying", resp.status_code)
+            log.warning("%s HTTP %d, not retrying", label, resp.status_code)
             if resp.status_code in (401, 403):
                 raise CourtListenerError("CourtListener rejected the API token.")
             raise CourtListenerError(
                 f"CourtListener refused the request (HTTP {resp.status_code})."
             )
         raise CourtListenerError("CourtListener could not be reached.")  # pragma: no cover
+
+    async def _post_lookup(self, text: str, n_citations: int) -> list[dict[str, Any]]:
+        resp = await self._request(
+            "POST",
+            f"{self.base_url}/citation-lookup/",
+            label="citation-lookup",
+            acquire=lambda: self.budget.acquire_lookup(n_citations),
+            data={"text": text},
+        )
+        data = resp.json()
+        if not isinstance(data, list):
+            raise CourtListenerError("Unexpected response from CourtListener.")
+        return data
+
+    async def fetch_opinions(self, cluster_id: int) -> list[dict[str, Any]]:
+        """Every opinion of one case in ONE request (DECISIONS D13): GET /opinions/?cluster=.
+
+        Raises BudgetExhausted or CourtListenerError; the caller degrades to `unverifiable`.
+        """
+        resp = await self._request(
+            "GET",
+            f"{self.base_url}/opinions/",
+            label="opinions",
+            acquire=self.budget.acquire_request,
+            params={"cluster": str(cluster_id), "fields": ",".join(OPINION_FIELDS)},
+        )
+        self.opinion_requests += 1
+        data = resp.json()
+        rows = data.get("results") if isinstance(data, dict) else None
+        if not isinstance(rows, list):
+            raise CourtListenerError("Unexpected response from CourtListener.")
+        if data.get("next"):
+            log.warning("opinions: cluster %d has more than one page; using the first", cluster_id)
+        return rows
 
     def _backoff(self, attempt: int) -> float:
         """Exponential backoff with full jitter in [0.5, 1.5) x base x 2^(attempt-1)."""
