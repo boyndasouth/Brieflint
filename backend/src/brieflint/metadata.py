@@ -7,12 +7,11 @@ Court is compared only when the CourtListener record carries a court id.
 
 from __future__ import annotations
 
-import json
 import re
 
 from rapidfuzz import fuzz
 
-from brieflint.evidence import make_evidence
+from brieflint.evidence import make_evidence, record_text
 from brieflint.existence import cluster_url
 from brieflint.extract import ExtractedCitation
 from brieflint.models import Finding
@@ -97,7 +96,7 @@ def check(c: ExtractedCitation, cluster: dict) -> list[CheckOutcome]:
     record_name = cluster.get("case_name") or ""
     names = [n for n in (record_name, cluster.get("case_name_full") or "") if n]
     url = cluster_url(cluster)
-    source = json.dumps(cluster)
+    source = record_text(cluster)
 
     if not c.case_name or not names:
         out.append(_finding("name_unknown", "unknown", "No case name to compare."))
@@ -171,3 +170,40 @@ def check(c: ExtractedCitation, cluster: dict) -> list[CheckOutcome]:
                 )
             )
     return out
+
+
+def resolve_ambiguous(c: ExtractedCitation, clusters: list[dict]) -> tuple[dict | None, list]:
+    """D9: Citation Lookup returned several cases (300). Match the brief's name against each.
+
+    Exactly one candidate >= NAME_OK_FROM -> resolve to it (and run C2 on it).
+    Every candidate < NAME_MISMATCH_BELOW -> problem: no case by this name at this citation.
+    Otherwise (several match, a partial match, or no name in the brief) -> stays ambiguous.
+    """
+    if not c.case_name:
+        return None, []
+    sims = [
+        name_similarity(
+            c.case_name, [n for n in (k.get("case_name"), k.get("case_name_full")) if n]
+        )
+        for k in clusters
+    ]
+    matches = [k for k, sim in zip(clusters, sims, strict=True) if sim >= NAME_OK_FROM]
+    if len(matches) == 1:
+        return matches[0], check(c, matches[0])
+    if all(sim < NAME_MISMATCH_BELOW for sim in sims):
+        names = list(
+            dict.fromkeys(k.get("case_name") or "" for k in clusters if k.get("case_name"))
+        )
+        evidence = make_evidence(names[0], record_text(clusters), "") if names else None
+        return None, [
+            _finding(
+                "name_mismatch",
+                "fail",
+                "No case by this name at this citation. CourtListener lists: "
+                + "; ".join(names)
+                + ".",
+                evidence=evidence,
+                confidence=round(1 - max(sims), 2),
+            )
+        ]
+    return None, []

@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-import json
-
 from brieflint.courtlistener import LookupResult
-from brieflint.evidence import make_evidence
+from brieflint.evidence import make_evidence, record_text
 from brieflint.extract import EditionRange, ExtractedCitation
 from brieflint.models import Finding
 from brieflint.outcome import CheckOutcome, Signal
@@ -97,7 +95,7 @@ def from_lookup(c: ExtractedCitation, r: LookupResult) -> CheckOutcome:
     if r.status == 200 and r.clusters:
         cluster = r.clusters[0]
         name = cluster.get("case_name") or ""
-        evidence = make_evidence(name, json.dumps(cluster), cluster_url(cluster))
+        evidence = make_evidence(name, record_text(cluster), cluster_url(cluster))
         return _outcome(
             "found",
             "pass" if evidence.verified else "unknown",
@@ -120,4 +118,17 @@ def from_lookup(c: ExtractedCitation, r: LookupResult) -> CheckOutcome:
         )
     return _outcome(
         "lookup_error", "unknown", "CourtListener gave an unexpected answer for this citation."
+    )
+
+
+def found_among(cluster: dict, n_candidates: int) -> CheckOutcome:
+    """D9: an ambiguous cite resolved to the one candidate whose name matches the brief."""
+    name = cluster.get("case_name") or ""
+    evidence = make_evidence(name, record_text(cluster), cluster_url(cluster))
+    return _outcome(
+        "found",
+        "pass" if evidence.verified else "unknown",
+        f"Found on CourtListener: {name} (matched by case name; {n_candidates} cases share "
+        "this citation).",
+        evidence=evidence,
     )

@@ -234,3 +234,70 @@ def test_verified_requires_verified_evidence():
     assert decide("full", [outcome("found", "pass", verified=True)]) == "verified"
     assert decide("full", [outcome("found", "unknown", verified=False)]) == "unverifiable"
     assert decide("full", []) == "unverifiable"
+
+
+# --- D9: ambiguous (300) cites resolved by case name -------------------------------------
+
+HYATT_CANDIDATES = [  # recorded for 92 F.3d 1074 (tests/recorded/mata_excerpt...)
+    {"id": 1, "case_name": "Grilli v. Metropolitan Life Insurance", "date_filed": "1996-07-31"},
+    {"id": 2, "case_name": "Wyatt v. Fetner", "date_filed": "1996-08-08"},
+    {"id": 3, "case_name": "Wyatt Ex Rel. Rawlins v. Rogers", "date_filed": "1996-08-08"},
+]
+
+
+def run_lookup(c, clusters):
+    from brieflint.pipeline import _apply_lookup
+
+    return _apply_lookup(c, LookupResult("k", "ok", 300, clusters))
+
+
+def test_d9_exactly_one_name_match_resolves_to_it():
+    c = cite(case_name="Wyatt v. Fetner", year=1996, lookup_key="92 F.3d 1074")
+    outcomes, cluster = run_lookup(c, HYATT_CANDIDATES)
+    assert cluster is HYATT_CANDIDATES[1]
+    assert signals(outcomes) == ["found", "name_ok", "year_ok"]
+    assert "3 cases share this citation" in outcomes[0].finding.summary
+    assert decide("full", outcomes) == "verified"
+
+
+def test_d9_no_name_match_is_a_problem():
+    c = cite(case_name="Hyatt v. N. Cent. Airlines", year=1996, lookup_key="92 F.3d 1074")
+    outcomes, cluster = run_lookup(c, HYATT_CANDIDATES)
+    assert cluster is None
+    assert signals(outcomes) == ["ambiguous", "name_mismatch"]
+    assert outcomes[1].finding.summary.startswith("No case by this name at this citation.")
+    assert outcomes[1].finding.evidence is not None and outcomes[1].finding.evidence.verified
+    assert decide("full", outcomes) == "problem"
+
+
+def test_d9_several_name_matches_stay_a_warning():
+    dupes = [  # e.g. an opinion and its amended version, as CourtListener lists them
+        {"id": 1, "case_name": "United States v. McCoy", "date_filed": "2003-01-24"},
+        {"id": 2, "case_name": "United States v. McCoy", "date_filed": "2002-12-20"},
+    ]
+    c = cite(case_name="United States v. McCoy", year=2003)
+    outcomes, cluster = run_lookup(c, dupes)
+    assert cluster is None
+    assert signals(outcomes) == ["ambiguous"]
+    assert decide("full", outcomes) == "warning"
+
+
+def test_d9_partial_match_or_no_brief_name_stays_a_warning():
+    partial = [{"id": 1, "case_name": "Wyatt Holdings v. Fetner Group", "date_filed": "1996"}]
+    c = cite(case_name="Wyatt v. Fetner Partners Limited Trust", year=1996)
+    sim = metadata.name_similarity(c.case_name, [partial[0]["case_name"]])
+    assert metadata.NAME_MISMATCH_BELOW <= sim < metadata.NAME_OK_FROM
+    for case_name, clusters in (
+        (c.case_name, partial + HYATT_CANDIDATES[:1]),
+        (None, HYATT_CANDIDATES),
+    ):
+        outcomes, cluster = run_lookup(cite(case_name=case_name, year=1996), clusters)
+        assert (cluster, signals(outcomes)) == (None, ["ambiguous"])
+        assert decide("full", outcomes) == "warning"
+
+
+def test_evidence_verifies_names_with_escaped_characters():
+    from brieflint.evidence import make_evidence, record_text
+
+    record = {"case_name": 'Taylor v. Harbour Pointe Homeowners Ass\x92n "HP"', "id": 9}
+    assert make_evidence(record["case_name"], record_text(record), "").verified

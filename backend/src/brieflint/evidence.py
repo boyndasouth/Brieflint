@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from typing import Any
 
 from brieflint.models import Evidence
 
@@ -25,3 +26,25 @@ def make_evidence(snippet: str, source_text: str, source_url: str) -> Evidence:
     """Build Evidence; `verified` is True only if the snippet occurs in the source text."""
     ok = bool(snippet.strip()) and normalize(snippet) in normalize(source_text)
     return Evidence(snippet=snippet, source_url=source_url, verified=ok)
+
+
+def record_text(record: Any) -> str:
+    """Source text of a fetched JSON record: its string and number values, one per line.
+
+    Not json.dumps: JSON escaping (\\u0092, \\") makes names with those characters fail
+    verification against their own record.
+    """
+    parts: list[str] = []
+
+    def walk(v: Any) -> None:
+        if isinstance(v, dict):
+            for x in v.values():
+                walk(x)
+        elif isinstance(v, list):
+            for x in v:
+                walk(x)
+        elif isinstance(v, (str, int, float)) and not isinstance(v, bool):
+            parts.append(str(v))
+
+    walk(record)
+    return "\n".join(parts)
