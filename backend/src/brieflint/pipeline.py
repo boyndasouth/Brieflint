@@ -163,6 +163,17 @@ def _judge_title(cite: ExtractedCitation, cites: dict[str, ExtractedCitation]) -
     return "Justice" if (full.court == "scotus" or full.reporter == "U.S.") else "Judge"
 
 
+def _strong(q: Quote, owner: ExtractedCitation, cites: dict[str, ExtractedCitation]) -> bool:
+    """D17 item 7: strong ownership from quote_spans, and an Id./short/supra owner whose full
+    cite is in the same paragraph."""
+    if not q.strong:
+        return False
+    if owner.kind in ("id", "short", "supra"):
+        full = cites.get(owner.resolves_to or "")
+        return full is not None and full.paragraph_id == owner.paragraph_id
+    return True
+
+
 async def _check_quotes(
     res: _Resolved, *, cl: CourtListener | None, cache: Cache, max_fetches: int
 ) -> tuple[int, int, int, int, bool]:
@@ -196,6 +207,7 @@ async def _check_quotes(
                     load.opinions,
                     existence.cluster_url(cluster),
                     judge_title=_judge_title(owner, by_id),
+                    strong=_strong(q, owner, by_id),
                 )
             else:
                 o = quotes.not_checked(_LOAD_SIGNAL[load.status], q.text)

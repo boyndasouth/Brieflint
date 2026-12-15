@@ -65,7 +65,11 @@ const QuoteDiff: React.FC<QuoteDiffProps> = ({ finding }) => {
   const hasDiff = q.diff.some((d) => d.op !== "equal" && d.op !== "gap");
   const brief = hasDiff ? diffSide(q.diff, "brief") : [{ text: q.brief_text, changed: false }];
   const opinion = diffSide(q.diff, "opinion");
-  const heading = opinionHeading(q.opinion_type, q.opinion_author, finding.summary === NOT_FOUND);
+  const heading = opinionHeading(
+    q.opinion_type,
+    q.opinion_author,
+    finding.summary.startsWith(NOT_FOUND)
+  );
   const url = finding.evidence?.verified ? finding.evidence.source_url : "";
   return (
     <div className={styles.box}>

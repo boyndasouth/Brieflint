@@ -400,3 +400,41 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   - `diff`: a list of `{op: "equal"|"insert"|"delete"|"replace", brief, opinion}` at word level.
 - `brief_text` is document text. It goes back in the response only and is never logged or stored. Changed in `models.py` and `addin/src/api/types.ts` together.
 - **Status:** Approved (2026-12-15)
+
+## D17: Record sources, two quotes in a row, Id. after "(quoting X)", and ownership strength (amends D15)
+
+- **Context:** In the M3 live sample (`eval/README.md`), all 4 C3 `problem`s on clean quotes were Brieflint false alarms:
+  - three quotes from a lower court or the record were attached to a nearby case (sample rows 335, 226, 74);
+  - an `Id.` was resolved to a case cited only inside "(quoting in part Mullane …)" (row 277).
+- **Decision:**
+  1. **Record sources own no quote.** A quote is the record's, and C3 doesn't check it, when either of these holds:
+     - Its lead-in names a lower court or the record. The lead-in is the text from the sentence start, or from the last cite before the quote in that sentence. The sources are district/trial/bankruptcy/magistrate court or judge, "the court below", "the jury", PSR / presentence report, ALJ / administrative law judge.
+     - A record cite follows it directly: `App. at`, `A12`, `JA` / `J.A.`, `R.`, `ECF No.`, `Tr.`, `Dkt.`
+     - An `Id.` that refers back to a record cite ("… Br. App’x 23. … “…” Id.") is the record too, whatever case eyecite resolved it to (eyecite doesn't see record cites). This affects quote ownership only; the cite's C1 result is unchanged. Found in the D17 replay (sample row 266).
+     - "The Court held" and "the Supreme Court" never match. This doesn't apply to a quote inside a cite's own parenthetical.
+  2. **Two quotes in a row.** If a quote ends a sentence (or a sentence break follows it), and another quote comes before the next cite, that cite doesn't own the first quote.
+  3. **`Id.` ends a sentence.** "Id. Here, …" is a sentence break. Before this, only lowercase words before a period counted.
+  4. **`Id.` after a reference parenthetical** refers to the last authority cited outside "(quoting X)" / "(citing X)" (Bluebook R. 4.1), not to X. This overrides eyecite only when the cite right before the `Id.` sits inside such a parenthetical.
+  5. **Ownership strength.** C3 can make a cite `problem` only when ownership is **strong**:
+     - the quote is in the cite's own parenthetical; or
+     - the cite directly follows the quote in the same sentence or citation sentence, with no other quote in between.
+     - Anything else is **weak**: a cite before the quote, a cite after another quote, or an `Id.`/short cite/`supra` whose full cite is in another paragraph. A failed match on weak ownership is at most a `warning`, with "Quote not found in opinion. It may not be from this case." (signal `quote_not_found_weak`).
+- Near misses are a warning either way. Fixtures 1–3 verdicts are unchanged.
+- **Status:** Approved (2026-12-15)
+
+## D18: Brackets inside words and spelling variants (amends D14)
+
+- **Context:** Two clean-quote warnings in the M3 live sample came from bracket handling: `produce[s]` was read as "produces", and `claim[]` as "claim". One came from a spelling variant: benefitted / benefited.
+- **Decision:**
+  1. A bracket attached to the middle or end of a word (`produce[s]`, `claim[]`, `th[is]`) is an alteration of that word and becomes a gap, like other bracketed text. A bracketed first letter (`[T]he`) stays a capitalization change. Punctuation-only brackets (`[,]`) and a standalone `[]` are dropped.
+  2. A short, fixed list of spelling variants **passes with a note** ("Spelling differs from the opinion"). The list is in `quotes.py` and tested, and has 14 pairs: benefited/benefitted, benefiting/benefitting, traveled/travelled, traveling/travelling, canceled/cancelled, canceling/cancelling, counseled/counselled, counseling/counselling, labeled/labelled, modeled/modelled, judgment/judgement, judgments/judgements, acknowledgment/acknowledgement, focused/focussed. Any other changed word is still a word change.
+- The D14 thresholds are unchanged. Bostic, Elkind and Doe (real word differences in clean-labelled quotes) still warn, and a test pins this. Warning vs problem for one-word swaps is revisited at M5 on the eval split.
+- **Status:** Approved (2026-12-15)
+
+### D2 note (M3): count requests from when the response arrives
+
+- **Context:** The M3 live sample got 7 × 429, each asking for a 0–1 s wait (1 Citation Lookup, 6 opinions).
+  - **Cause:** the limiter counted each request from when it was reserved. CourtListener counts it when it arrives, which is later, and later still for the first request of a window (connection setup). So the 6th request of a minute reached the server just under 60 s after the 1st.
+  - **Ruled out:** the hourly and daily buckets (none of the 429s asked for a long wait) and `wait_until` handling (every retry succeeded).
+  - **Not tested:** other traffic on the token, but nothing points to it.
+- **Fix:** every attempt is counted again from when its response arrives (`Budget.settle`), which is never earlier than the server's count. A test with a simulated rolling-window server shows 2 rejections without the fix and 0 with it. Retries still count against the run cap.

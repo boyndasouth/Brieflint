@@ -174,6 +174,27 @@ describe("ResultsList quote diff (M3)", () => {
     expect(html).toContain("Open opinion on CourtListener");
   });
 
+  it("treats the weak-ownership message as not found too (D17)", () => {
+    const weak = { ...quote, summary: "Quote not found in opinion. It may not be from this case." };
+    const html = renderToStaticMarkup(
+      <RendererProvider renderer={createDOMRenderer()}>
+        <FluentProvider theme={webLightTheme}>
+          <ResultsList
+            response={{
+              ...withQuote,
+              citations: [cite("c5", "warning", [weak], "Storey, 347 F.3d 370")],
+            }}
+            anchors={new Map()}
+            selectedId={null}
+            onSelect={() => undefined}
+          />
+        </FluentProvider>
+      </RendererProvider>
+    );
+    expect(html).toContain("It may not be from this case.");
+    expect(html).toContain("Closest text in the opinion");
+  });
+
   it("renders the quote diff in the dark theme too", () => {
     expect(renderQuote(webDarkTheme)).toContain("In your brief");
   });

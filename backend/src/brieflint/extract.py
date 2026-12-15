@@ -357,7 +357,44 @@ def extract_document(paragraphs: list[Paragraph]) -> Document:
             continue
         full = owner.get(id(c))
         ex.resolves_to = ids.get(id(full)) if full is not None else None
+    _id_skips_reference_parentheticals(text, [ex for _, _, ex in found])
     return Document(text, starts, [ex for _, _, ex in found])
+
+
+_REFERENCE_OPEN = re.compile(r"\(\s*(?:quoting|citing|cited\s+in|quoted\s+in)\b", re.IGNORECASE)
+
+
+def _in_reference_parenthetical(text: str, start: int) -> bool:
+    """True if `start` is inside a "(quoting ...)" / "(citing ...)" parenthetical."""
+    lo = text.rfind(PARAGRAPH_SEPARATOR, 0, start)
+    depth = 0
+    for i in range(start - 1, max(lo, start - 2000, -1), -1):
+        ch = text[i]
+        if ch == ")":
+            depth += 1
+        elif ch == "(":
+            if depth == 0:
+                if _REFERENCE_OPEN.match(text, i):
+                    return True
+            else:
+                depth -= 1
+    return False
+
+
+def _id_skips_reference_parentheticals(text: str, cites: list[ExtractedCitation]) -> None:
+    """D17: "Id." refers to the last authority cited outside a "(quoting X)" / "(citing X)"
+    parenthetical (Bluebook R. 4.1); eyecite resolves it to X. Cites are in document order."""
+    last: ExtractedCitation | None = None  # last cite outside reference parentheticals
+    prev_in_reference = False  # the cite just before was inside one
+    for ex in cites:
+        in_reference = _in_reference_parenthetical(text, ex.start)
+        if ex.kind == "id" and prev_in_reference and not in_reference and last is not None:
+            # Only when eyecite's antecedent is the parenthetical's cite; otherwise keep its answer.
+            target = last.id if last.kind == "full" else last.resolves_to
+            ex.resolves_to = target if last.kind in ("full", "short", "id", "supra") else None
+        prev_in_reference = in_reference
+        if not in_reference:
+            last = ex
 
 
 def paragraphs_from_text(text: str) -> list[Paragraph]:

@@ -33,6 +33,7 @@ WARNING: frozenset[Signal] = frozenset(
         "year_mismatch",
         "court_mismatch",
         "quote_near_miss",
+        "quote_not_found_weak",
         "quote_minority_opinion",
     }
 )

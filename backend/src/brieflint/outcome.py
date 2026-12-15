@@ -39,6 +39,7 @@ Signal = Literal[
     "quote_near_miss",  # words changed, added or removed (best match >= 80)
     "quote_minority_opinion",  # found only in a concurrence or dissent
     "quote_not_found",  # >= MIN_WORDS words and best match < 80
+    "quote_not_found_weak",  # same, but the owning cite is uncertain (D17 item 7): warning
     "quote_too_short",  # < MIN_WORDS words and no exact match: no verdict effect
     "quote_owner_ambiguous",  # signal before the owning cite: no verdict effect
     "quote_unverified",  # the matched opinion text failed string verification

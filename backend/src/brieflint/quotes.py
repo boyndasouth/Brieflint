@@ -40,6 +40,7 @@ MAX_EXACT_CANDIDATES = 200
 MSG_PASS = "Quote found in the opinion."
 MSG_NEAR = "Quote differs from the opinion."
 MSG_FAIL = "Quote not found in opinion."
+MSG_FAIL_WEAK = "Quote not found in opinion. It may not be from this case."
 MSG_SHORT = "Quote too short to check reliably."
 MSG_AMBIGUOUS = "Couldn't tell which case this quote is from."
 MSG_NO_TEXT = (
@@ -54,6 +55,33 @@ NOTE_QUOTES = "Internal quotation marks differ from the opinion."
 NOTE_FOOTNOTE = "A footnote marker in the opinion is left out."
 NOTE_CITATION = "A citation inside the quoted passage is left out without an ellipsis."
 NOTE_HYPHEN = "Hyphenation or spacing differs from the opinion."
+NOTE_SPELLING = "Spelling differs from the opinion (for example, benefitted / benefited)."
+
+# D18: spelling variants that pass with a note. Short and fixed on purpose: any other changed
+# word is a word change (warning or problem).
+_SPELLING_PAIRS = (
+    ("benefited", "benefitted"),
+    ("benefiting", "benefitting"),
+    ("traveled", "travelled"),
+    ("traveling", "travelling"),
+    ("canceled", "cancelled"),
+    ("canceling", "cancelling"),
+    ("counseled", "counselled"),
+    ("counseling", "counselling"),
+    ("labeled", "labelled"),
+    ("modeled", "modelled"),
+    ("judgment", "judgement"),
+    ("judgments", "judgements"),
+    ("acknowledgment", "acknowledgement"),
+    ("focused", "focussed"),
+)
+SPELLING_VARIANTS = frozenset(frozenset(p) for p in _SPELLING_PAIRS)
+
+
+def spelling_variant(a: str, b: str) -> bool:
+    """True if normalized words `a` and `b` are the same word spelled two accepted ways."""
+    return frozenset((a, b)) in SPELLING_VARIANTS
+
 
 Status = Literal["pass", "near", "fail", "short"]
 GapKind = Literal["start", "ellipsis", "bracket"]
@@ -97,14 +125,18 @@ class Fragment:
 
 _SIC = re.compile(r"\s*\[sic\]", re.IGNORECASE)
 _ELLIPSIS = re.compile(r"(?:\.\s?){3,}|…")
-_ONE_LETTER = re.compile(r"\[([^\W\d_])\]")
-_NO_WORDS = re.compile(r"\[[^\]\w]*\]")
+# "[T]he": one bracketed letter starting a word is a capitalization change. A bracket attached
+# to the middle or end of a word ("produce[s]", "claim[]", "th[is]") is an alteration of that word
+# and becomes a gap (D18). "[,]" and a standalone "[]" carry no words and are dropped.
+_ONE_LETTER = re.compile(r"(?<!\w)\[([^\W\d_])\](?=\w)")
+_NO_WORDS = re.compile(r"\[[^\]\w]+\]|(?<!\w)\[\](?!\w)")
 _BRACKET_WORD = re.compile(r"\S*\[[^\]]*\]\S*")
 
 
 def parse_quote(quote: str) -> list[Fragment]:
     """Split a quote into fragments (D14 item 2). `[T]he` -> `The`; `[sic]` and `[,]` dropped;
-    any other bracketed text (with the word it's in) is a gap, as is an ellipsis."""
+    any other bracketed text (with the word it's in, e.g. `produce[s]`, `claim[]`) is a gap, as
+    is an ellipsis (D18)."""
     text = _NO_WORDS.sub("", _ONE_LETTER.sub(r"\1", _SIC.sub("", quote)))
     frags: list[Fragment] = []
     pending: GapKind = "start"
@@ -123,7 +155,9 @@ def parse_quote(quote: str) -> list[Fragment]:
 
 def bracket_altered_words(quote: str) -> frozenset[str]:
     """Normalized words whose first letter the brief changed in brackets ("[T]he" -> "the")."""
-    return frozenset(_norm_token(a + b) for a, b in re.findall(r"\[([^\W\d_])\](\w*)", quote))
+    return frozenset(
+        _norm_token(a + b) for a, b in re.findall(r"(?<!\w)\[([^\W\d_])\](\w+)", quote)
+    )
 
 
 # --- the opinion ------------------------------------------------------------------------------
@@ -364,6 +398,14 @@ def _classify(
                 notes.add(NOTE_HYPHEN)
                 diff.append(DiffPart(op="equal", brief=brief, opinion=opinion))
                 continue
+            if (
+                tag == "replace"
+                and len(b_norms) == len(o_norms)
+                and all(spelling_variant(b, o) for b, o in zip(b_norms, o_norms, strict=True))
+            ):
+                notes.add(NOTE_SPELLING)
+                diff.append(DiffPart(op="equal", brief=brief, opinion=opinion))
+                continue
             if tag == "insert" and all(n.isdigit() and len(n) <= 3 for n in o_norms):
                 notes.add(NOTE_FOOTNOTE)
                 diff.append(DiffPart(op="insert", opinion=opinion))
@@ -436,9 +478,17 @@ def _minority_message(op: OpinionText, title: str) -> str:
 
 
 def check_quote(
-    quote: str, opinions: list[OpinionText], source_url: str, *, judge_title: str = "Judge"
+    quote: str,
+    opinions: list[OpinionText],
+    source_url: str,
+    *,
+    judge_title: str = "Judge",
+    strong: bool = True,
 ) -> CheckOutcome:
-    """C3 for one quote against a case's opinions (already loaded, in matching order)."""
+    """C3 for one quote against a case's opinions (already loaded, in matching order).
+
+    `strong` is the ownership strength (D17 item 7): a quote whose owning cite is uncertain is
+    at most a warning when it isn't found."""
     detail = QuoteDetail(brief_text=quote)
     r = best_match(quote, opinions)
     if r is None:  # nothing to show as evidence: never a problem without it
@@ -464,6 +514,8 @@ def check_quote(
         return _outcome("quote_ok", "pass", MSG_PASS, **kw)
     if r.status == "near":
         return _outcome("quote_near_miss", "fail", MSG_NEAR, **kw)
+    if not strong:
+        return _outcome("quote_not_found_weak", "fail", MSG_FAIL_WEAK, **kw)
     return _outcome("quote_not_found", "fail", MSG_FAIL, **kw)
 
 
