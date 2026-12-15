@@ -1,1 +1,170 @@
-"""Turso (libSQL) cache: resolved citations, opinion text, eval runs. Never document text. (M1)"""
+"""Cache for Citation Lookup results (SPEC §4/§8, DECISIONS D4).
+
+Stores only public data: the normalized citation string (e.g. "925 F.3d 1339"), CourtListener's
+per-citation status and the public cluster records it returned. Never document text.
+
+Backends:
+- `SQLiteCache`: stdlib sqlite3; a file for the CLI, ":memory:" for tests.
+- `LibsqlCache`: Turso via the `libsql` package (embedded replica: local file + sync to Turso).
+
+Found results (status 200) are kept forever (clusters don't change identity). Other statuses are
+kept for `NEGATIVE_TTL_S`, because CourtListener adds opinions over time.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import sqlite3
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Protocol
+
+NEGATIVE_TTL_S = 7 * 86400
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS citation_lookup (
+    citation TEXT PRIMARY KEY,
+    status INTEGER NOT NULL,
+    clusters TEXT NOT NULL,
+    error_message TEXT NOT NULL DEFAULT '',
+    fetched_at REAL NOT NULL
+)
+"""
+
+# Cluster fields worth keeping; anything else in the response is dropped before caching.
+_CLUSTER_FIELDS = (
+    "id",
+    "absolute_url",
+    "case_name",
+    "case_name_short",
+    "case_name_full",
+    "date_filed",
+    "docket_id",
+    "court",
+    "court_id",
+    "citations",
+    "precedential_status",
+)
+
+
+def slim_cluster(cluster: dict[str, Any]) -> dict[str, Any]:
+    return {k: cluster[k] for k in _CLUSTER_FIELDS if k in cluster}
+
+
+@dataclass
+class CachedLookup:
+    citation: str
+    status: int
+    clusters: list[dict[str, Any]]
+    error_message: str
+    fetched_at: float
+
+
+class Cache(Protocol):
+    async def get_lookups(self, citations: list[str]) -> dict[str, CachedLookup]: ...
+
+    async def put_lookup(
+        self, citation: str, status: int, clusters: list[dict[str, Any]], error_message: str
+    ) -> None: ...
+
+    async def close(self) -> None: ...
+
+
+class _DbApiCache:
+    """Shared logic for sqlite3-compatible connections (sqlite3 and libsql)."""
+
+    def __init__(self, conn: Any, clock: Any = time.time) -> None:
+        self._conn = conn
+        self._clock = clock
+        self._conn.execute(_SCHEMA)
+        self._conn.commit()
+
+    def _get(self, citations: list[str]) -> dict[str, CachedLookup]:
+        out: dict[str, CachedLookup] = {}
+        now = self._clock()
+        for cite in citations:
+            row = self._conn.execute(
+                "SELECT status, clusters, error_message, fetched_at FROM citation_lookup "
+                "WHERE citation = ?",
+                (cite,),
+            ).fetchone()
+            if row is None:
+                continue
+            status, clusters, err, fetched_at = row
+            if status != 200 and now - fetched_at > NEGATIVE_TTL_S:
+                continue
+            out[cite] = CachedLookup(cite, int(status), json.loads(clusters), err, fetched_at)
+        return out
+
+    def _put(self, cite: str, status: int, clusters: list[dict[str, Any]], err: str) -> None:
+        self._conn.execute(
+            "INSERT OR REPLACE INTO citation_lookup "
+            "(citation, status, clusters, error_message, fetched_at) VALUES (?, ?, ?, ?, ?)",
+            (cite, status, json.dumps([slim_cluster(c) for c in clusters]), err, self._clock()),
+        )
+        self._conn.commit()
+
+
+class SQLiteCache(_DbApiCache):
+    def __init__(self, path: str | Path = ":memory:", clock: Any = time.time) -> None:
+        if str(path) != ":memory:":
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
+        super().__init__(sqlite3.connect(str(path)), clock)
+
+    async def get_lookups(self, citations: list[str]) -> dict[str, CachedLookup]:
+        return self._get(citations)
+
+    async def put_lookup(
+        self, citation: str, status: int, clusters: list[dict[str, Any]], error_message: str
+    ) -> None:
+        self._put(citation, status, clusters, error_message)
+
+    async def close(self) -> None:
+        self._conn.close()
+
+
+class LibsqlCache(_DbApiCache):
+    """Turso embedded replica. Reads are local; writes go to Turso and sync back."""
+
+    def __init__(self, replica_path: Path, url: str, auth_token: str) -> None:
+        import libsql  # imported lazily: only needed when Turso is configured
+
+        replica_path.parent.mkdir(parents=True, exist_ok=True)
+        conn = libsql.connect(str(replica_path), sync_url=url, auth_token=auth_token)
+        conn.sync()
+        super().__init__(conn)
+
+    async def get_lookups(self, citations: list[str]) -> dict[str, CachedLookup]:
+        return await asyncio.to_thread(self._get, citations)
+
+    async def put_lookup(
+        self, citation: str, status: int, clusters: list[dict[str, Any]], error_message: str
+    ) -> None:
+        await asyncio.to_thread(self._put, citation, status, clusters, error_message)
+
+    async def close(self) -> None:
+        await asyncio.to_thread(self._conn.sync)
+        self._conn.close()
+
+
+def default_cache_dir() -> Path:
+    base = os.environ.get("BRIEFLINT_CACHE_DIR")
+    if base:
+        return Path(base)
+    if os.name == "nt" and os.environ.get("LOCALAPPDATA"):
+        return Path(os.environ["LOCALAPPDATA"]) / "brieflint"
+    return Path.home() / ".cache" / "brieflint"
+
+
+def open_cache(*, enabled: bool = True) -> Cache:
+    """Turso if TURSO_DATABASE_URL and TURSO_AUTH_TOKEN are set, else a local SQLite file."""
+    if not enabled:
+        return SQLiteCache(":memory:")
+    url = os.environ.get("TURSO_DATABASE_URL", "").strip()
+    token = os.environ.get("TURSO_AUTH_TOKEN", "").strip()
+    if url and token:
+        return LibsqlCache(default_cache_dir() / "turso-replica.db", url, token)
+    return SQLiteCache(default_cache_dir() / "cache.sqlite")
