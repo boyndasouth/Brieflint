@@ -1,0 +1,118 @@
+{
+ "run_at": "2026-12-15T22:00:10+00:00",
+ "k": 5,
+ "n": 18,
+ "recall@1": 0.8333333333333334,
+ "recall@3": 0.8333333333333334,
+ "recall@5": 0.8333333333333334,
+ "items": [
+  {
+   "fixture": "clean_excerpt",
+   "case": "Muhammad",
+   "rank": 1,
+   "passages_in_case": 20
+  },
+  {
+   "fixture": "clean_excerpt",
+   "case": "Storey",
+   "rank": 1,
+   "passages_in_case": 118
+  },
+  {
+   "fixture": "clean_excerpt",
+   "case": "Fishoff",
+   "rank": 1,
+   "passages_in_case": 30
+  },
+  {
+   "fixture": "clean_excerpt",
+   "case": "Fishoff (Id.)",
+   "rank": 1,
+   "passages_in_case": 30
+  },
+  {
+   "fixture": "clean_excerpt",
+   "case": "Star Mark",
+   "rank": null,
+   "passages_in_case": 38
+  },
+  {
+   "fixture": "clean_excerpt",
+   "case": "Simon DeBartolo",
+   "rank": 1,
+   "passages_in_case": 105
+  },
+  {
+   "fixture": "clean_excerpt",
+   "case": "Cooter & Gell",
+   "rank": 1,
+   "passages_in_case": 74
+  },
+  {
+   "fixture": "clean_excerpt",
+   "case": "Cooter & Gell (short)",
+   "rank": 1,
+   "passages_in_case": 74
+  },
+  {
+   "fixture": "clean_excerpt",
+   "case": "Chambers",
+   "rank": null,
+   "passages_in_case": 125
+  },
+  {
+   "fixture": "clean_excerpt",
+   "case": "Reich",
+   "rank": 1,
+   "passages_in_case": 59
+  },
+  {
+   "fixture": "altered_excerpt",
+   "case": "Cooter & Gell",
+   "rank": 1,
+   "passages_in_case": 74
+  },
+  {
+   "fixture": "altered_excerpt",
+   "case": "Cooter & Gell (short)",
+   "rank": 1,
+   "passages_in_case": 74
+  },
+  {
+   "fixture": "altered_excerpt",
+   "case": "Muhammad",
+   "rank": 1,
+   "passages_in_case": 20
+  },
+  {
+   "fixture": "altered_excerpt",
+   "case": "Storey",
+   "rank": 1,
+   "passages_in_case": 118
+  },
+  {
+   "fixture": "altered_excerpt",
+   "case": "Storey (Id.)",
+   "rank": 1,
+   "passages_in_case": 118
+  },
+  {
+   "fixture": "altered_excerpt",
+   "case": "Fishoff",
+   "rank": null,
+   "passages_in_case": 30
+  },
+  {
+   "fixture": "altered_excerpt",
+   "case": "Reich",
+   "rank": 1,
+   "passages_in_case": 59
+  },
+  {
+   "fixture": "altered_excerpt",
+   "case": "Reich (supra)",
+   "rank": 1,
+   "passages_in_case": 59
+  }
+ ]
+}

@@ -503,13 +503,23 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   - **Passages:** the D13-cleaned text (star pages and footnote markers removed) of every opinion of the case, split on paragraphs. Paragraphs under 40 words are merged with the next; paragraphs over 200 words are split into windows of about 150 words with 30 words of overlap. Footnote text stays as its own passages. Each passage keeps its opinion's type and author.
   - **Retrieval:** bm25s with English stopwords, k = 5. A stemmer only if its package installs from a wheel.
   - **Measurement:** the right passage marked by hand for every fixture 2 and 3 proposition; recall@1/3/5 reported. k changes only if recall@5 is poor.
+- **Measured (2026-12-15, offline).** 18 fixture 2/3 claims, gold passages marked by hand before the run (`eval/labels/m4_retrieval_gold.json`, an anchor string so the label doesn't depend on the split). Script `eval/m4_retrieval_recall.py`, report `eval/reports/m4_retrieval_recall.json`. bm25s 0.3.17, PyStemmer English stemmer (installed from a wheel).
+
+  | | recall@1 | recall@3 | recall@5 |
+  |---|---|---|---|
+  | All 18 | 83% | 83% | 83% |
+
+  - The 13 claims that repeat the opinion's words all hit at rank 1.
+  - **Misses (3):** Fishoff in fixture 3 (expected: the opinion doesn't address the claim; the anchor is the passage that contradicts it); Star Mark (gold passage at rank 13) and Chambers (ranks 7–8), both paraphrases.
+  - **Post-hoc note, not counted:** looking at the misses afterwards, Star Mark's #2 passage ("Li challenges each basis … his claims") and Chambers' #1 ("nothing in the other sanctioning mechanisms … warrants a conclusion …", the holding at 501 U.S. 46) arguably support those claims too, so the labels were probably too narrow. Not relabelled.
+  - **k stays 5.** Paraphrased claims are the weak spot (n = 3 here). The item-10 sample measures it on real briefs.
 - **Status:** Approved (2026-12-15)
 
 ## D24: The NLI model
 
 - **Decision:**
   - **Candidates:** `cross-encoder/nli-deberta-v3-base`, `-small`, `-xsmall`, `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli`. Licenses taken from the model cards, not assumed.
-  - **Hand labels first.** About 30 claim–passage pairs (fixtures, plus clean cites from opinions cached in M3) are labelled by hand **and committed before any model is run** (`eval/data/m4_nli_pairs.jsonl`). The set includes clean pairs where the passage only partly supports the claim.
+  - **Hand labels first.** About 30 claim–passage pairs (fixtures, plus clean cites from opinions cached in M3) are labelled by hand **and committed before any model is run** (`eval/labels/m4_nli_pairs.jsonl`). The set includes clean pairs where the passage only partly supports the claim.
   - **Measured:** accuracy on those pairs, CPU time per pair, peak RAM, load time; the free Space's CPU and RAM from the HF docs.
   - **Dependency:** torch CPU-only on Linux (PyTorch CPU index through uv sources; one lockfile; Windows gets the CPU wheel by default), ONNX Runtime as the fallback. The model loads once, at startup. The NLI packages are an optional extra (`nli`), so CI never installs or downloads them; CI uses a stub.
 - **Status:** Approved (2026-12-15)
