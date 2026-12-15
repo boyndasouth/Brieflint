@@ -14,7 +14,9 @@ from brieflint.models import Finding
 Signal = Literal[
     # C1 existence
     "found",  # CourtListener resolved the cite to exactly one case
-    "not_found",  # valid cite, no case at that location (404)
+    "not_found",  # valid cite, no case at that location (404), in a well-covered reporter
+    "not_found_uncovered",  # D10-P2: 404 in a reporter CourtListener covers only partly
+    "vendor_unindexed",  # D10-P1: 404 on a Westlaw/Lexis number (CourtListener doesn't index them)
     "ambiguous",  # cite matched more than one case (300)
     "unknown_reporter",  # CourtListener doesn't cover this (real) reporter (400)
     "no_such_reporter",  # D7: reporter series doesn't exist at all

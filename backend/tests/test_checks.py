@@ -301,3 +301,82 @@ def test_evidence_verifies_names_with_escaped_characters():
 
     record = {"case_name": 'Taylor v. Harbour Pointe Homeowners Ass\x92n "HP"', "id": 9}
     assert make_evidence(record["case_name"], record_text(record), "").verified
+
+
+# --- D10 ------------------------------------------------------------------------------------
+
+
+def test_p1_westlaw_and_lexis_not_found_are_unverifiable():
+    for reporter, key in (
+        ("WL", "2019 WL 4639462"),
+        ("U.S. Dist. LEXIS", "2012 U.S. Dist. LEXIS 1"),
+    ):
+        c = cite(reporter=reporter, lookup_key=key, case_name="Martinez v. Delta Airlines, Inc.")
+        o = existence.from_lookup(c, LookupResult(key, "ok", 404))
+        assert o.signal == "vendor_unindexed"
+        assert o.finding.summary == (
+            "CourtListener doesn't index Westlaw/Lexis numbers. "
+            "Check this citation in Westlaw or Lexis."
+        )
+        assert decide("full", [o]) == "unverifiable"
+
+
+def test_p2_not_found_outside_well_covered_reporters_is_a_warning():
+    c = cite(reporter="N.W.", lookup_key="78 N.W. 853")
+    o = existence.from_lookup(c, LookupResult("k", "ok", 404))
+    assert (o.signal, decide("full", [o])) == ("not_found_uncovered", "warning")
+    for reporter in ("U.S.", "F.3d", "F. Supp. 2d"):
+        o = existence.from_lookup(cite(reporter=reporter), LookupResult("k", "ok", 404))
+        assert decide("full", [o]) == "problem"
+
+
+def test_p4_agency_acronym_matches_full_name():
+    sim = metadata.name_similarity(
+        "Sierra Club v. EPA", ["Sierra Club v. Environmental Protection Agency"]
+    )
+    assert sim >= metadata.NAME_OK_FROM
+    sim = metadata.name_similarity(
+        "Feed Ass'n v. OSHA",
+        ["National Grain & Feed Ass'n v. Occupational Safety & Health Administration"],
+    )
+    assert sim >= metadata.NAME_OK_FROM
+
+
+def test_p4_acronym_does_not_match_an_unrelated_party():
+    # Curated OSHA expands to its real name, never to a party that happens to share initials.
+    assert metadata.expand_acronyms("Smith v. OSHA", ["Smith v. Ohio State Highway Authority"]) == (
+        "Smith v. Occupational Safety and Health Administration"
+    )
+    sim = metadata.name_similarity("Smith v. OSHA", ["Smith v. Ohio State Highway Authority"])
+    assert sim < metadata.NAME_OK_FROM
+    # Initials fallback (not in the table) needs 3+ letters that spell a run of record words.
+    assert metadata.expand_acronyms("Doe v. XYZ", ["Doe v. Roe"]) == "Doe v. XYZ"
+    assert metadata.expand_acronyms("Doe v. LLC", ["Doe v. Long Lake Co."]) == "Doe v. LLC"
+
+
+def test_p5_true_duplicates_resolve():
+    dupe = {
+        "case_name": "United States v. Solis",
+        "date_filed": "2002-07-18",
+        "citations": [{"volume": 299, "reporter": "F.3d", "page": "420"}],
+    }
+    clusters = [{**dupe, "id": 1}, {**dupe, "id": 2}]
+    outcomes, cluster = run_lookup(cite(case_name="United States v. Solis", year=2002), clusters)
+    assert cluster is clusters[0]
+    assert decide("full", outcomes) == "verified"
+
+
+def test_p5_same_name_different_dates_stays_a_warning():
+    clusters = [
+        {"id": 1, "case_name": "United States v. Solis", "date_filed": "2002-07-18"},
+        {"id": 2, "case_name": "United States v. Solis", "date_filed": "2002-08-06"},
+    ]
+    outcomes, cluster = run_lookup(cite(case_name="United States v. Solis", year=2002), clusters)
+    assert cluster is None and decide("full", outcomes) == "warning"
+
+
+def test_p6_year_off_by_one_is_a_warning_not_verified():
+    c = cite(year=2008)  # Iqbal was decided in 2009
+    outcomes = [found(), *metadata.check(c, CLUSTER)]
+    assert "year_mismatch" in signals(outcomes)
+    assert decide("full", outcomes) == "warning"

@@ -19,6 +19,28 @@ DATE_CHECK_ENABLED = False
 # 1790-1874), but reporters-db dates "U.S." from 1875. Skip the date check for them.
 US_NOMINATIVE_MAX_VOLUME = 90
 
+VENDOR_UNINDEXED_MESSAGE = (
+    "CourtListener doesn't index Westlaw/Lexis numbers. Check this citation in Westlaw or Lexis."
+)
+NOT_FOUND_UNCOVERED_MESSAGE = (
+    "Not found on CourtListener, which doesn't fully cover this reporter. "
+    "Check this citation in another database."
+)
+# D10-P2: reporters where a CourtListener 404 counts as "no such case". Source: Free Law Project,
+# "Scanned case law now on CourtListener" (2026-12-14): "Every opinion published in West's major
+# federal reporters and its regional reporters", plus all Caselaw Access Project data to 2018.
+# Regional reporters are left out: CourtListener notes "Page numbers from parallel reporters are
+# not included", and 78 N.W. 853 (Iowa 1899) came back 404. S. Ct., L. Ed. and F. App'x are left
+# out until a source says they count as "major".
+WELL_COVERED_REPORTERS = frozenset(
+    {"U.S.", "F.", "F.2d", "F.3d", "F.4th", "F. Supp.", "F. Supp. 2d", "F. Supp. 3d"}
+)
+
+
+def is_vendor_cite(c: ExtractedCitation) -> bool:
+    reporter = c.reporter or ""
+    return reporter == "WL" or "LEXIS" in reporter
+
 
 def _outcome(signal: Signal, status: str, summary: str, **kw: object) -> CheckOutcome:
     return CheckOutcome(signal, Finding(check="existence", status=status, summary=summary, **kw))
@@ -103,6 +125,10 @@ def from_lookup(c: ExtractedCitation, r: LookupResult) -> CheckOutcome:
             evidence=evidence,
         )
     if r.status == 404:
+        if is_vendor_cite(c):
+            return _outcome("vendor_unindexed", "unknown", VENDOR_UNINDEXED_MESSAGE)
+        if (c.reporter or "") not in WELL_COVERED_REPORTERS:
+            return _outcome("not_found_uncovered", "unknown", NOT_FOUND_UNCOVERED_MESSAGE)
         return _outcome("not_found", "fail", f"No case found at {key}.")
     if r.status == 300:
         return _outcome(

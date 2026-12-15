@@ -71,8 +71,80 @@ def normalize_name(name: str) -> str:
     return " ".join(w for w in words if w not in _DROP)
 
 
+# D10-P4: curated agency acronyms (expanded before comparing names).
+AGENCY_ACRONYMS = {
+    "ATF": "Bureau of Alcohol, Tobacco, Firearms and Explosives",
+    "BLM": "Bureau of Land Management",
+    "CBP": "Customs and Border Protection",
+    "CFPB": "Consumer Financial Protection Bureau",
+    "CFTC": "Commodity Futures Trading Commission",
+    "DEA": "Drug Enforcement Administration",
+    "DHS": "Department of Homeland Security",
+    "DOJ": "Department of Justice",
+    "DOL": "Department of Labor",
+    "EEOC": "Equal Employment Opportunity Commission",
+    "EPA": "Environmental Protection Agency",
+    "FAA": "Federal Aviation Administration",
+    "FBI": "Federal Bureau of Investigation",
+    "FCC": "Federal Communications Commission",
+    "FDA": "Food and Drug Administration",
+    "FDIC": "Federal Deposit Insurance Corporation",
+    "FEMA": "Federal Emergency Management Agency",
+    "FERC": "Federal Energy Regulatory Commission",
+    "FHFA": "Federal Housing Finance Agency",
+    "FLRA": "Federal Labor Relations Authority",
+    "FTC": "Federal Trade Commission",
+    "HHS": "Department of Health and Human Services",
+    "HUD": "Department of Housing and Urban Development",
+    "ICE": "Immigration and Customs Enforcement",
+    "INS": "Immigration and Naturalization Service",
+    "IRS": "Internal Revenue Service",
+    "MSPB": "Merit Systems Protection Board",
+    "NLRB": "National Labor Relations Board",
+    "NRC": "Nuclear Regulatory Commission",
+    "NTSB": "National Transportation Safety Board",
+    "OCC": "Office of the Comptroller of the Currency",
+    "OPM": "Office of Personnel Management",
+    "OSHA": "Occupational Safety and Health Administration",
+    "OTS": "Office of Thrift Supervision",
+    "SEC": "Securities and Exchange Commission",
+    "SSA": "Social Security Administration",
+    "USCIS": "United States Citizenship and Immigration Services",
+    "USDA": "United States Department of Agriculture",
+    "USPS": "United States Postal Service",
+}
+_ACRONYM = re.compile(r"\b(?:[A-Z]\.){2,6}|\b[A-Z]{2,6}\b")
+_NOT_ACRONYMS = frozenset({"LLC", "LLP", "INC", "LTD", "CO", "PLC", "NA", "LP", "PC", "PA", "US"})
+_INITIALS_SKIP = frozenset({"of", "and", "the", "for", "on", "in", "a", "an"})
+
+
+def expand_acronyms(brief_name: str, record_names: list[str]) -> str:
+    """D10-P4: OSHA -> its full name (curated table), else the run of record words whose
+    initials spell the acronym (3+ letters only, to limit chance matches)."""
+    record_words = [
+        [w for w in re.findall(r"[A-Za-z]+", n) if w.lower() not in _INITIALS_SKIP]
+        for n in record_names
+    ]
+
+    def repl(m: re.Match[str]) -> str:
+        token = m.group(0).replace(".", "")
+        if token in _NOT_ACRONYMS:
+            return m.group(0)
+        if token in AGENCY_ACRONYMS:
+            return AGENCY_ACRONYMS[token]
+        if len(token) >= 3:
+            for words in record_words:
+                for i in range(len(words) - len(token) + 1):
+                    run = words[i : i + len(token)]
+                    if "".join(w[0] for w in run).upper() == token:
+                        return " ".join(run)
+        return m.group(0)
+
+    return _ACRONYM.sub(repl, brief_name)
+
+
 def name_similarity(brief_name: str, record_names: list[str]) -> float:
-    a = normalize_name(brief_name)
+    a = normalize_name(expand_acronyms(brief_name, record_names))
     scores = [fuzz.token_set_ratio(a, normalize_name(n)) / 100 for n in record_names if n]
     return max(scores, default=0.0)
 
@@ -172,10 +244,35 @@ def check(c: ExtractedCitation, cluster: dict) -> list[CheckOutcome]:
     return out
 
 
+def _cites_of(cluster: dict) -> frozenset[tuple[str, str, str]] | None:
+    cites = cluster.get("citations")
+    if not isinstance(cites, list):
+        return None
+    return frozenset(
+        (str(x.get("volume")), str(x.get("reporter")), str(x.get("page")))
+        for x in cites
+        if isinstance(x, dict)
+    )
+
+
+def _true_duplicates(clusters: list[dict]) -> bool:
+    """D10-P5: the same case listed more than once: same name, filing date and citations."""
+    keys = {
+        (
+            normalize_name(k.get("case_name") or ""),
+            str(k.get("date_filed") or ""),
+            _cites_of(k),
+        )
+        for k in clusters
+    }
+    return len(keys) == 1
+
+
 def resolve_ambiguous(c: ExtractedCitation, clusters: list[dict]) -> tuple[dict | None, list]:
     """D9: Citation Lookup returned several cases (300). Match the brief's name against each.
 
-    Exactly one candidate >= NAME_OK_FROM -> resolve to it (and run C2 on it).
+    Exactly one candidate >= NAME_OK_FROM, or several that are true duplicates of one case
+    (D10-P5: same name, date and citations) -> resolve to it (and run C2 on it).
     Every candidate < NAME_MISMATCH_BELOW -> problem: no case by this name at this citation.
     Otherwise (several match, a partial match, or no name in the brief) -> stays ambiguous.
     """
@@ -188,7 +285,7 @@ def resolve_ambiguous(c: ExtractedCitation, clusters: list[dict]) -> tuple[dict 
         for k in clusters
     ]
     matches = [k for k, sim in zip(clusters, sims, strict=True) if sim >= NAME_OK_FROM]
-    if len(matches) == 1:
+    if len(matches) == 1 or (len(matches) > 1 and _true_duplicates(matches)):
         return matches[0], check(c, matches[0])
     if all(sim < NAME_MISMATCH_BELOW for sim in sims):
         names = list(

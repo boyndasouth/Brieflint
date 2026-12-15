@@ -11,10 +11,17 @@ PROBLEM: frozenset[Signal] = frozenset(
     {"not_found", "no_such_reporter", "reporter_out_of_range", "name_mismatch"}
 )
 UNVERIFIABLE: frozenset[Signal] = frozenset(
-    {"unknown_reporter", "budget_exhausted", "lookup_error", "not_configured", "unresolved_short"}
+    {
+        "unknown_reporter",
+        "vendor_unindexed",
+        "budget_exhausted",
+        "lookup_error",
+        "not_configured",
+        "unresolved_short",
+    }
 )
 WARNING: frozenset[Signal] = frozenset(
-    {"ambiguous", "name_partial", "year_mismatch", "court_mismatch"}
+    {"ambiguous", "not_found_uncovered", "name_partial", "year_mismatch", "court_mismatch"}
 )
 
 

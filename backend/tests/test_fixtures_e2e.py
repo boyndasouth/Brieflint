@@ -9,6 +9,7 @@ from conftest import FIXTURES, mock_recorded_lookup
 
 from brieflint.cache import SQLiteCache
 from brieflint.courtlistener import CourtListener
+from brieflint.existence import NOT_FOUND_UNCOVERED_MESSAGE, VENDOR_UNINDEXED_MESSAGE
 from brieflint.extract import paragraphs_from_text
 from brieflint.pipeline import run_check
 from brieflint.ratelimit import Budget, LimitConfig
@@ -48,14 +49,25 @@ async def run_fixture(stem: str):
             await cl.aclose()
 
 
-async def test_fixture1_every_fake_cite_is_a_problem():
+async def test_fixture1_flags_every_fake_cite():
+    """Every fake cite is `problem`, except where the free data can't prove it (D10):
+    Westlaw numbers (P1: CourtListener doesn't index them) and the Illinois neutral cite
+    (P2: a 404 outside well-covered reporters is a warning, not proof)."""
     run = await run_fixture("mata_excerpt")
     by_cite = {r.matched_text: r for r in run.results if r.kind == "full"}
     assert sorted(by_cite) == sorted(MATA_FAKE_CITES)
-    not_flagged = {
-        c: by_cite[c].verdict for c in MATA_FAKE_CITES if by_cite[c].verdict != "problem"
-    }
-    assert not_flagged == {}
+    expected = {c: "problem" for c in MATA_FAKE_CITES}
+    expected["2019 WL 4639462"] = "unverifiable"
+    expected["2017 WL 2418825"] = "unverifiable"
+    expected["2013 IL App (1st) 111279-U"] = "warning"
+    assert {c: by_cite[c].verdict for c in MATA_FAKE_CITES} == expected
+    for wl in ("2019 WL 4639462", "2017 WL 2418825"):
+        assert by_cite[wl].findings[0].summary == VENDOR_UNINDEXED_MESSAGE
+    assert by_cite["2013 IL App (1st) 111279-U"].findings[0].summary == (
+        NOT_FOUND_UNCOVERED_MESSAGE
+    )
+    hyatt = by_cite["92 F.3d 1074"].findings
+    assert any(f.summary.startswith("No case by this name at this citation.") for f in hyatt)
     # Short forms inherit the full cite's result.
     for r in run.results:
         if r.kind in ("id", "short", "supra"):
