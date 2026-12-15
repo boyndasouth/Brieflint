@@ -53,6 +53,7 @@ class ExtractedCitation:
     full_text: str
     kind: CitationKind
     start: int  # offset in the joined, cleaned text (internal only)
+    end: int = 0  # end of the matched span in the joined, cleaned text (internal only)
     resolves_to: str | None = None
     # Full case citations only:
     lookup_key: str | None = None  # normalized "925 F.3d 1339", sent to Citation Lookup
@@ -213,8 +214,24 @@ def _raw_spans(raw: str) -> list[tuple[int, int]]:
     return spans
 
 
+@dataclass
+class Document:
+    """The joined, cleaned text (paragraphs separated by PARAGRAPH_SEPARATOR) and its citations.
+
+    Internal only: the text is document text, so it is never logged or stored."""
+
+    text: str
+    paragraph_starts: list[int]
+    citations: list[ExtractedCitation]
+
+
 def extract(paragraphs: list[Paragraph]) -> list[ExtractedCitation]:
     """Extract citations from paragraphs, in document order."""
+    return extract_document(paragraphs).citations
+
+
+def extract_document(paragraphs: list[Paragraph]) -> Document:
+    """Extract citations and keep the joined text for quote attachment (DECISIONS D15)."""
     cleaned = [clean_text(p.text, ["all_whitespace"]) for p in paragraphs]
     # None where the cleaned text doesn't map back to the raw paragraph (e.g. eyecite's cleaner
     # changed): those cites fall back to the normalized slice, one by one, never failing the run.
@@ -287,6 +304,7 @@ def extract(paragraphs: list[Paragraph]) -> list[ExtractedCitation]:
             full_text=_squash(clip(fs, fe, pi)),
             kind=kind,
             start=s,
+            end=e,
         )
         if isinstance(c, FullCaseCitation):
             meta = c.metadata
@@ -319,6 +337,7 @@ def extract(paragraphs: list[Paragraph]) -> list[ExtractedCitation]:
             full_text=_squash(f"{name}, {cite}" if name else cite),
             kind="full",
             start=s,
+            end=e,
             reporter=reporter,
             volume=cite.split(" ", 1)[0],
             case_name=name,
@@ -338,7 +357,7 @@ def extract(paragraphs: list[Paragraph]) -> list[ExtractedCitation]:
             continue
         full = owner.get(id(c))
         ex.resolves_to = ids.get(id(full)) if full is not None else None
-    return [ex for _, _, ex in found]
+    return Document(text, starts, [ex for _, _, ex in found])
 
 
 def paragraphs_from_text(text: str) -> list[Paragraph]:

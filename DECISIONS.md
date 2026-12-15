@@ -356,6 +356,11 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   4. Quotes attached to a short cite, `Id.` or `supra` are checked against the opinion of the full cite it resolves to (eyecite `resolve_citations`, run on the whole document, so it works across paragraphs).
   5. **Ambiguous owner, so C3 is `unknown` and nothing is fetched:** "Couldn't tell which case this quote is from." This applies when the first cite after the quote carries a `See`/`Cf.`/`But see`/`Compare` signal (a signal means it isn't the direct source).
   6. A short cite whose full cite isn't in the document stays `unverifiable` (as in M1). Its quote isn't checked.
+  7. **Filled in while building (both within SPEC §5 "same or previous sentence"):**
+     - If no cite after the quote qualifies, the last cite **before** the quote in the same sentence owns it ("In Smith, 1 F.3d 1, the court held that "…"").
+     - A paragraph break counts as a sentence break, so a quoted paragraph followed by a cite paragraph works.
+     - A one-word quote ("cello.com", "NSI") is a term or a name, not a quotation, and isn't checked.
+     - Quotes with no owner aren't checked and aren't shown.
 - **Out of scope for M3 (stretch):** block quotes, meaning indented paragraphs without quotation marks. The text we receive doesn't say a paragraph is indented, so they aren't detected. Listed in the README limitations.
 - **Status:** Approved (2026-12-15)
 
