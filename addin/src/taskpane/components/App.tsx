@@ -1,25 +1,42 @@
 /* global console */
 import * as React from "react";
-import { Button, Spinner, Text, makeStyles, tokens } from "@fluentui/react-components";
+import {
+  Button,
+  Caption1,
+  MessageBar,
+  MessageBarActions,
+  MessageBarBody,
+  MessageBarTitle,
+  Spinner,
+  Text,
+  makeStyles,
+  tokens,
+} from "@fluentui/react-components";
 import { EraserRegular } from "@fluentui/react-icons";
 import Header from "./Header";
 import ResultsList from "./ResultsList";
 import type { AnchorState } from "./ResultItem";
 import type { CheckResponse } from "../../api/types";
-import { ApiError, postCheck } from "../../api/client";
+import { ApiError, ping, postCheck } from "../../api/client";
+import { WAKE_TIMEOUT_MS } from "../../config";
+import { waitForServer } from "../../logic/health";
+import { canRunChecks, hostLine, type HostInfo } from "../../logic/hostinfo";
 import { readParagraphs } from "../../word/read";
 import {
   anchorCitations,
   clearAnchors,
+  hasAnchors,
   selectCitation,
   type CiteLocation,
 } from "../../word/anchor";
+import { detectHost } from "../../word/requirements";
 
 interface AppProps {
   title: string;
 }
 
-type Phase = "idle" | "checking" | "done" | "error";
+/** SPEC §7.4 states. "waking": first /health ping is slow (cold start). */
+type Phase = "waking" | "idle" | "checking" | "done" | "error";
 
 const useStyles = makeStyles({
   root: {
@@ -33,15 +50,28 @@ const useStyles = makeStyles({
     color: tokens.colorNeutralForeground1,
   },
   actions: { display: "flex", gap: tokens.spacingHorizontalS, flexWrap: "wrap" },
-  disclaimer: { color: tokens.colorNeutralForeground3 },
+  footer: {
+    marginTop: "auto",
+    display: "flex",
+    flexDirection: "column",
+    gap: tokens.spacingVerticalXS,
+  },
+  muted: { color: tokens.colorNeutralForeground3 },
 });
+
+const SERVER_DOWN =
+  "Couldn't reach the Brieflint server. Check that it is running and your connection works, then try again.";
 
 const App: React.FC<AppProps> = ({ title }: AppProps) => {
   const styles = useStyles();
+  const host = React.useMemo<HostInfo>(() => detectHost(), []);
+  const supported = canRunChecks(host);
+
   const [phase, setPhase] = React.useState<Phase>("idle");
+  const [serverReady, setServerReady] = React.useState(false);
   const [step, setStep] = React.useState("");
   const [response, setResponse] = React.useState<CheckResponse | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<{ message: string; retry: () => void } | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const [anchors, setAnchors] = React.useState<Map<string, AnchorState>>(new Map());
@@ -49,6 +79,32 @@ const App: React.FC<AppProps> = ({ title }: AppProps) => {
   const locations = React.useRef<Map<string, CiteLocation>>(new Map());
   // tag -> highlight before Brieflint set it, kept until Clear (survives re-checks).
   const priors = React.useRef<Map<string, string | null>>(new Map());
+
+  const wake = React.useCallback(async (): Promise<void> => {
+    setError(null);
+    setPhase("idle");
+    const result = await waitForServer(ping, {
+      timeoutMs: WAKE_TIMEOUT_MS,
+      onWaking: () => setPhase("waking"),
+    });
+    if (result === "ready") {
+      setServerReady(true);
+      setPhase((p) => (p === "waking" ? "idle" : p));
+    } else {
+      setServerReady(false);
+      setError({ message: SERVER_DOWN, retry: () => void wake() });
+      setPhase("error");
+    }
+  }, []);
+
+  React.useEffect(() => {
+    if (!supported) return;
+    void wake();
+    // Markers left by an earlier session: let the user clear them.
+    hasAnchors()
+      .then(setMarked)
+      .catch(() => console.warn("Brieflint: couldn't look for earlier markers"));
+  }, [supported, wake]);
 
   const clearMarkers = async (): Promise<number> => {
     const removed = await clearAnchors(priors.current);
@@ -71,6 +127,7 @@ const App: React.FC<AppProps> = ({ title }: AppProps) => {
       const paragraphs = await readParagraphs();
       setStep("Checking citations…");
       const result = await postCheck({ paragraphs, options: { depth: "full" } });
+      setServerReady(true);
       setResponse(result);
       setSelectedId(null);
       setAnchors(new Map());
@@ -84,9 +141,9 @@ const App: React.FC<AppProps> = ({ title }: AppProps) => {
       setMarked(true);
       setPhase("done");
     } catch (e) {
-      setError(
-        e instanceof ApiError ? e.message : "Something went wrong while checking. Try again."
-      );
+      const message =
+        e instanceof ApiError ? e.message : "Something went wrong while checking. Try again.";
+      setError({ message, retry: () => void check() });
       setPhase("error");
     }
   };
@@ -117,24 +174,64 @@ const App: React.FC<AppProps> = ({ title }: AppProps) => {
     }
   };
 
+  const busy = phase === "checking" || phase === "waking";
+
   return (
     <main className={styles.root}>
       <Header title={title} />
-      <div className={styles.actions}>
-        <Button appearance="primary" onClick={check} disabled={phase === "checking"}>
-          Check document
-        </Button>
-        <Button
-          icon={<EraserRegular />}
-          onClick={clear}
-          disabled={phase === "checking" || (!marked && !response)}
-        >
-          Clear highlights
-        </Button>
-      </div>
+
+      {!supported ? (
+        <MessageBar intent="error">
+          <MessageBarBody>
+            <MessageBarTitle>This version of Word can't run Brieflint.</MessageBarTitle>
+            Update Word, or use Word on the web.
+          </MessageBarBody>
+        </MessageBar>
+      ) : (
+        <div className={styles.actions}>
+          <Button appearance="primary" onClick={check} disabled={busy || !serverReady}>
+            Check document
+          </Button>
+          <Button icon={<EraserRegular />} onClick={clear} disabled={busy || !marked}>
+            Clear highlights
+          </Button>
+        </div>
+      )}
+
+      {phase === "waking" && (
+        <Spinner
+          size="small"
+          label="Waking the server… This can take a minute or two after a quiet spell."
+        />
+      )}
       {phase === "checking" && <Spinner size="small" label={step} />}
-      {phase === "error" && error && <Text role="alert">{error}</Text>}
-      {notice && <Text role="status">{notice}</Text>}
+
+      {phase === "error" && error && (
+        <MessageBar intent="error">
+          <MessageBarBody>{error.message}</MessageBarBody>
+          <MessageBarActions>
+            <Button size="small" onClick={error.retry}>
+              Try again
+            </Button>
+          </MessageBarActions>
+        </MessageBar>
+      )}
+
+      {notice && (
+        <MessageBar intent="info">
+          <MessageBarBody>{notice}</MessageBarBody>
+        </MessageBar>
+      )}
+
+      {response?.budget_degraded && (
+        <MessageBar intent="warning">
+          <MessageBarBody>
+            The CourtListener checking limit was reached, so some citations couldn't be checked. Try
+            again later.
+          </MessageBarBody>
+        </MessageBar>
+      )}
+
       {response && (
         <ResultsList
           response={response}
@@ -143,10 +240,14 @@ const App: React.FC<AppProps> = ({ title }: AppProps) => {
           onSelect={select}
         />
       )}
-      <Text size={200} className={styles.disclaimer}>
-        Brieflint helps you review citations. It is not legal advice and not a citator: it does not
-        tell you whether a case is still good law.
-      </Text>
+
+      <footer className={styles.footer}>
+        <Text size={200} className={styles.muted}>
+          Brieflint helps you review citations. It is not legal advice and not a citator: it does
+          not tell you whether a case is still good law.
+        </Text>
+        <Caption1 className={styles.muted}>Host: {hostLine(host)}</Caption1>
+      </footer>
     </main>
   );
 };
