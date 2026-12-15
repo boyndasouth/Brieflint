@@ -47,6 +47,19 @@ Signal = Literal[
     "quote_over_limit",  # per-check fetch cap or budget reached
     "quote_fetch_error",  # CourtListener error while fetching the opinion
     "quote_not_configured",  # no CourtListener token
+    # C4 proposition support (DECISIONS D19-D22)
+    "prop_supported",  # NLI entailment >= 0.8 or the LLM, with verified evidence
+    "prop_contradicted",  # LLM, verified evidence, strong ownership, plain signal: problem
+    "prop_not_addressed_confirmed",  # LLM not_addressed + strong + plain + 0 key-term hits
+    "prop_contradicted_weak",  # NLI only, weak ownership or a Cf./See generally signal
+    "prop_not_addressed",  # not addressed, otherwise: warning
+    "prop_uncertain",  # nothing decided (NLI undecided and no LLM, or the LLM failed)
+    "prop_unverified",  # the evidence failed string verification (downgrade)
+    "prop_not_checked",  # contrary authority, background not-addressed, no claim: no effect
+    "prop_no_text",
+    "prop_over_limit",
+    "prop_fetch_error",
+    "prop_not_configured",
 ]
 
 

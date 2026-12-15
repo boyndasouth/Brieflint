@@ -8,7 +8,15 @@ from brieflint.models import CheckSummary, CitationKind, CitationResult, Verdict
 from brieflint.outcome import CheckOutcome, Signal
 
 PROBLEM: frozenset[Signal] = frozenset(
-    {"not_found", "no_such_reporter", "reporter_out_of_range", "name_mismatch", "quote_not_found"}
+    {
+        "not_found",
+        "no_such_reporter",
+        "reporter_out_of_range",
+        "name_mismatch",
+        "quote_not_found",
+        "prop_contradicted",
+        "prop_not_addressed_confirmed",
+    }
 )
 UNVERIFIABLE: frozenset[Signal] = frozenset(
     {
@@ -23,6 +31,13 @@ UNVERIFIABLE: frozenset[Signal] = frozenset(
         "quote_over_limit",
         "quote_fetch_error",
         "quote_not_configured",
+        # C4 (D22 item 4): "verified" needs every check that ran to pass with verified evidence.
+        "prop_uncertain",
+        "prop_unverified",
+        "prop_no_text",
+        "prop_over_limit",
+        "prop_fetch_error",
+        "prop_not_configured",
     }
 )
 WARNING: frozenset[Signal] = frozenset(
@@ -35,11 +50,15 @@ WARNING: frozenset[Signal] = frozenset(
         "quote_near_miss",
         "quote_not_found_weak",
         "quote_minority_opinion",
+        "prop_contradicted_weak",
+        "prop_not_addressed",
     }
 )
 # C3 findings that never change the verdict: a short quote that didn't match exactly, or a quote
 # whose owner is unclear (D14 item 6, D15 item 5). C3 counts as not having run.
-NEUTRAL: frozenset[Signal] = frozenset({"quote_too_short", "quote_owner_ambiguous"})
+NEUTRAL: frozenset[Signal] = frozenset(
+    {"quote_too_short", "quote_owner_ambiguous", "prop_supported", "prop_not_checked"}
+)
 
 
 def decide(kind: CitationKind, outcomes: Iterable[CheckOutcome]) -> Verdict:
@@ -61,7 +80,11 @@ def decide(kind: CitationKind, outcomes: Iterable[CheckOutcome]) -> Verdict:
 
 
 def summarize(
-    results: list[CitationResult], *, footnotes_checked: bool = False, quotes_over_limit: int = 0
+    results: list[CitationResult],
+    *,
+    footnotes_checked: bool = False,
+    quotes_over_limit: int = 0,
+    propositions_over_limit: int = 0,
 ) -> CheckSummary:
     counts = {v: 0 for v in ("verified", "problem", "warning", "unverifiable", "not_checked")}
     for r in results:
@@ -75,4 +98,5 @@ def summarize(
         not_checked=counts["not_checked"],
         footnotes_checked=footnotes_checked,
         quotes_over_limit=quotes_over_limit,
+        propositions_over_limit=propositions_over_limit,
     )

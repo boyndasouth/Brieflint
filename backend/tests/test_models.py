@@ -22,6 +22,7 @@ SPEC_EXAMPLE = {
             "stage": "deterministic",
             "confidence": 0.0,
             "quote": None,
+            "proposition": None,
         }
     ],
 }

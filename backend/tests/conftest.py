@@ -36,13 +36,43 @@ def mock_recorded_opinions(router: respx.MockRouter) -> respx.Route:
     return router.get(OPINIONS_URL).mock(side_effect=handler)
 
 
+class LiveCallError(AssertionError):
+    """A test tried to reach a live service."""
+
+
 @pytest.fixture(autouse=True)
 def _no_live_env(monkeypatch, tmp_path):
-    """Tests never see real credentials or the user's cache."""
-    for name in ("COURTLISTENER_TOKEN", "TURSO_DATABASE_URL", "TURSO_AUTH_TOKEN"):
+    """Tests never see real credentials or the user's cache, and never reach a live service."""
+    for name in (
+        "COURTLISTENER_TOKEN",
+        "TURSO_DATABASE_URL",
+        "TURSO_AUTH_TOKEN",
+        "GROQ_API_KEY",
+        "GEMINI_API_KEY",
+        "GEMINI_FALLBACK",
+    ):
         monkeypatch.setenv(name, "")
     monkeypatch.setenv("BRIEFLINT_CACHE_DIR", str(tmp_path / "cache"))
+    monkeypatch.setenv(
+        "BRIEFLINT_NLI", "off"
+    )  # CI never loads the model (D24); tests inject a stub
     monkeypatch.setattr("brieflint.cli.load_env", lambda: None)
+
+    # Any HTTP request that respx doesn't intercept fails. respx patches over this inside each
+    # `respx.mock` block; it only patches a method with the original name, hence the name.
+    async def handle_async_request(self, request):
+        raise LiveCallError(f"live HTTP call in a test: {request.url}")
+
+    monkeypatch.setattr(
+        "httpcore._async.connection_pool.AsyncConnectionPool.handle_async_request",
+        handle_async_request,
+    )
+
+    # Any LLM call that a test didn't replace with recorded responses fails (D25, item 8).
+    async def no_llm(*args, **kwargs):
+        raise LiveCallError("live LLM call in a test")
+
+    monkeypatch.setattr("brieflint.llm._litellm_complete", no_llm)
 
 
 def recorded_exchanges(fixture_stem: str) -> list[dict]:

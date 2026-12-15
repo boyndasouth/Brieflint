@@ -21,6 +21,8 @@ Stage = Literal["deterministic", "nli", "llm"]
 # DECISIONS D16: word-level diff between the brief's quote and the opinion. "gap" marks an
 # ellipsis or bracketed insertion in the brief, where the opinion text in between is skipped.
 DiffOp = Literal["equal", "insert", "delete", "replace", "gap"]
+# DECISIONS D25: what the C4 check concluded ("" when it couldn't decide).
+PropositionLabel = Literal["supports", "contradicts", "not_addressed", ""]
 
 MAX_REQUEST_CHARS = 200_000
 
@@ -83,6 +85,26 @@ class QuoteDetail(_Model):
     diff: list[DiffPart] = Field(default_factory=list)
 
 
+class KeyTermHits(_Model):
+    """D22 item 2: a key term of the claim and how often it occurs in the whole opinion."""
+
+    term: str
+    hits: int
+
+
+class PropositionDetail(_Model):
+    """C4 details (DECISIONS D25). `claim` is document text: returned, never logged/stored.
+    `passage_text` is filled only from verified evidence (the API strips anything else)."""
+
+    claim: str
+    passage_text: str = ""
+    rationale: str = ""
+    label: PropositionLabel = ""
+    opinion_type: str = ""
+    opinion_author: str = ""
+    key_terms: list[KeyTermHits] = Field(default_factory=list)
+
+
 class Finding(_Model):
     check: CheckName
     status: FindingStatus
@@ -91,6 +113,7 @@ class Finding(_Model):
     stage: Stage = "deterministic"
     confidence: float = Field(default=0.0, ge=0.0, le=1.0)
     quote: QuoteDetail | None = None  # C3 only (D16)
+    proposition: PropositionDetail | None = None  # C4 only (D25)
 
 
 class ResolvedCase(_Model):
@@ -138,6 +161,8 @@ class CheckSummary(_Model):
     footnotes_checked: bool = False
     # D13: quotes not checked because the per-check opinion-fetch cap or the budget ran out.
     quotes_over_limit: int = 0
+    # D19: propositions not checked because the per-check opinion-fetch cap or the budget ran out.
+    propositions_over_limit: int = 0
 
 
 class ErrorEvent(_Model):

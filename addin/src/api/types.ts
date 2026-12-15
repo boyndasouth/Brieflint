@@ -12,6 +12,7 @@ export type Stage = "deterministic" | "nli" | "llm";
 // DECISIONS D16: word-level diff between the brief's quote and the opinion. "gap" marks an
 // ellipsis or bracketed insertion in the brief, where the opinion text in between is skipped.
 export type DiffOp = "equal" | "insert" | "delete" | "replace" | "gap";
+export type PropositionLabel = "supports" | "contradicts" | "not_addressed" | "";
 
 export const MAX_REQUEST_CHARS = 200_000;
 
@@ -62,6 +63,24 @@ export interface QuoteDetail {
   diff: DiffPart[];
 }
 
+/** D22 item 2: a key term of the claim and how often it occurs in the whole opinion. */
+export interface KeyTermHits {
+  term: string;
+  hits: number;
+}
+
+/** C4 details (D25). `claim` is document text: shown, never logged or stored.
+ * `passage_text` is only ever verified opinion text. */
+export interface PropositionDetail {
+  claim: string;
+  passage_text: string;
+  rationale: string;
+  label: PropositionLabel;
+  opinion_type: string;
+  opinion_author: string;
+  key_terms: KeyTermHits[];
+}
+
 export interface Finding {
   check: CheckName;
   status: FindingStatus;
@@ -70,6 +89,7 @@ export interface Finding {
   stage: Stage;
   confidence: number;
   quote?: QuoteDetail | null; // C3 only (D16)
+  proposition?: PropositionDetail | null; // C4 only (D25)
 }
 
 export interface ResolvedCase {
@@ -113,6 +133,8 @@ export interface CheckSummary {
   footnotes_checked: boolean;
   // D13: quotes not checked because the per-check opinion-fetch cap or the budget ran out.
   quotes_over_limit?: number;
+  // D19: propositions not checked because the per-check opinion-fetch cap or the budget ran out.
+  propositions_over_limit?: number;
 }
 
 export interface ErrorEvent {

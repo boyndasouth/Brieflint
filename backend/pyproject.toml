@@ -16,6 +16,7 @@ dependencies = [
     "rapidfuzz>=3.14.7",
     "bm25s>=0.3.17",
     "pystemmer>=3.2.1",
+    "litellm>=1.113.5",
 ]
 
 [project.optional-dependencies]
