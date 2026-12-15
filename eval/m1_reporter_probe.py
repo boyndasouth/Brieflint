@@ -41,6 +41,11 @@ SEED = 20261214
 D7_SIGNALS = {"no_such_reporter", "reporter_out_of_range"}
 
 
+def prep_text(text: str) -> str:
+    """D10-P7 (eval only): the dataset's markdown emphasis (*...*) splits case names."""
+    return text.replace("*", "")
+
+
 def core(cite: str) -> str:
     """'531 N.E.4th 224, 242 (7th Cir. 1988)' -> '531 N.E.4th 224'; keeps 'at' for short cites."""
     m = re.match(r"\s*(\d+\s+.+?\s+(?:at\s+)?\d+)", cite)
@@ -73,11 +78,12 @@ async def main_async(args: argparse.Namespace) -> int:
     cl = CourtListener(token, budget, base_url=base_url)
     cache = open_cache()
     per_cite: list[dict] = []
-    documents = [[Paragraph(id="p1", text=row["text"])] for row in picked]
+    documents = [[Paragraph(id="p1", text=prep_text(row["text"]))] for row in picked]
     try:
         # One batched lookup for all rows' unique cache misses (not one request per row).
         runs = await run_checks(documents, cl=cl, cache=cache)
     finally:
+        print(cl.stats_line())
         await cl.aclose()
         await cache.close()
     for i, (row, run) in enumerate(zip(picked, runs, strict=True)):

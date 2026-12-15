@@ -1,18 +1,26 @@
 {
-  "generated_at": "2026-12-15T03:46:17+00:00",
+  "generated_at": "2026-12-15T03:57:17+00:00",
   "source": "m1_reporter_probe sample (aux_train, seed 20261214), replayed from cache",
   "clean_citations": 152,
-  "not_verified": 64,
+  "not_verified": 60,
+  "verdicts": {
+    "warning": 18,
+    "unverifiable": 37,
+    "missed": 4,
+    "problem": 1
+  },
+  "known_label_errors_flagged": 1,
+  "problems_excluding_known_label_errors": 0,
   "groups": {
     "unverifiable: unresolved_short": 27,
-    "problem: not_found": 12,
-    "warning: ambiguous": 11,
+    "warning: ambiguous": 12,
+    "unverifiable: vendor_unindexed": 10,
     "missed by extraction": 4,
-    "warning: found + year_mismatch": 3,
-    "problem: found + name_mismatch": 3,
-    "warning: found + name_partial + year_mismatch": 2,
-    "problem: ambiguous + name_mismatch": 1,
-    "warning: found + name_partial": 1
+    "warning: not_found_uncovered": 2,
+    "warning: found + year_mismatch": 2,
+    "warning: found + name_partial + year_mismatch": 1,
+    "warning: found + name_partial": 1,
+    "problem: found + name_mismatch": 1
   },
-  "not_found_wl_or_lexis": 10
+  "not_found_wl_or_lexis": 0
 }

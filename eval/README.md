@@ -14,3 +14,21 @@ uv run --project backend --with huggingface_hub hf download \
 ```
 
 Do not commit anything under `data/`.
+
+## M1 diagnostics
+
+- `m1_reporter_probe.py`: one live run on 50 `aux_train` rows (fake-reporter question, DECISIONS D3/D7). Report: `reports/m1_reporter_probe.json`.
+- `m1_clean_breakdown.py`: why clean citations aren't `verified`. It replays the same rows from a **copy** of the cache with no live calls. Counts go to `reports/m1_clean_breakdown.json`; per-citation detail (dataset text) goes to `data/derived/` (gitignored).
+- Eval-only preprocessing (DECISIONS D10-P7): `*` markdown emphasis is removed from the dataset text before extraction.
+
+## Dataset notes: labelling errors we found
+
+These citations are labelled clean in LePhantomCite, but they are mistakes in the source brief. Brieflint flags them correctly, so they are **not** counted as false positives (`KNOWN_LABEL_ERRORS` in `m1_clean_breakdown.py`). They should be reported to the dataset authors, as their README asks.
+
+| Split | Cited as | Finding | Evidence |
+|---|---|---|---|
+| aux_train | United States v. Beros, 833 F.2d 445, 460 (3d Cir. 1987) | Wrong first page: Beros is at **833 F.2d 455**. At 833 F.2d 445 CourtListener has Diggs v. Owens. | Citation Lookup, 2026-12-15: `833 F.2d 445` → Charles Diggs v. David Owens (1987-11-06); `833 F.2d 455` → The United States v. James Beros, Titus McCue … Appeal of James M. Beros |
+
+Also worth reporting, but not scored as errors:
+- `2020 WL 1391973` (an amicus brief) and `2016 WL 7667935` (an F.R.B. agency order) are listed in `citations_in_segment` but aren't case citations.
+- "FRB Interpretive Letter, 1996 WL 473986 (Dec. 20, 2016)": the year doesn't match its own WL number.

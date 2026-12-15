@@ -218,9 +218,9 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   - 1 of 13 ambiguous cites resolves correctly (Leigh v. Warner Brothers).
   - 11 stay `warning`, mostly because CourtListener lists one case as 2–3 clusters (opinion plus amended opinion, e.g. United States v. McCoy ×3). D10-P5 would fix that.
   - **1 new false positive:** `866 F.2d 717`, National Grain & Feed Ass'n v. OSHA. eyecite cut the name to "Feed Ass� v. OSHA", and "OSHA" doesn't match "Occupational Safety & Health Administration", so every candidate scores below 0.5. D10-P4 would fix that.
-- **Status:** Review
+- **Status:** Approved (2026-12-15). The National Grain & Feed Ass'n false positive is fixed by D10-P4.
 
-## D10: Proposed fixes for false alarms on clean citations (none implemented; thresholds unchanged)
+## D10: Fixes for false alarms on clean citations
 
 - **Data:**
   - Source: `eval/reports/m1_clean_breakdown.json`, an offline replay of the probe sample (152 clean cites, `aux_train`) with D9 and the D8 evidence fix applied.
@@ -244,5 +244,30 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   - `452 U.S. 490 (1980)` (Am. Textile Mfrs. v. Donovan): CourtListener says decided 1981. Likely a brief error; our `warning` is right.
   - `423 U.S. 411 (1976)` (United States v. Watson): CourtListener's `date_filed` is 1975-10-06. That looks like the argument date, so this is a CourtListener data issue, not a dataset one.
   - Not case citations, though listed in `citations_in_segment`: `2020 WL 1391973` (an amicus brief), `2016 WL 7667935` (an F.R.B. agency order) and "FRB Interpretive Letter, 1996 WL 473986 (Dec. 20, 2016)", whose year doesn't match its own WL number.
-- **Status:** Open
+- **Approved 2026-12-15 with these guards (as implemented):**
+  - **P1:** a Westlaw/Lexis cite that CourtListener can't find (404) is `unverifiable`, never `problem`, with the message "CourtListener doesn't index Westlaw/Lexis numbers. Check this citation in Westlaw or Lexis."
+    - **Limitation:** on the free tier, Brieflint can't show that a Westlaw/Lexis cite is fake. In fixture 1 the two fake WL cites (Martinez, Durden) are now `unverifiable`.
+    - A case-name search fallback is on the README stretch list. It isn't built, because it spends the `user` request budget.
+  - **P2:** a 404 counts as `problem` only in `existence.WELL_COVERED_REPORTERS`: U.S., F., F.2d, F.3d, F.4th, F. Supp., F. Supp. 2d and F. Supp. 3d. Anywhere else it is a `warning`: "Not found on CourtListener, which doesn't fully cover this reporter. Check this citation in another database."
+    - **Source:** Free Law Project, "Scanned case law now on CourtListener" (2026-12-14): "Every opinion published in West's major federal reporters and its regional reporters", plus all Caselaw Access Project data to 2018.
+    - **Regional reporters are left out:** CourtListener's scanned-case-law help says "Page numbers from parallel reporters are not included", and `78 N.W. 853` (Iowa 1899) returned 404.
+    - **S. Ct., L. Ed. and F. App'x are left out:** no source says they count as "major".
+    - **Consequence:** fixture 1's Illinois neutral cite (Shaboon, `2013 IL App (1st) 111279-U`) is now `warning`, not `problem`.
+  - **P3:** use the name right before the cite only when eyecite's name has no "v." **and** an "X v. Y" ends at the cite, separated by ", ". The name may not contain another cite or reach into the previous sentence. Tests cover a string cite with Hans v. Louisiana and Alden v. Maine, a cite with no name nearby, and a previous sentence.
+  - **P4:** a curated table of agency acronyms (`metadata.AGENCY_ACRONYMS`), then the initials of a run of record words (3+ letters only). Tests include an acronym that must not match an unrelated party (OSHA vs "Ohio State Highway Authority").
+  - **P5:** only true duplicates resolve: same normalized name, same `date_filed`, same citations. Candidates that differ in any of these stay `warning`. This sample had no true duplicates.
+  - **P6:** a cite's year is taken only from its own parenthetical. A year off by one is a `warning`, never silently `verified`. The ±1 tolerance in the proposal was **not** applied.
+  - **P7:** in eval only, `*` is stripped from the dataset text before extraction.
+  - **Beros:** one lookup (2026-12-15, 1 request, 0 429s, 0 retries) confirmed United States v. Beros is at 833 F.2d **455**. The brief's 445 is a source typo, recorded in `eval/README.md` as a dataset labelling error. Flagging it is correct, not a false positive.
+- **Result on the 152 clean probe citations** (`eval/reports/m1_clean_breakdown.json`, replayed from cache, 0 requests):
+
+  | | problem | warning | unverifiable | missed by extraction |
+  |---|---|---|---|---|
+  | Probe run (M1 code before D9) | 15 | 19 | 28 | 4 |
+  | After D9 + evidence fix | 16 | 17 | 27 | 4 |
+  | After D10 | **1** (Beros: a real source-brief typo) | 18 | 37 | 4 |
+
+  - "unverifiable" rose by 10: those are the Westlaw cites (P1), moved out of "problem".
+  - What remains: 12 ambiguous cites (CourtListener lists one case as several decisions, which P5's guard keeps as `warning`), 2 not found outside covered reporters, 4 year or partial-name warnings, and 27 short cites without their full cite in the excerpt.
+- **Status:** Approved (2026-12-15)
 

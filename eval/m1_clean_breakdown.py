@@ -28,11 +28,17 @@ from brieflint.pipeline import run_checks
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import m1_reporter_probe as probe  # noqa: E402
+from m1_reporter_probe import prep_text  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 REPORT = ROOT / "eval" / "reports" / "m1_clean_breakdown.json"
 DETAIL = ROOT / "eval" / "data" / "derived" / "m1_clean_breakdown_detail.json"
 IGNORE = {"year_ok", "name_ok"}
+# Citations labelled clean in LePhantomCite that are real errors in the source brief.
+# Flagging them is a correct catch, not a false positive. Evidence in eval/README.md.
+KNOWN_LABEL_ERRORS = {
+    "833 F.2d 445": "source-brief typo: United States v. Beros is at 833 F.2d 455 (3d Cir. 1987)",
+}
 
 
 async def main_async(cache_db: Path) -> int:
@@ -40,7 +46,7 @@ async def main_async(cache_db: Path) -> int:
     picked = probe.sample(rows, 25, 25)
     cache = SQLiteCache(cache_db)
     try:
-        documents = [[Paragraph(id="p1", text=row["text"])] for row in picked]
+        documents = [[Paragraph(id="p1", text=prep_text(row["text"]))] for row in picked]
         runs = await run_checks(documents, cl=None, cache=cache)
         keys = [e.lookup_key for run in runs for e in run.extracted if e.lookup_key]
         lookups = await cache.get_lookups(keys)
@@ -71,6 +77,8 @@ async def main_async(cache_db: Path) -> int:
                 {
                     "row": i,
                     "cite": cite,
+                    "verdict": res.verdict,
+                    "known_label_error": KNOWN_LABEL_ERRORS.get(probe.core(cite)),
                     "group": f"{res.verdict}: {' + '.join(signals)}",
                     "brief_name": ex.case_name,
                     "brief_year": ex.year,
@@ -97,10 +105,12 @@ async def main_async(cache_db: Path) -> int:
         "source": "m1_reporter_probe sample (aux_train, seed 20261214), replayed from cache",
         "clean_citations": clean_total,
         "not_verified": len(detail),
-        "groups": {g: len(v) for g, v in sorted(groups.items(), key=lambda kv: -len(kv[1]))},
-        "not_found_wl_or_lexis": sum(
-            d.get("is_wl_or_lexis", False) for d in groups.get("problem: not_found", [])
+        "verdicts": dict(Counter(d.get("verdict", "missed") for d in detail)),
+        "known_label_errors_flagged": sum(bool(d.get("known_label_error")) for d in detail),
+        "problems_excluding_known_label_errors": sum(
+            d.get("verdict") == "problem" and not d.get("known_label_error") for d in detail
         ),
+        "groups": {g: len(v) for g, v in sorted(groups.items(), key=lambda kv: -len(kv[1]))},
     }
     REPORT.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     DETAIL.parent.mkdir(parents=True, exist_ok=True)
