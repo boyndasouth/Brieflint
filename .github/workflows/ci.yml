@@ -27,9 +27,9 @@ jobs:
       - name: Install
         run: uv sync --locked
       - name: Ruff check
-        run: uv run ruff check . ../eval
+        run: uv run ruff check . ../eval ../fixtures
       - name: Ruff format
-        run: uv run ruff format --check . ../eval
+        run: uv run ruff format --check . ../eval ../fixtures
       - name: Pytest
         run: uv run pytest -q
 

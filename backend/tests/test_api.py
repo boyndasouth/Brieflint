@@ -31,11 +31,19 @@ def _request_body(stem: str) -> dict:
     return {"paragraphs": [p.model_dump() for p in paragraphs_from_text(text)]}
 
 
-@pytest.mark.parametrize("stem", ["mata_excerpt", "clean_excerpt"])
-def test_checks_match_cli(stem, with_token, capsys):
+@pytest.mark.parametrize(
+    ("stem", "recorded"),
+    [
+        ("mata_excerpt", "mata_excerpt"),
+        ("clean_excerpt", "clean_excerpt"),
+        ("mata_excerpt_word", "mata_excerpt"),  # text of fixtures/word/fixture1_mata.docx
+        ("clean_excerpt_word", "clean_excerpt"),  # text of fixtures/word/fixture2_clean.docx
+    ],
+)
+def test_checks_match_cli(stem, recorded, with_token, capsys):
     """The pane must show what the CLI shows: same result objects, same summary."""
     with respx.mock(assert_all_called=False) as router:
-        route = mock_recorded_lookup(router, stem)
+        route = mock_recorded_lookup(router, recorded)
         expected = _cli_json(stem, capsys)
         cli_calls = route.call_count
         with TestClient(create_app()) as client:

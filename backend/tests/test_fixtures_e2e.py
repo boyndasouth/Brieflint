@@ -3,7 +3,10 @@
 Replays recorded CourtListener responses (tests/recorded/); never calls the live API.
 """
 
+from collections import Counter
+
 import httpx
+import pytest
 import respx
 from conftest import FIXTURES, mock_recorded_lookup
 
@@ -32,7 +35,8 @@ MATA_FAKE_CITES = [
 ]
 
 
-async def run_fixture(stem: str):
+async def run_fixture(stem: str, text_stem: str | None = None):
+    """Run a fixture (or its Word twin, `text_stem`) against the recorded lookups of `stem`."""
     clock_t = [0.0]
 
     async def sleep(s: float) -> None:
@@ -42,7 +46,7 @@ async def run_fixture(stem: str):
     with respx.mock(assert_all_called=False) as router:
         mock_recorded_lookup(router, stem)
         cl = CourtListener("test-token", budget, client=httpx.AsyncClient(), sleep=sleep)
-        text = (FIXTURES / f"{stem}.txt").read_text(encoding="utf-8")
+        text = (FIXTURES / f"{text_stem or stem}.txt").read_text(encoding="utf-8")
         try:
             return await run_check(paragraphs_from_text(text), cl=cl, cache=SQLiteCache())
         finally:
@@ -86,3 +90,33 @@ async def test_fixture2_has_zero_problems():
     verdicts = {r.matched_text: r.verdict for r in run.results}
     assert verdicts["28 U.S.C. § 1927"] == "not_checked"
     assert verdicts["18 U.S.C. § 505"] == "not_checked"
+
+
+# --- M2 Word twins (fixtures/word/make_docx.py): same verdicts, plus anchoring cases -----------
+
+
+def _norm(s: str) -> str:
+    return " ".join(s.split())
+
+
+@pytest.mark.parametrize("stem", ["mata_excerpt", "clean_excerpt"])
+async def test_word_twin_matches_original(stem):
+    """The .docx fixtures only repeat cites, so every cite keeps the original fixture's verdict
+    and reason; the extra text exercises Word anchoring."""
+    original = await run_fixture(stem)
+    twin = await run_fixture(stem, f"{stem}_word")
+    by_cite = {}
+    for r in original.results:
+        by_cite.setdefault(_norm(r.matched_text), (r.verdict, [f.summary for f in r.findings]))
+    for r in twin.results:
+        assert by_cite[_norm(r.matched_text)] == (r.verdict, [f.summary for f in r.findings])
+    assert {_norm(r.matched_text) for r in twin.results} == set(by_cite)
+
+    texts = [r.matched_text for r in twin.results]
+    assert any("\u00a0" in t for t in texts), "a cite with a non-breaking space"
+    assert any("  " in t for t in texts), "a cite with a double space"
+    per_paragraph = Counter((r.paragraph_id, r.matched_text) for r in twin.results)
+    assert max(per_paragraph.values()) == 2, "the same cite twice in one paragraph"
+    # Table cells are their own paragraphs, after the body text: a repeated cite lands there.
+    last_body_para = max(int(r.paragraph_id[1:]) for r in original.results)
+    assert sum(int(r.paragraph_id[1:]) > last_body_para + 1 for r in twin.results) == 2
