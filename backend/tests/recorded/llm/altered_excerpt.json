@@ -1,5 +1,5 @@
 {
- "note": "Recorded live by scripts/record_llm.py. Keyed by a hash of the prompt messages (claim + passages); the prompt itself is not stored.",
+ "note": "Recorded live by scripts/record_llm.py. key: hash of the prompt messages; user_key: hash of the user message (claim + passages) only; prompt: the judge prompt version it was recorded with (v1 = before D26). The prompt itself is not stored.",
  "exchanges": [
   {
    "key": "6ddef92b692adf9ac475eb697c122d4d3306986d82ac57be50b6afe5b8582ce0",
@@ -17,7 +17,9 @@
      "prompt_tokens": 1451,
      "completion_tokens": 296
     }
-   }
+   },
+   "user_key": "a455d356a9552c5366a7600d625abefaeedd30cd5beaf4b738730781b4663d9b",
+   "prompt": "v1"
   },
   {
    "key": "4fe39a856190d571ee2f3c701a7fffaa62be67cc986bf116904a21fd8186d7ee",
@@ -35,7 +37,9 @@
      "prompt_tokens": 1230,
      "completion_tokens": 299
     }
-   }
+   },
+   "user_key": "331e6821e637ce197efe109bfa28fd3e8c85b454d4696167719cdf76e002c0b0",
+   "prompt": "v1"
   },
   {
    "key": "be180dd5275db38a37c9642d1cc58fa1b2d58c6501625ed8d553c8c2c1044a40",
@@ -53,7 +57,9 @@
      "prompt_tokens": 1379,
      "completion_tokens": 190
     }
-   }
+   },
+   "user_key": "763df1d16d6bf99cd3de77438b5eb71430ff20463bf057be2d64bf7ead61b025",
+   "prompt": "v1"
   },
   {
    "key": "f270b8c16874ffee32e1295615f501230af03070089b0d123f9d9725ca8d285c",
@@ -71,7 +77,9 @@
      "prompt_tokens": 1494,
      "completion_tokens": 412
     }
-   }
+   },
+   "user_key": "c84f8dd16b2ea171841fda1238a0d61e63835aa2c0ace7c60ff55acab75093b1",
+   "prompt": "v1"
   },
   {
    "key": "607ad5769fe98ca66b327c02af158b94fb686c93c28bd3e7c7013989014c1bbd",
@@ -89,7 +97,9 @@
      "prompt_tokens": 1344,
      "completion_tokens": 312
     }
-   }
+   },
+   "user_key": "6934504c164d7d56c00affd3f4efcae28fa54dd2ab3b2a4f4f2fe7b791987f29",
+   "prompt": "v1"
   },
   {
    "key": "f0cf6985a9afe7e776e851e8bad0cfec8b96886d5c592acd8e1674ce45daf54b",
@@ -107,7 +117,9 @@
      "prompt_tokens": 1276,
      "completion_tokens": 404
     }
-   }
+   },
+   "user_key": "b435b285a73092b61279aaa0af7d8c1d4f631caa40c4602aee48b7dfbfe16698",
+   "prompt": "v1"
   },
   {
    "key": "0b3bb4d29494eb05ab2388ccc6dc5c26ff6cb57454ad762de9d3e12e99825992",
@@ -125,7 +137,9 @@
      "prompt_tokens": 1090,
      "completion_tokens": 352
     }
-   }
+   },
+   "user_key": "c082fdc058718df4441312be4161f66d1ce39abac226206cb5be8cabdc4e66c7",
+   "prompt": "v1"
   },
   {
    "key": "4a5b873e9c4b63aec658a733d31dedc4f37b7f5311d292093627d5c97e0e15b9",
@@ -142,6 +156,48 @@
     "usage": {
      "prompt_tokens": 1312,
      "completion_tokens": 315
+    }
+   },
+   "user_key": "a22933155f06b67d27d17fc36565ca77831a6eca72d3bfa78cf153e73d564485",
+   "prompt": "v1"
+  },
+  {
+   "key": "70b73bf0d9b5b15fddd92094a7482d3cab2f56f3f7f46c054eb79047baf5be4a",
+   "user_key": "a22933155f06b67d27d17fc36565ca77831a6eca72d3bfa78cf153e73d564485",
+   "prompt": "v2",
+   "provider": "groq",
+   "model": "groq/openai/gpt-oss-120b",
+   "response": {
+    "choices": [
+     {
+      "message": {
+       "content": "{\"label\":\"supports\",\"passage_id\":\"P1\",\"evidence_quote\":\"By contrast, § 505 is concerned not with protecting private parties from financial loss, but with protecting the integrity of a government function — namely, federal judicial proceedings.\",\"rationale\":\"P1 explicitly states that §505’s purpose is to protect the integrity of a government function rather than private parties’ financial interests, directly supporting the statement.\"}"
+      }
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 1326,
+     "completion_tokens": 454
+    }
+   }
+  },
+  {
+   "key": "060626756fde06bd82a9167049b4711fc306c563b69420cc27414be2f771aba6",
+   "user_key": "c84f8dd16b2ea171841fda1238a0d61e63835aa2c0ace7c60ff55acab75093b1",
+   "prompt": "v2",
+   "provider": "groq",
+   "model": "groq/openai/gpt-oss-120b",
+   "response": {
+    "choices": [
+     {
+      "message": {
+       "content": "{\"label\":\"supports\",\"passage_id\":\"P1\",\"evidence_quote\":\"In considering a statute enacted for the protection of the government,” we need not interpret a term “from the same standpoint from which the question would be considered if the word ... were used in a state statute enacted for the protection of ordinary property rights of individuals ...\",\"rationale\":\"The passage explicitly states that when a statute is designed to protect the government, courts do not have to read its terms as they would for a statute protecting private property, which directly supports the cited statement.\"}"
+      }
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 1508,
+     "completion_tokens": 465
     }
    }
   }

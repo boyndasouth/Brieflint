@@ -558,3 +558,14 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   5. **`proposition` block** on a C4 finding: `{claim, passage_text, rationale, label, stage, key_terms}`. `passage_text` is filled only from verified evidence; the API strips any unverified snippet before responding (test). `claim` is document text: returned only, never logged or stored. Same change in `models.py` and `types.ts`.
   6. **Plain-English stages in the pane:** "Exact text" (deterministic), "Automated comparison" (NLI), "AI review" (LLM).
 - **Status:** Approved (2026-12-15)
+
+## D26: Elided AI quotes (amends D25 item 3)
+
+- **Context:** in M4's fixture runs, two correct cites became "Couldn't check" because the judge shortened its evidence quote with "…", which never matches the opinion as one string.
+- **Decision:**
+  1. The judge prompt asks for "one continuous span, with no ellipses and nothing left out" (`llm.PROMPT_VERSION` = v2).
+  2. If the quote still has an ellipsis ("...", ". . .", "…"), it is split there. Pieces with no letter or digit are dropped, and sentence punctuation at a piece's ends is trimmed, so each piece is still verbatim opinion text. The quote counts only if there are 2+ pieces, every piece has at least 6 words, and all of them occur **in order in the same passage** the judge named (`llm.check_answer`, downgrade `ellipsis_short` or `evidence_unverified`). `evidence.make_evidence_ordered` checks the same against the opinion text; the snippet shows the pieces joined with " … ". A quote with only a leading or trailing ellipsis is one continuous span.
+  3. OCR mismatches stay unverifiable: no fuzzy matching, and quotation marks inside a piece are not ignored.
+- **Recordings:** each recorded judge answer now carries `user_key` (hash of the claim and passages only) and `prompt` (the prompt version it was recorded with). Replay matches the exact prompt first, then the same claim and passages recorded with an older prompt. 16 of the 18 fixture answers are v1; DeBartolo and Reich *supra* were re-recorded with v2. The Reich full cite was also re-recorded with v2 by mistake, in both fixtures (2 calls; a too-broad filter). Live Groq calls this session: 27 of 30.
+- **Result:** Reich *supra* (fixture 3) is now verified: the v2 answer quotes the opinion's own "…" and both pieces verify in order. DeBartolo (fixture 2) stays unverifiable: the v2 answer is one continuous span, but the opinion's OCR reads "x-espect" for "respect".
+- **Status:** Approved (2026-12-15)

@@ -33,7 +33,7 @@ os.environ.pop("COURTLISTENER_TOKEN", None)
 
 import httpx
 import respx
-from brieflint import llm
+from brieflint import llm, pipeline
 from brieflint.cache import SQLiteCache
 from brieflint.courtlistener import CourtListener
 from brieflint.evidence import strip_unverified
@@ -41,6 +41,7 @@ from brieflint.extract import paragraphs_from_text
 from brieflint.nli import get_nli
 from brieflint.pipeline import run_check
 from brieflint.ratelimit import Budget, LimitConfig
+from brieflint.verdict import decide
 from conftest import (
     FIXTURES,
     mock_recorded_lookup,
@@ -55,6 +56,24 @@ OUT = ROOT / "eval" / "reports" / "m4_fixtures.json"
 
 async def _no_live(*a, **k):
     raise RuntimeError("live LLM call blocked")
+
+
+CAPTURED: list[tuple] = []  # (kind, outcomes) per decide() call, in result order
+
+
+def _capture(kind, outcomes):
+    outs = list(outcomes)
+    CAPTURED.append((kind, outs))
+    return decide(kind, outs)
+
+
+def without_c3(results, captured) -> dict[str, str]:
+    """Each cite's verdict with C3's outcomes removed (C1, C2 and C4 only), so a cite that is
+    already a quote problem can't hide a C4 false alarm."""
+    return {
+        r.id: decide(kind, [o for o in outs if o.finding.check != "quote"])
+        for r, (kind, outs) in zip(results, captured, strict=True)
+    }
 
 
 async def run(stem: str, depth: str, nli, complete):
@@ -105,6 +124,7 @@ def row(res) -> dict:
 
 async def main() -> int:
     llm._litellm_complete = _no_live  # belt and braces: replay only
+    pipeline.decide = _capture
     t0 = time.monotonic()
     nli = get_nli()
     if nli is None:
@@ -114,9 +134,18 @@ async def main() -> int:
     report: dict = {"nli_model": getattr(nli, "name", ""), "fixtures": {}}
     ok = True
     for stem in STEMS:
+        CAPTURED.clear()
         fast, fast_fetches = await run(stem, "fast", None, complete)
+        base = without_c3(fast.results, CAPTURED)  # C1 and C2 only
         n_calls = len(complete.calls)
+        CAPTURED.clear()
         full, full_fetches = await run(stem, "full", nli, complete)
+        c4_only = without_c3(full.results, CAPTURED)  # C1, C2 and C4
+        new_problems_c3_off = [
+            r.matched_text
+            for r in full.results
+            if c4_only[r.id] == "problem" and base[r.id] != "problem"
+        ]
         stripped = strip_unverified(full.results)
         fast_problems = {r.id for r in fast.results if r.verdict == "problem"}
         new_problems = [
@@ -148,6 +177,7 @@ async def main() -> int:
                 r.matched_text for r in fast.results if r.verdict == "problem"
             ),
             "new_problems_full": new_problems,
+            "new_problems_c3_off": new_problems_c3_off,
             "verdict_changes": [
                 {"cite": b.matched_text, "fast": a.verdict, "full": b.verdict}
                 for a, b in zip(fast.results, full.results, strict=True)
@@ -159,6 +189,7 @@ async def main() -> int:
             f"{stem}: C4 checked {full.propositions_checked}, stages {full.stages}, "
             f"llm replayed {len(complete.calls) - n_calls}, failures {full.llm_failures}, "
             f"downgrades {full.llm_downgrades}, new problems {new_problems}, "
+            f"new problems with C3 off {new_problems_c3_off}, "
             f"unverified shown {unverified_shown}, stripped {stripped}"
         )
         if unverified_shown or stripped:

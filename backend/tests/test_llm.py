@@ -149,3 +149,51 @@ async def test_tests_cannot_reach_a_live_llm(groq):
     assert (r.label, r.downgrade) == (None, "provider_error")
     with pytest.raises(LiveCallError):
         await llm._litellm_complete("m", [], {})
+
+
+# --- D26: elided quotes ------------------------------------------------------------------------
+
+LONG = Passage(
+    "P3",
+    "Rule 11 sanctions are a coercive mechanism, available to trial court judges, to enforce "
+    "ethical standards upon attorneys appearing before them, while being careful not to rein in "
+    "zealous advocacy in any way at all.",
+    1,
+    "lead",
+    "Pooler",
+)
+
+
+def test_prompt_asks_for_one_continuous_span():
+    assert "one continuous span, with no ellipses" in llm.SYSTEM
+
+
+def test_elided_quote_accepted_when_every_piece_is_long_and_in_order_in_the_same_passage():
+    ok = "Rule 11 sanctions are a coercive mechanism ... while being careful not to rein in"
+    r = check_answer(answer(pid="P3", quote=ok), [*PASSAGES, LONG])
+    assert (r.label, r.downgrade) == ("supports", None)
+    r = check_answer(answer(pid="P3", quote=ok.replace(" ... ", " … ")), [*PASSAGES, LONG])
+    assert r.label == "supports"
+
+
+def test_elided_quote_with_a_short_piece_is_downgraded():
+    short = "Rule 11 sanctions … careful not to rein in zealous advocacy"
+    r = check_answer(answer(pid="P3", quote=short), [*PASSAGES, LONG])
+    assert (r.label, r.downgrade) == (None, "ellipsis_short")
+
+
+def test_elided_quote_out_of_order_or_across_passages_is_downgraded():
+    backwards = "while being careful not to rein in ... Rule 11 sanctions are a coercive mechanism"
+    r = check_answer(answer(pid="P3", quote=backwards), [*PASSAGES, LONG])
+    assert (r.label, r.downgrade) == (None, "evidence_unverified")
+    across = (
+        "The fact that a legal theory is a long-shot ... "
+        "We review the denial of sanctions for abuse of discretion"
+    )
+    r = check_answer(answer(pid="P1", quote=across), [*PASSAGES, LONG])
+    assert (r.label, r.downgrade) == (None, "evidence_unverified")
+
+
+def test_trailing_ellipsis_is_one_continuous_span():
+    r = check_answer(answer(quote="a long-shot does not necessarily mean..."), PASSAGES)
+    assert r.label == "supports"

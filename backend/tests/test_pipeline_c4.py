@@ -82,7 +82,12 @@ async def test_fixture3_misattributed_proposition_is_a_problem_with_verified_evi
         "634 F.3d 647",
     ]
     assert ATSI not in fetched  # D19: never fetched for a "(quoting X)" cite
-    assert r.stages == {"llm": 8} and r.llm_downgrades == {"evidence_unverified": 1}
+    assert r.stages == {"llm": 8} and r.llm_downgrades == {}
+    # D26: the Reich supra answer (re-recorded with prompt v2) quotes the opinion's own "..." and
+    # now verifies piece by piece, in order, in one passage.
+    reich = cites["supra, at 188"]
+    (rf,) = c4(reich)
+    assert reich.verdict == "verified" and rf.evidence.verified and " … " in rf.evidence.snippet
 
 
 async def test_fixture2_has_no_problems_and_shows_only_verified_text():
@@ -90,7 +95,10 @@ async def test_fixture2_has_no_problems_and_shows_only_verified_text():
     verdicts = {x.matched_text: x.verdict for x in r.results}
     assert "problem" not in verdicts.values()
     assert verdicts["682 F.3d 170"] == "warning"  # Star Mark: string cite, not addressed (weak)
-    assert verdicts["186 F.3d 157"] == "unverifiable"  # judge's quote failed verification
+    # DeBartolo: the judge quoted one continuous span (prompt v2), but the opinion's OCR reads
+    # "x-espect" for "respect", so the quote can't be verified (D26: OCR stays unverifiable).
+    assert verdicts["186 F.3d 157"] == "unverifiable"
+    assert r.llm_downgrades == {"evidence_unverified": 1}
     for x in r.results:
         for f in c4(x):
             if f.proposition.passage_text:

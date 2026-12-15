@@ -24,7 +24,12 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from brieflint.evidence import normalize
+from brieflint.evidence import (
+    MIN_FRAGMENT_WORDS,
+    fragments_in_order,
+    normalize,
+    quote_fragments,
+)
 from brieflint.passages import Passage
 
 log = logging.getLogger(__name__)
@@ -38,6 +43,8 @@ DEFAULT_GEMINI_MODEL = "gemini/gemini-3.5-flash-lite"
 TIMEOUT_S = 45.0
 NO_PASSAGE = "none"
 
+# Bumped when SYSTEM changes; recorded test responses carry the version they were made with.
+PROMPT_VERSION = "v2"  # v2: D26 (one continuous span, no ellipses)
 SYSTEM = (
     "You check whether a court opinion supports a statement a brief cites it for. You get the "
     "statement and numbered passages from the opinion. Use only those passages.\n"
@@ -46,7 +53,8 @@ SYSTEM = (
     "that makes it wrong.\n"
     "- not_addressed: no passage speaks to the statement.\n"
     "For supports and contradicts, passage_id is the passage and evidence_quote is a sentence or "
-    "phrase copied exactly, character for character, from that passage (at most 60 words). For "
+    "phrase copied exactly, character for character, from that passage (at most 60 words): one "
+    "continuous span, with no ellipses and nothing left out. For "
     'not_addressed, passage_id is "none" and evidence_quote is empty. rationale: one or two '
     "plain sentences for a lawyer, no jargon."
 )
@@ -176,6 +184,19 @@ def check_answer(data: dict[str, Any], passages: list[Passage]) -> JudgeResult:
     passage = by_id.get(pid)
     if passage is None:
         return JudgeResult(None, downgrade="bad_passage_id", raw_label=label)
+    fragments = quote_fragments(quote)
+    if len(fragments) > 1:
+        # D26: an elided quote counts only if every piece is long enough and all of them occur,
+        # in order, in the SAME passage.
+        if any(len(f.split()) < MIN_FRAGMENT_WORDS for f in fragments):
+            return JudgeResult(None, passage=passage, downgrade="ellipsis_short", raw_label=label)
+        if not fragments_in_order(fragments, passage.text):
+            return JudgeResult(
+                None, passage=passage, downgrade="evidence_unverified", raw_label=label
+            )
+        return JudgeResult(label, passage, quote, rationale, raw_label=label)
+    if fragments:  # a leading or trailing ellipsis only: the rest is one continuous span
+        quote = fragments[0]
     if not quote.strip() or normalize(quote) not in normalize(passage.text):
         return JudgeResult(None, passage=passage, downgrade="evidence_unverified", raw_label=label)
     return JudgeResult(label, passage, quote, rationale, raw_label=label)

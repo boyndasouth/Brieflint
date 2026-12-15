@@ -22,7 +22,12 @@ import re
 from dataclasses import dataclass, field
 
 from brieflint.claims import Claim
-from brieflint.evidence import make_evidence, verify_absent
+from brieflint.evidence import (
+    make_evidence,
+    make_evidence_ordered,
+    quote_fragments,
+    verify_absent,
+)
 from brieflint.llm import Complete, JudgeResult, JudgeStats, judge, providers
 from brieflint.models import Evidence, Finding, KeyTermHits, PropositionDetail, Stage
 from brieflint.nli import NLI, NLIScore
@@ -337,6 +342,9 @@ def _outcome(
 
 
 def _verified(snippet: str, opinion_text: str, url: str) -> Evidence:
+    fragments = quote_fragments(snippet)
+    if len(fragments) > 1:  # D26: an elided AI quote, checked piece by piece and in order
+        return make_evidence_ordered(fragments, opinion_text, url)
     return make_evidence(snippet, opinion_text, url)
 
 

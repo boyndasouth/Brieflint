@@ -39,6 +39,42 @@ def make_evidence_parts(parts: list[str], source_text: str, source_url: str) -> 
     return Evidence(snippet=ELLIPSIS_JOIN.join(parts), source_url=source_url, verified=ok)
 
 
+_ELLIPSIS = re.compile(r"\.\s*\.\s*\.|…")
+MIN_FRAGMENT_WORDS = 6  # D26: each piece of an elided AI quote
+
+
+def quote_fragments(quote: str) -> list[str]:
+    """An AI evidence quote split at its ellipses ("...", ". . .", "…"). Pieces with no letter
+    or digit (a closing quotation mark and period left between two ellipses) are dropped."""
+    # Sentence punctuation at a piece's ends is trimmed ("individuals." before the opinion's own
+    # "..."): the trimmed piece is still verbatim opinion text, only shorter.
+    return [f.strip(" .,;:") for f in _ELLIPSIS.split(quote) if re.search(r"[^\W_]", f)]
+
+
+def fragments_in_order(fragments: list[str], text: str) -> bool:
+    """True if every fragment occurs in `text` (normalized), each after the previous one."""
+    hay = normalize(text)
+    pos = 0
+    for f in fragments:
+        i = hay.find(normalize(f), pos)
+        if i < 0:
+            return False
+        pos = i + len(normalize(f))
+    return bool(fragments)
+
+
+def make_evidence_ordered(fragments: list[str], source_text: str, source_url: str) -> Evidence:
+    """D26: evidence from an AI quote with ellipses. Verified only if there are at least two
+    fragments, each of MIN_FRAGMENT_WORDS words or more, and they occur in order in the source.
+    The snippet shows them joined with " … "."""
+    ok = (
+        len(fragments) >= 2
+        and all(len(f.split()) >= MIN_FRAGMENT_WORDS for f in fragments)
+        and fragments_in_order(fragments, source_text)
+    )
+    return Evidence(snippet=ELLIPSIS_JOIN.join(fragments), source_url=source_url, verified=ok)
+
+
 def record_text(record: Any) -> str:
     """Source text of a fetched JSON record: its string and number values, one per line.
 

@@ -103,27 +103,42 @@ def mock_recorded_lookup(router: respx.MockRouter, fixture_stem: str) -> respx.R
 
 def recorded_llm(*stems: str):
     """A `complete` that replays recorded judge responses (scripts/record_llm.py), matched on a
-    hash of the prompt. An unrecorded prompt fails loudly. `.calls` lists (model, key) per call."""
+    hash of the prompt. If the judge prompt changed since recording (llm.PROMPT_VERSION), it
+    falls back to the same claim and passages (user message) recorded with an older prompt,
+    newest first. An unrecorded claim fails loudly. `.calls` lists (model, key) per call and
+    `.versions` the prompt version of each replayed answer."""
     import hashlib
 
+    def h(x) -> str:
+        return hashlib.sha256(
+            json.dumps(x, sort_keys=True, ensure_ascii=False).encode()
+        ).hexdigest()
+
     by_key: dict[str, dict] = {}
+    by_user: dict[str, list[dict]] = {}
     for stem in stems:
         path = RECORDED / "llm" / f"{stem}.json"
         if not path.exists():
             pytest.skip(f"{path.name} not recorded yet: run scripts/record_llm.py (see README)")
         for e in json.loads(path.read_text(encoding="utf-8"))["exchanges"]:
             by_key[e["key"]] = e
+            if e.get("user_key"):
+                by_user.setdefault(e["user_key"], []).append(e)
     calls: list[tuple[str, str]] = []
+    versions: list[str] = []
 
     async def complete(model, msgs, fmt):
-        key = hashlib.sha256(
-            json.dumps(msgs, sort_keys=True, ensure_ascii=False).encode()
-        ).hexdigest()
+        key = h(msgs)
         calls.append((model, key))
         e = by_key.get(key)
+        if e is None:
+            older = sorted(by_user.get(h(msgs[-1]["content"]), []), key=lambda x: x["prompt"])
+            e = older[-1] if older else None
         if e is None or not model.startswith(e["provider"]):
             raise AssertionError(f"No recorded {model} response for this prompt")
+        versions.append(e.get("prompt", "v1"))
         return e["response"]
 
+    complete.versions = versions
     complete.calls = calls
     return complete

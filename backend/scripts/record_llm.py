@@ -83,7 +83,21 @@ async def warm_cache(stem: str, cache: SQLiteCache) -> None:
             await cl.aclose()
 
 
-async def record(stem: str, provider: str, limit: int, counter: dict[str, int]) -> None:
+def user_key(msgs: list[dict[str, str]]) -> str:
+    return hashlib.sha256(
+        json.dumps(msgs[-1]["content"], sort_keys=True, ensure_ascii=False).encode()
+    ).hexdigest()
+
+
+async def record(
+    stem: str,
+    provider: str,
+    limit: int,
+    counter: dict[str, int],
+    only: list[str] | None = None,
+    only_claim: list[str] | None = None,
+    dry_run: bool = False,
+) -> None:
     cache = SQLiteCache(":memory:")
     await warm_cache(stem, cache)
     out = OUT / (f"{stem}.json" if provider == "groq" else "gemini_fallback.json")
@@ -98,6 +112,22 @@ async def record(stem: str, provider: str, limit: int, counter: dict[str, int]) 
         hit = next((e for e in exchanges if e["key"] == key), None)
         if hit is not None:
             return hit["response"]
+        user = msgs[-1]["content"]
+        cited = user.split("Cited case: ", 1)[-1].split("\n", 1)[0].lower()
+        stmt = user.split("Statement: ", 1)[-1].split("\nCited case: ", 1)[0].lower()
+        selected = only is None or (
+            any(o.lower() in cited for o in only)
+            and (not only_claim or any(c.lower() in stmt for c in only_claim))
+        )
+        if dry_run:
+            print(f"  would call: {selected}  case: {cited[:50]!r}")
+            selected = False
+        if not selected:
+            # Not selected for re-recording: replay the answer recorded with an older prompt.
+            uk = user_key(msgs)
+            old = [e for e in exchanges if e.get("user_key") == uk]
+            if old:
+                return sorted(old, key=lambda e: e["prompt"])[-1]["response"]
         if counter[provider] >= limit:
             raise RuntimeError(f"{provider} call cap reached ({limit})")
         wait = SPACING_S - (time.monotonic() - last[0])
@@ -112,7 +142,16 @@ async def record(stem: str, provider: str, limit: int, counter: dict[str, int]) 
                 k: (raw.get("usage") or {}).get(k) for k in ("prompt_tokens", "completion_tokens")
             },
         }
-        exchanges.append({"key": key, "provider": provider, "model": model, "response": resp})
+        exchanges.append(
+            {
+                "key": key,
+                "user_key": user_key(msgs),
+                "prompt": llm.PROMPT_VERSION,
+                "provider": provider,
+                "model": model,
+                "response": resp,
+            }
+        )
         return resp
 
     text = (FIXTURES / f"{stem}.txt").read_text(encoding="utf-8")
@@ -120,8 +159,9 @@ async def record(stem: str, provider: str, limit: int, counter: dict[str, int]) 
     await cache.close()
     new = [e for e in exchanges if e["key"] not in have]
     payload = {
-        "note": "Recorded live by scripts/record_llm.py. Keyed by a hash of the prompt messages "
-        "(claim + passages); the prompt itself is not stored.",
+        "note": "Recorded live by scripts/record_llm.py. key: hash of the prompt messages; "
+        "user_key: hash of the user message (claim + passages) only; prompt: the judge prompt "
+        "version it was recorded with (v1 = before D26). The prompt itself is not stored.",
         "exchanges": exchanges,
     }
     OUT.mkdir(parents=True, exist_ok=True)
@@ -139,6 +179,14 @@ def main() -> int:
     ap.add_argument("--gemini", type=int, default=0, help="record N Gemini calls on fixture 3")
     ap.add_argument("--max-groq", type=int, default=20)
     ap.add_argument("--max-gemini", type=int, default=5)
+    ap.add_argument(
+        "--only",
+        nargs="*",
+        help="re-record only claims whose cited case name contains one of these (any case); "
+        "others replay",
+    )
+    ap.add_argument("--only-claim", nargs="*", help="...and whose claim contains one of these")
+    ap.add_argument("--dry-run", action="store_true", help="print what would be called; no calls")
     args = ap.parse_args()
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
     for env in (HERE.parent.parent / ".env", HERE.parent / ".env"):
@@ -158,7 +206,17 @@ def main() -> int:
             return 1
         os.environ["GEMINI_FALLBACK"] = "false"
         for stem in args.fixtures:
-            asyncio.run(record(stem, "groq", args.max_groq, counter))
+            asyncio.run(
+                record(
+                    stem,
+                    "groq",
+                    args.max_groq,
+                    counter,
+                    args.only,
+                    args.only_claim,
+                    args.dry_run,
+                )
+            )
     print(f"live calls: {counter}")
     return 0
 

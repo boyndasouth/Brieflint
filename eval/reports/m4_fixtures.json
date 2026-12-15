@@ -28,6 +28,7 @@
     "Id. at 1255"
    ],
    "new_problems_full": [],
+   "new_problems_c3_off": [],
    "verdict_changes": [],
    "citations": [
     {
@@ -131,6 +132,7 @@
    "unverified_text_shown": 0,
    "problems_fast": [],
    "new_problems_full": [],
+   "new_problems_c3_off": [],
    "verdict_changes": [
     {
      "cite": "682 F.3d 170",
@@ -344,6 +346,10 @@
    "new_problems_full": [
     "634 F.3d 647"
    ],
+   "new_problems_c3_off": [
+    "347 F.3d 370",
+    "634 F.3d 647"
+   ],
    "verdict_changes": [
     {
      "cite": "634 F.3d 647",
@@ -495,5 +501,5 @@
    ]
   }
  },
- "seconds": 81.5
+ "seconds": 64.3
 }

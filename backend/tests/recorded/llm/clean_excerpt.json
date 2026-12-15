@@ -1,5 +1,5 @@
 {
- "note": "Recorded live by scripts/record_llm.py. Keyed by a hash of the prompt messages (claim + passages); the prompt itself is not stored.",
+ "note": "Recorded live by scripts/record_llm.py. key: hash of the prompt messages; user_key: hash of the user message (claim + passages) only; prompt: the judge prompt version it was recorded with (v1 = before D26). The prompt itself is not stored.",
  "exchanges": [
   {
    "key": "d2d8b4d0a72d978a25618c1f7ea6ea2ab36862a532053a9a8f41ab69242a221c",
@@ -17,7 +17,9 @@
      "prompt_tokens": 1618,
      "completion_tokens": 218
     }
-   }
+   },
+   "user_key": "42696378da4614477b53afc3bff4d155e47793bcc65de5ba2fc11ad2dc76b9b6",
+   "prompt": "v1"
   },
   {
    "key": "bab07983d88498a7add7ff91aa918e3b5199cf804540f470c26197b1ddbb5891",
@@ -35,7 +37,9 @@
      "prompt_tokens": 1266,
      "completion_tokens": 371
     }
-   }
+   },
+   "user_key": "9894a571e1cea1322e20598d817a4ea939c0cf258ca88f6599d1f862dd2ac784",
+   "prompt": "v1"
   },
   {
    "key": "4b1fe30cbdc8dc5c799ac4868ca85f3af47c665bd6582b96a1b06d6390ee5685",
@@ -53,7 +57,9 @@
      "prompt_tokens": 1418,
      "completion_tokens": 270
     }
-   }
+   },
+   "user_key": "7f0898e67519a2387361804ae07227bad258f62bf911ad0667b1a2ece3857d01",
+   "prompt": "v1"
   },
   {
    "key": "68ac7a1713052c011131dd85c887424b4526f67f390016680c1be65926689ac6",
@@ -71,7 +77,9 @@
      "prompt_tokens": 1385,
      "completion_tokens": 637
     }
-   }
+   },
+   "user_key": "6674404536151436fd0a3afcce84e006224a497baf4f34d7f8c8b308efcc276e",
+   "prompt": "v1"
   },
   {
    "key": "8538eb1b4aaab14839b2b5f1e4ea297de0d61d206cbc30d2f3cee5084cafb939",
@@ -89,7 +97,9 @@
      "prompt_tokens": 1370,
      "completion_tokens": 799
     }
-   }
+   },
+   "user_key": "bcbce0a5e4af572ebbab7a0135ab80fbd0fda8c996ea02cbf8865ed3f85388dd",
+   "prompt": "v1"
   },
   {
    "key": "bd9a6fe8c47eab4ed50ca7dd49459c0757b1e68e29a92905d55c9073749dfc83",
@@ -107,7 +117,9 @@
      "prompt_tokens": 1167,
      "completion_tokens": 395
     }
-   }
+   },
+   "user_key": "34a6c497167ce5e36ff54a408b175c38a82a9072bf52b2a0474285d976a567a6",
+   "prompt": "v1"
   },
   {
    "key": "d9e8b2bfc1de61f39778d97eac6c8096268ff0133a2fd5f8995abd809176eace",
@@ -125,7 +137,9 @@
      "prompt_tokens": 1349,
      "completion_tokens": 300
     }
-   }
+   },
+   "user_key": "f26cb5bf2379c27c0821a1f65610806ccf58bfb55066e2a0f4fbd61eb1a243b0",
+   "prompt": "v1"
   },
   {
    "key": "a902eae762f32504e07d221d91f22c8e3f30191542f5819abb66858200d79138",
@@ -143,7 +157,9 @@
      "prompt_tokens": 1185,
      "completion_tokens": 626
     }
-   }
+   },
+   "user_key": "ab922ae2e79f97bae9c16e8cb400f8bec4f135a5e3500b0d84eea749e21b4ef6",
+   "prompt": "v1"
   },
   {
    "key": "494dedc47ea6c34a84eef35716a6d5cf57e8e73e4346e10fa53a0f0221bd16db",
@@ -161,7 +177,9 @@
      "prompt_tokens": 1402,
      "completion_tokens": 309
     }
-   }
+   },
+   "user_key": "f05be4fc267844ca42fde819c267086ecff3f1980866c93126a6659dcd229d05",
+   "prompt": "v1"
   },
   {
    "key": "1541d335ef92d0bca2d84742411da05973131bb1daf1166de8dc08c7725757e9",
@@ -178,6 +196,48 @@
     "usage": {
      "prompt_tokens": 1253,
      "completion_tokens": 344
+    }
+   },
+   "user_key": "40a89c7580ebf3d3df38a89dd0d9a7b996c804f33afbff4cba627eff0b463779",
+   "prompt": "v1"
+  },
+  {
+   "key": "08c1b643fde46be74fde456f49e8ac1b75733060f41cfe534a516494d5138209",
+   "user_key": "f05be4fc267844ca42fde819c267086ecff3f1980866c93126a6659dcd229d05",
+   "prompt": "v2",
+   "provider": "groq",
+   "model": "groq/openai/gpt-oss-120b",
+   "response": {
+    "choices": [
+     {
+      "message": {
+       "content": "{\"label\":\"supports\",\"passage_id\":\"P1\",\"evidence_quote\":\"By contrast, § 505 is concerned not with protecting private parties from financial loss, but with protecting the integrity of a government function — namely, federal judicial proceedings.\",\"rationale\":\"The passage explicitly states that § 505 is concerned with protecting the integrity of a government function, which directly supports the statement.\"}"
+      }
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 1416,
+     "completion_tokens": 471
+    }
+   }
+  },
+  {
+   "key": "02310868ac9b47520e53dd5477ea5f8d3558a0a48ead59f7940fc0786b6cb37d",
+   "user_key": "34a6c497167ce5e36ff54a408b175c38a82a9072bf52b2a0474285d976a567a6",
+   "prompt": "v2",
+   "provider": "groq",
+   "model": "groq/openai/gpt-oss-120b",
+   "response": {
+    "choices": [
+     {
+      "message": {
+       "content": "{\n  \"label\": \"supports\",\n  \"passage_id\": \"P1\",\n  \"evidence_quote\": \"We have upheld the district court’s conclusion that DeBartolo’s Rule 10b-13 claim was not “warranted by existing law or by a nonfrivolous argument for the extension, modification, or reversal of existing law or the establishment of new law.” Under the PSLRA, then, the district court was required to impose sanctions with respect to that claim.\",\n  \"rationale\": \"The passage states the court imposed sanctions because the claim was not warranted by existing law, directly confirming that sanctions were imposed where the law foreclosed the claim.\"\n}"
+      }
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 1181,
+     "completion_tokens": 520
     }
    }
   }
