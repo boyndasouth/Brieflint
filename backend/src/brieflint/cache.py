@@ -56,7 +56,6 @@ _CLUSTER_FIELDS = (
     "court_id",
     "citations",
     "precedential_status",
-    "sub_opinions",
 )
 
 

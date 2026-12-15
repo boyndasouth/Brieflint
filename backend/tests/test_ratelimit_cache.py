@@ -127,6 +127,9 @@ async def test_cache_schema_has_no_document_text_column():
     cache = SQLiteCache(":memory:")
     cols = [r[1] for r in cache._conn.execute("PRAGMA table_info(citation_lookup)")]
     assert cols == ["citation", "status", "clusters", "error_message", "fetched_at"]
+    # D13: opinion text (public court data) keyed by cluster ID, nothing from the document.
+    cols = [r[1] for r in cache._conn.execute("PRAGMA table_info(opinion_text)")]
+    assert cols == ["cluster_id", "opinions", "fetched_at"]
     await cache.close()
 
 
