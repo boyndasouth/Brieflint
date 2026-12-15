@@ -102,6 +102,16 @@ export type CheckEvent =
   | { event: "done"; data: CheckSummary }
   | { event: "error"; data: ErrorEvent };
 
+// POST /v1/checks, non-streaming (DECISIONS D12, until SSE in M6). `citations` are exactly the
+// objects the M6 `citation` events will carry and `summary` the `done` payload.
+export interface CheckResponse {
+  check_id: string;
+  citation_count: number;
+  citations: CitationResult[];
+  summary: CheckSummary;
+  budget_degraded: boolean;
+}
+
 // GET /health, GET /budget
 export interface Health {
   status: "ok";

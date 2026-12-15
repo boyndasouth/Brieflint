@@ -44,6 +44,8 @@ class EditionRange:
 class ExtractedCitation:
     id: str
     paragraph_id: str
+    # Exactly as in the paragraph's raw text (non-breaking or doubled spaces kept), so the add-in
+    # can find it with Word's paragraph.search(). Use lookup_key for comparisons.
     matched_text: str
     full_text: str
     kind: CitationKind
@@ -193,9 +195,28 @@ def _adjacent_case_name(text: str, start: int, *, require_comma: bool = True) ->
 # --- main entry point -----------------------------------------------------------------
 
 
+_CLEANED_WHITESPACE = re.compile(r"[​\s]+")  # what eyecite's "all_whitespace" collapses
+
+
+def _raw_spans(raw: str) -> list[tuple[int, int]]:
+    """For each character of clean_text(raw, ["all_whitespace"]), its (start, end) in `raw`."""
+    spans: list[tuple[int, int]] = []
+    pos = 0
+    for m in _CLEANED_WHITESPACE.finditer(raw):
+        spans.extend((i, i + 1) for i in range(pos, m.start()))
+        spans.append(m.span())  # a whitespace run became one space
+        pos = m.end()
+    spans.extend((i, i + 1) for i in range(pos, len(raw)))
+    return spans
+
+
 def extract(paragraphs: list[Paragraph]) -> list[ExtractedCitation]:
     """Extract citations from paragraphs, in document order."""
     cleaned = [clean_text(p.text, ["all_whitespace"]) for p in paragraphs]
+    raw_spans = [_raw_spans(p.text) for p in paragraphs]
+    for spans, t in zip(raw_spans, cleaned, strict=True):
+        if len(spans) != len(t):  # eyecite's cleaner changed: fail loudly, not silently mis-slice
+            raise RuntimeError("clean_text offsets no longer map back to the raw paragraph")
     starts: list[int] = []
     pos = 0
     for t in cleaned:
@@ -214,6 +235,15 @@ def extract(paragraphs: list[Paragraph]) -> list[ExtractedCitation]:
         lo = starts[pi]
         hi = lo + len(cleaned[pi])
         return text[max(a, lo) : min(b, hi)]
+
+    def raw_clip(a: int, b: int, pi: int) -> str:
+        """The raw paragraph text behind cleaned offsets [a, b) (joined-text coordinates)."""
+        lo = starts[pi]
+        a, b = max(a, lo) - lo, min(b, lo + len(cleaned[pi])) - lo
+        if a >= b:
+            return ""
+        spans = raw_spans[pi]
+        return paragraphs[pi].text[spans[a][0] : spans[b - 1][1]]
 
     citations = get_citations(text)
     resolutions = resolve_citations(citations)
@@ -237,7 +267,7 @@ def extract(paragraphs: list[Paragraph]) -> list[ExtractedCitation]:
         ex = ExtractedCitation(
             id="",
             paragraph_id=paragraphs[pi].id,
-            matched_text=clip(s, e, pi),
+            matched_text=raw_clip(s, e, pi),
             full_text=_squash(clip(fs, fe, pi)),
             kind=kind,
             start=s,
@@ -269,7 +299,7 @@ def extract(paragraphs: list[Paragraph]) -> list[ExtractedCitation]:
         ex = ExtractedCitation(
             id="",
             paragraph_id=paragraphs[pi].id,
-            matched_text=clip(s, e, pi),
+            matched_text=raw_clip(s, e, pi),
             full_text=_squash(f"{name}, {cite}" if name else cite),
             kind="full",
             start=s,

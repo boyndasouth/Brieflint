@@ -1,0 +1,117 @@
+"""POST /v1/checks (DECISIONS D12), CORS and the request cap. Recorded responses only."""
+
+import json
+
+import pytest
+import respx
+from conftest import FIXTURES, mock_recorded_lookup
+from fastapi.testclient import TestClient
+
+from brieflint import __version__, cli
+from brieflint.api import create_app
+from brieflint.extract import paragraphs_from_text
+from brieflint.models import CheckResponse
+
+ADDIN_ORIGIN = "https://localhost:3000"
+
+
+@pytest.fixture
+def with_token(monkeypatch):
+    monkeypatch.setenv("COURTLISTENER_TOKEN", "test-token")
+
+
+def _cli_json(stem: str, capsys) -> dict:
+    code = cli.main(["check", str(FIXTURES / f"{stem}.txt"), "--json", "--no-cache"])
+    assert code in (0, 1)
+    return json.loads(capsys.readouterr().out)
+
+
+def _request_body(stem: str) -> dict:
+    text = (FIXTURES / f"{stem}.txt").read_text(encoding="utf-8")
+    return {"paragraphs": [p.model_dump() for p in paragraphs_from_text(text)]}
+
+
+@pytest.mark.parametrize("stem", ["mata_excerpt", "clean_excerpt"])
+def test_checks_match_cli(stem, with_token, capsys):
+    """The pane must show what the CLI shows: same result objects, same summary."""
+    with respx.mock(assert_all_called=False) as router:
+        route = mock_recorded_lookup(router, stem)
+        expected = _cli_json(stem, capsys)
+        cli_calls = route.call_count
+        with TestClient(create_app()) as client:
+            response = client.post("/v1/checks", json=_request_body(stem))
+        assert cli_calls >= 1 and route.call_count == 2 * cli_calls  # both really looked up
+    assert expected["summary"]["verified"] + expected["summary"]["problems"] > 0
+    assert response.status_code == 200
+    body = response.json()
+    CheckResponse.model_validate(body)
+    assert body["check_id"].startswith("chk_")
+    assert body["citation_count"] == len(expected["citations"])
+    assert body["citations"] == expected["citations"]
+    assert body["summary"] == expected["summary"]
+    assert body["budget_degraded"] is False
+
+
+def test_word_paragraph_ids_are_kept(with_token):
+    """The add-in sends original body.paragraphs indexes as ids, with gaps for blank ones."""
+    paragraphs = [
+        {"id": "0", "text": "Intro."},
+        {"id": "3", "text": "Varghese, 925 F.3d 1339 (11th Cir. 2019)."},
+    ]
+    with respx.mock(assert_all_called=False) as router:
+        mock_recorded_lookup(router, "mata_excerpt")
+        with TestClient(create_app()) as client:
+            # The recorded lookup text differs, so CourtListener is not stubbed for it: run
+            # offline by clearing the token for this app.
+            client.app.state.services.cl = None
+            body = client.post("/v1/checks", json={"paragraphs": paragraphs}).json()
+    (c,) = body["citations"]
+    assert c["paragraph_id"] == "3"
+    assert c["verdict"] == "unverifiable"
+
+
+def test_health_on_root_and_v1():
+    with TestClient(create_app()) as client:
+        for path in ("/health", "/v1/health"):
+            response = client.get(path)
+            assert response.status_code == 200
+            assert response.json() == {"status": "ok", "version": __version__}
+
+
+def test_request_over_cap_is_413(monkeypatch):
+    monkeypatch.setenv("MAX_REQUEST_CHARS", "100")
+    with TestClient(create_app()) as client:
+        response = client.post("/v1/checks", json={"paragraphs": [{"id": "0", "text": "x" * 101}]})
+    assert response.status_code == 413
+    assert "too long" in response.json()["message"]
+
+
+def test_duplicate_paragraph_ids_are_rejected():
+    body = {"paragraphs": [{"id": "0", "text": "a"}, {"id": "0", "text": "b"}]}
+    with TestClient(create_app()) as client:
+        response = client.post("/v1/checks", json=body)
+    assert response.status_code == 422
+    assert response.json() == {"message": "Each paragraph needs a unique id."}
+
+
+@pytest.mark.parametrize(
+    ("origin", "allowed"),
+    [(ADDIN_ORIGIN, True), ("https://evil.example", False)],
+)
+def test_cors_allow_list(origin, allowed):
+    headers = {
+        "Origin": origin,
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "content-type",
+    }
+    with TestClient(create_app()) as client:
+        response = client.options("/v1/checks", headers=headers)
+    assert (response.headers.get("access-control-allow-origin") == origin) is allowed
+
+
+def test_cors_origins_from_env(monkeypatch):
+    monkeypatch.setenv("CORS_ORIGINS", "https://brieflint.pages.dev, https://localhost:3000/")
+    headers = {"Origin": "https://brieflint.pages.dev", "Access-Control-Request-Method": "POST"}
+    with TestClient(create_app()) as client:
+        response = client.options("/v1/checks", headers=headers)
+    assert response.headers["access-control-allow-origin"] == "https://brieflint.pages.dev"

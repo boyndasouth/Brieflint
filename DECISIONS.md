@@ -278,3 +278,19 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
 - **M1 closed 2026-12-15:** the exit check passes, CI is green, and the clean-citation results are recorded in `eval/README.md`.
 - **Status:** Approved (2026-12-15)
 
+
+## D12: Non-streaming `POST /v1/checks` until M6 (overrides SPEC §6 `202` + SSE for M2–M5)
+
+- **Context:** SPEC §6 has `POST /checks` return `202 {check_id, citation_count}`, with results over SSE. SSE is M6, but M2 needs the pane working end to end against the M1 backend.
+- **Decision:**
+  1. `POST /v1/checks` returns `200 CheckResponse {check_id, citation_count, citations, summary, budget_degraded}`.
+     - `citations` are **exactly** the `CitationResult` objects the M6 `citation` events will send, and `summary` is the `done` payload (D6). M6 changes the transport only.
+     - At M6 the endpoint moves to `202` + SSE and the pane switches with it.
+  2. `GET /v1/health` is added (SPEC §6). `GET /health` stays at the root for the container health check.
+  3. **CORS:** allow-list from `CORS_ORIGINS`, read after `.env` loads; the default is `https://localhost:3000`. In dev the pane calls the API through the webpack proxy on its own origin, so CORS only matters once the pane and API are on different origins (M6).
+  4. **Limits:** the request cap comes from `MAX_REQUEST_CHARS` (default 200,000) and returns `413 {message}`. Duplicate paragraph ids return `422 {message}`. Per-IP limits wait until M6.
+  5. **One check at a time** per server process (an `asyncio.Lock`), so the CourtListener budget and the SQLite cache stay simple. Revisit with SSE.
+  6. **`matched_text` is the raw document text.** It is the paragraph's own characters, non-breaking and doubled spaces included, so Word's `paragraph.search()` can find it. Comparisons use `lookup_key`. eyecite's `all_whitespace` cleaning is mapped back to raw offsets, and extraction raises an error if that mapping ever stops lining up.
+  7. **Waking-server timeout:** the pane's `/health` wait on open is configurable, because Spaces cold starts can take longer than 60 s.
+- **Tests:** `tests/test_api.py` checks that `/v1/checks` equals the CLI's `--json` output on both fixtures (recorded responses only). It also covers CORS, the cap and duplicate ids. `tests/test_extract.py` covers the raw slices.
+- **Status:** Approved (2026-12-15)

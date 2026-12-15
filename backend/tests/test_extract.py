@@ -92,6 +92,38 @@ def test_explicit_paragraph_ids_are_kept():
     assert (c.paragraph_id, c.matched_text) == ("b", "556 U.S. 662")
 
 
+# --- matched_text is the raw document text (M2: the add-in searches for it in Word) ---------
+
+
+@pytest.mark.parametrize(
+    "raw_cite",
+    [
+        "556 U.S. 662",  # non-breaking space, common in briefs
+        "556 U.S.  662",  # double space
+        "556 U.S.  662",
+        "556 U.S.​ 662",  # zero-width space next to a space (eyecite collapses both)
+    ],
+)
+def test_matched_text_is_raw_slice(raw_cite):
+    para = f"Intro  text.  See Ashcroft v. Iqbal, {raw_cite}, 678 (2009). More."
+    (c,) = extract([Paragraph(id="p0", text=para)])
+    assert c.matched_text == raw_cite
+    assert c.matched_text in para
+    assert c.lookup_key == "556 U.S. 662"  # lookups still use the normalized cite
+
+
+def test_raw_slice_in_later_paragraph_and_short_cite():
+    paras = [
+        Paragraph(id="p0", text="Ashcroft  v. Iqbal, 556 U.S. 662 (2009)."),
+        Paragraph(id="p3", text="Tabs\tand  spaces.  Iqbal,  556  U.S.  at  678."),
+    ]
+    full, short = extract(paras)
+    assert (full.paragraph_id, full.matched_text) == ("p0", "556 U.S. 662")
+    assert short.paragraph_id == "p3"
+    assert short.matched_text in paras[1].text
+    assert short.resolves_to == full.id
+
+
 # --- D7 shape pass --------------------------------------------------------------------
 
 

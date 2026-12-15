@@ -92,7 +92,7 @@ async def main_async(cache_db: Path) -> int:
                     ]
                     if ex.case_name
                     else [],
-                    "is_wl_or_lexis": " WL " in f" {ex.matched_text} "
+                    "is_wl_or_lexis": " WL " in f" {' '.join(ex.matched_text.split())} "
                     or "LEXIS" in ex.matched_text,
                 }
             )

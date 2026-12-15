@@ -1,13 +1,185 @@
-"""FastAPI app (SPEC §6). M0: only GET /health is implemented."""
+"""FastAPI app (SPEC §6, DECISIONS D12).
 
-from fastapi import FastAPI
+M2: `POST /v1/checks` answers with every result at once (no SSE until M6), plus `GET /health`.
+Document text is processed in memory and never logged or stored: logs carry ids, counts and
+timings only.
+"""
 
-from brieflint import __version__
-from brieflint.models import Health
+from __future__ import annotations
 
-app = FastAPI(title="Brieflint", version=__version__)
+import asyncio
+import logging
+import os
+import secrets
+import time
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
+
+from fastapi import APIRouter, FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from starlette.types import ASGIApp, Receive, Scope, Send
+
+from brieflint import __version__, cli
+from brieflint.cache import Cache, open_cache
+from brieflint.courtlistener import DEFAULT_BASE_URL, CourtListener
+from brieflint.models import (
+    MAX_REQUEST_CHARS,
+    CheckRequest,
+    CheckResponse,
+    ErrorEvent,
+    Health,
+)
+from brieflint.pipeline import run_check
+from brieflint.ratelimit import Budget, LimitConfig
+from brieflint.verdict import summarize
+
+log = logging.getLogger(__name__)
+
+DEFAULT_CORS_ORIGINS = ("https://localhost:3000",)
 
 
-@app.get("/health")
+@dataclass
+class Services:
+    """Long-lived objects shared by every request: one rate budget, one cache."""
+
+    cache: Cache
+    cl: CourtListener | None
+    # One check at a time: keeps the shared CourtListener budget and the SQLite cache simple.
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+    async def aclose(self) -> None:
+        await self.cache.close()
+        if self.cl is not None:
+            log.info(self.cl.stats_line())
+            await self.cl.aclose()
+
+
+def build_services() -> Services:
+    token = os.environ.get("COURTLISTENER_TOKEN", "").strip()
+    cl = None
+    if token:
+        base_url = os.environ.get("COURTLISTENER_BASE_URL", "").strip() or DEFAULT_BASE_URL
+        cl = CourtListener(token, Budget(LimitConfig.from_env()), base_url=base_url)
+    else:
+        log.warning("COURTLISTENER_TOKEN is not set: citations will come back unverifiable")
+    return Services(cache=open_cache(), cl=cl)
+
+
+def cors_origins() -> list[str]:
+    raw = os.environ.get("CORS_ORIGINS", "")
+    origins = [o.strip().rstrip("/") for o in raw.split(",") if o.strip()]
+    return origins or list(DEFAULT_CORS_ORIGINS)
+
+
+class EnvCORSMiddleware:
+    """CORSMiddleware whose allow-list is read from the env on the first HTTP request, i.e. after
+    the lifespan has loaded .env (the middleware stack itself is built before that)."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+        self._inner: CORSMiddleware | None = None
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        if self._inner is None:
+            self._inner = CORSMiddleware(
+                self.app,
+                allow_origins=cors_origins(),
+                allow_methods=["GET", "POST"],
+                allow_headers=["Content-Type"],
+                max_age=600,
+            )
+        await self._inner(scope, receive, send)
+
+
+def max_request_chars() -> int:
+    raw = os.environ.get("MAX_REQUEST_CHARS", "").strip()
+    return int(raw) if raw.isdigit() else MAX_REQUEST_CHARS
+
+
+def _error(status: int, message: str) -> JSONResponse:
+    return JSONResponse(status_code=status, content=ErrorEvent(message=message).model_dump())
+
+
 async def health() -> Health:
     return Health(version=__version__)
+
+
+async def create_check(body: CheckRequest, request: Request) -> CheckResponse | JSONResponse:
+    total_chars = sum(len(p.text) for p in body.paragraphs)
+    if total_chars > max_request_chars():
+        return _error(
+            413,
+            f"This document is too long to check at once ({total_chars:,} characters; the "
+            f"limit is {max_request_chars():,}). Check it in parts.",
+        )
+    ids = [p.id for p in body.paragraphs]
+    if len(set(ids)) != len(ids):
+        return _error(422, "Each paragraph needs a unique id.")
+
+    services: Services = request.app.state.services
+    check_id = f"chk_{secrets.token_hex(8)}"
+    started = time.perf_counter()
+    async with services.lock:
+        run = await run_check(body.paragraphs, cl=services.cl, cache=services.cache)
+    summary = summarize(run.results)
+    log.info(
+        "%s: %d paragraphs, %d chars, %d citations (%d problem, %d warning, %d unverifiable, "
+        "%d verified, %d not checked), %d lookups, %d cache hits, %.2fs",
+        check_id,
+        len(body.paragraphs),
+        total_chars,
+        summary.citations,
+        summary.problems,
+        summary.warnings,
+        summary.unverifiable,
+        summary.verified,
+        summary.not_checked,
+        run.lookups_requested,
+        run.cache_hits,
+        time.perf_counter() - started,
+    )
+    return CheckResponse(
+        check_id=check_id,
+        citation_count=len(run.results),
+        citations=run.results,
+        summary=summary,
+        budget_degraded=run.budget_degraded,
+    )
+
+
+def create_app(services: Services | None = None) -> FastAPI:
+    """`services` is for tests; by default they are built from the environment at startup."""
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        owned = services is None
+        if owned:
+            cli.load_env()
+            app.state.services = build_services()
+        else:
+            app.state.services = services
+        try:
+            yield
+        finally:
+            if owned:
+                await app.state.services.aclose()
+
+    app = FastAPI(title="Brieflint", version=__version__, lifespan=lifespan)
+    if services is not None:  # usable without running the lifespan (e.g. ASGITransport)
+        app.state.services = services
+    app.add_middleware(EnvCORSMiddleware)
+    # /health stays at the root for the container health check; /v1/health is SPEC §6.
+    app.add_api_route("/health", health, methods=["GET"])
+    v1 = APIRouter(prefix="/v1")
+    v1.add_api_route("/health", health, methods=["GET"])
+    v1.add_api_route("/checks", create_check, methods=["POST"], response_model=CheckResponse)
+    app.include_router(v1)
+    return app
+
+
+app = create_app()

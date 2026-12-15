@@ -118,6 +118,20 @@ class ErrorEvent(_Model):
     message: str
 
 
+# --- POST /v1/checks, non-streaming (DECISIONS D12, until SSE in M6) -------------------
+
+
+class CheckResponse(_Model):
+    """200 body of POST /v1/checks. `citations` are exactly the objects the M6 `citation`
+    SSE events will carry, and `summary` the `done` payload: M6 changes the transport only."""
+
+    check_id: str
+    citation_count: int
+    citations: list[CitationResult]
+    summary: CheckSummary
+    budget_degraded: bool = False
+
+
 # --- GET /health, GET /budget ------------------------------------------------------
 
 
