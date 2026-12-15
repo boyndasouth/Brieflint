@@ -26,7 +26,7 @@ from typing import Any, Literal
 
 import httpx
 
-from brieflint.ratelimit import Budget, BudgetExhausted
+from brieflint.ratelimit import Budget, BudgetExhausted, Reservation
 
 log = logging.getLogger(__name__)
 
@@ -131,14 +131,14 @@ class CourtListener:
         url: str,
         *,
         label: str,
-        acquire: Callable[[], Awaitable[None]],
+        acquire: Callable[[], Awaitable[Reservation]],
         **kwargs: Any,
     ) -> httpx.Response:
         """One API call with SPEC §8 retries: 429 waits (`wait_until` / `Retry-After`), 5xx and
         network errors back off with jitter, other 4xx are never retried. Returns the 200."""
         headers = {"Authorization": f"Token {self.token}"}
         for attempt in range(1, self.max_attempts + 1):
-            await acquire()
+            reservation = await acquire()
             self.requests_made += 1
             if attempt > 1:
                 self.retries += 1
@@ -146,11 +146,13 @@ class CourtListener:
             try:
                 resp = await self.client.request(method, url, headers=headers, **kwargs)
             except httpx.TransportError as exc:
+                self.budget.settle(reservation)
                 log.warning("%s transport error (attempt %d): %s", label, attempt, type(exc))
                 if attempt == self.max_attempts:
                     raise CourtListenerError("CourtListener could not be reached.") from exc
                 await self.sleep(self._backoff(attempt))
                 continue
+            self.budget.settle(reservation)  # count it from its response (ratelimit.py)
             if resp.status_code == 200:
                 return resp
             if resp.status_code == 429:

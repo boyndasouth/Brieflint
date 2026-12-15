@@ -33,7 +33,7 @@ from brieflint.models import Finding, Paragraph
 from brieflint.pipeline import run_checks
 from brieflint.quote_spans import attach_quotes
 from brieflint.quotes import MSG_FAIL
-from brieflint.ratelimit import Budget, BudgetExhausted, LimitConfig
+from brieflint.ratelimit import Budget, BudgetExhausted, LimitConfig, Reservation
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from m1_reporter_probe import core, prep_text
@@ -56,13 +56,13 @@ class CappedBudget(Budget):
             raise BudgetExhausted("run cap reached")
         self.used += 1
 
-    async def acquire_lookup(self, citations: int) -> None:
+    async def acquire_lookup(self, citations: int) -> Reservation:
         self._take()
-        await super().acquire_lookup(citations)
+        return await super().acquire_lookup(citations)
 
-    async def acquire_request(self) -> None:
+    async def acquire_request(self) -> Reservation:
         self._take()
-        await super().acquire_request()
+        return await super().acquire_request()
 
 
 def outcome_of(f: Finding | None, why_none: str) -> str:

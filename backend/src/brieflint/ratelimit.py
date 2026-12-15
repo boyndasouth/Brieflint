@@ -4,6 +4,12 @@ Windows: `user` per minute / hour / day (requests) and `citations` per minute (c
 A Citation Lookup request costs 1 `user` token in every window plus 1 `citations` token per
 citation. Short waits (per-minute refill) are allowed; if the wait would exceed `max_wait_s`,
 `BudgetExhausted` is raised and callers degrade to `unverifiable`.
+
+A request is recorded when it is reserved and recorded again (moved to "now") when its response
+arrives (`Budget.settle`). CourtListener counts a request when it arrives, which is after we
+reserve it; with connection setup on the first request of a window, counting from the
+reservation let the 6th request of a minute in about a second early (seven 429s in the M3 live
+sample). Counting from the response is never earlier than the server's count.
 """
 
 from __future__ import annotations
@@ -33,7 +39,7 @@ class SlidingWindow:
     limit: float
     window_s: float
     clock: Callable[[], float] = time.monotonic
-    _events: deque[tuple[float, float]] = field(init=False, default_factory=deque)
+    _events: deque[list[float]] = field(init=False, default_factory=deque)  # [time, units]
     _blocked_until: float = field(init=False, default=0.0)
 
     def _prune(self, now: float) -> None:
@@ -63,8 +69,16 @@ class SlidingWindow:
             wait = t + self.window_s - now
         return max(blocked, wait)
 
-    def take(self, n: float) -> None:
-        self._events.append((self.clock(), n))
+    def take(self, n: float) -> list[float]:
+        event = [self.clock(), n]
+        self._events.append(event)
+        return event
+
+    def restamp(self, event: list[float]) -> None:
+        """Move a recorded event to now (the response arrived), keeping time order."""
+        event[0] = self.clock()
+        if any(a[0] > b[0] for a, b in zip(self._events, list(self._events)[1:], strict=False)):
+            self._events = deque(sorted(self._events, key=lambda e: e[0]))
 
     def set_remaining(self, remaining: float) -> None:
         """Sync with the server's view (API Usage endpoint): record the extra usage as of now."""
@@ -75,6 +89,10 @@ class SlidingWindow:
     def block_until(self, monotonic_deadline: float) -> None:
         """After a 429: nothing is available before the deadline the server gave."""
         self._blocked_until = max(self._blocked_until, monotonic_deadline)
+
+
+# The window events recorded for one request, to restamp when its response arrives.
+Reservation = list[tuple[SlidingWindow, list[float]]]
 
 
 @dataclass
@@ -124,6 +142,13 @@ class Budget:
         self.citations = SlidingWindow(config.citations_per_minute, 60, clock)
         self.lock = asyncio.Lock()
 
+    @staticmethod
+    def settle(reservation: Reservation) -> None:
+        """The response to a reserved request arrived: count it from now (see the module doc).
+        Called after every attempt, whatever its status."""
+        for window, event in reservation:
+            window.restamp(event)
+
     @property
     def max_citations_per_request(self) -> int:
         return max(1, min(self.config.citation_batch_max, self.config.citations_per_minute))
@@ -137,7 +162,7 @@ class Budget:
         waits.append(self.citations.wait_time(citations))
         return max(waits)
 
-    async def acquire_lookup(self, citations: int) -> None:
+    async def acquire_lookup(self, citations: int) -> Reservation:
         """Reserve one Citation Lookup request for `citations` citations, waiting briefly."""
         async with self.lock:
             wait = self._wait_for(citations)
@@ -145,11 +170,11 @@ class Budget:
                 raise BudgetExhausted(BUDGET_MESSAGE)
             if wait > 0:
                 await self.sleep(wait)
-            for b in self.user.values():
-                b.take(1)
-            self.citations.take(citations)
+            res: Reservation = [(b, b.take(1)) for b in self.user.values()]
+            res.append((self.citations, self.citations.take(citations)))
+            return res
 
-    async def acquire_request(self) -> None:
+    async def acquire_request(self) -> Reservation:
         """Reserve one ordinary API request (e.g. an opinion fetch): `user` windows only."""
         async with self.lock:
             wait = max(b.wait_time(1) for b in self.user.values())
@@ -157,8 +182,7 @@ class Budget:
                 raise BudgetExhausted(BUDGET_MESSAGE)
             if wait > 0:
                 await self.sleep(wait)
-            for b in self.user.values():
-                b.take(1)
+            return [(b, b.take(1)) for b in self.user.values()]
 
     def block(self, seconds: float, *, citations_only: bool = False) -> None:
         deadline = self.clock() + max(0.0, seconds)

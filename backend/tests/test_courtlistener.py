@@ -13,7 +13,7 @@ import pytest
 import respx
 
 from brieflint.courtlistener import DEFAULT_BASE_URL, CourtListener
-from brieflint.ratelimit import Budget, LimitConfig
+from brieflint.ratelimit import Budget, LimitConfig, SlidingWindow
 
 URL = f"{DEFAULT_BASE_URL}/citation-lookup/"
 NOW = datetime(2026, 12, 14, 12, 0, tzinfo=UTC)
@@ -211,3 +211,54 @@ async def test_cite_courtlistener_did_not_parse_is_marked_unparsed():
     respx.post(URL).mock(side_effect=handler)
     out = await make_client(FakeClock()).lookup_citations(["1 F.3d 1", "2013 IL App (1st) 1-U"])
     assert out["2013 IL App (1st) 1-U"].outcome == "unparsed"
+
+
+# --- M3 live sample: 7 x 429 with a 0-1 s wait. Requests were counted from when they were
+# reserved; CourtListener counts them when they arrive (later, especially the first request of
+# a window, which also opens the connection). Now each attempt is counted from its response.
+
+OPINIONS = f"{DEFAULT_BASE_URL}/opinions/"
+
+
+class RollingServer:
+    """Rejects a request with 429 if `limit` requests already arrived in the last `window` s.
+    Each request takes `latency(n)` seconds to arrive and is answered immediately."""
+
+    def __init__(self, clock: FakeClock, latency, limit: int = 5, window: float = 60.0):
+        self.clock, self.latency, self.limit, self.window = clock, latency, limit, window
+        self.arrivals: list[float] = []
+        self.rejected = 0
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.clock.t += self.latency(len(self.arrivals) + self.rejected)
+        now = self.clock.t
+        if sum(1 for a in self.arrivals if a > now - self.window) >= self.limit:
+            self.rejected += 1
+            return httpx.Response(429, headers={"Retry-After": "1"})
+        self.arrivals.append(now)
+        return httpx.Response(200, json={"results": [], "next": None})
+
+
+@respx.mock
+async def test_slow_first_request_does_not_cause_a_429():
+    clock = FakeClock()
+    # The first request of each run takes 1.5 s to arrive (connection setup); the rest 0.1 s.
+    server = RollingServer(clock, lambda n: 1.5 if n == 0 else 0.1)
+    respx.get(OPINIONS).mock(side_effect=server)
+    cl = make_client(clock)
+    for cid in range(1, 13):
+        await cl.fetch_opinions(cid)
+    assert server.rejected == 0 and cl.throttled == 0
+    assert len(server.arrivals) == 12
+
+
+def test_settle_restamps_and_keeps_window_order():
+    clock = FakeClock()
+    w = SlidingWindow(5, 60, clock)
+    first = w.take(1)
+    clock.t += 1
+    w.take(1)
+    clock.t += 1
+    w.restamp(first)  # the first request's response came last
+    clock.t = 61.5  # 60 s after the second, 59.5 s after the first's response
+    assert w.used() == 1
