@@ -10,7 +10,7 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
 - **Context:** SPEC §4 (Manifest row) and CLAUDE.md say Word on the web cannot sideload the unified JSON manifest, so the XML manifest is used on purpose. Brieflint must run on Word desktop (Windows) **and** Word on the web (SPEC §2, M2 exit check). The Yeoman generator (`generator-office`) offers both: `yo office react <name> word xml|json`.
 - **Decision:** Use the add-in-only XML manifest (`addin/manifest.xml`, `VersionOverridesV1_0`, host `Document`). It was generated with `yo office react Brieflint word xml --ts`. `npx office-addin-manifest validate manifest.xml` reports "The manifest is valid." Revisit only if Microsoft documents unified-manifest sideloading for Word on the web.
 - **Not yet verified here:** sideloading on Word on the web and on desktop. That is the M2 exit check.
-- **Status:** Review
+- **Status:** Approved (2026-12-14)
 
 ## D2: CourtListener limits, as documented and as measured
 
@@ -30,7 +30,18 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
     Each citation-lookup request **also uses one request** from the `user` quota.
   - Ordinary 429 responses carry `Retry-After`. Citation Lookup 429s do **not**: they put a `wait_until` ISO-8601 time in the body. No `X-RateLimit-*` headers are documented.
   - Membership or EDU limits: no numbers are published. The account's real limits show up in `current_usage` and `membership.level`.
-- **Measured on our account:** _pending._ Run `cd backend && uv run python scripts/cl_usage.py` and paste the output here and into `.env.example`. Until then `.env.example` holds the documented defaults above, labelled as unmeasured.
+- **Measured on our account (2026-12-14)** with `cd backend && uv run python scripts/cl_usage.py`. Membership: none on file (free tier). Every row the endpoint returned matches the documented default:
+
+    | scope | measured limit | used at measurement |
+    |---|---|---|
+    | `user` | 5/min, 50/hour, 125/day | 0 |
+    | `citations` | 60/min | 0 |
+    | `fetch` | 30/min | 0 |
+    | `api_usage` | 120/hour | 2 |
+
+  - The endpoint returned **no** `api_usage` per-minute row, so the documented 10/min for that scope is unconfirmed. It doesn't matter for Brieflint, which calls that endpoint only from the script.
+  - Historical usage: 0 requests over the last 15 days.
+  - `.env.example` carries these values, labelled as measured. Run the script again if the account gets a membership (EDU request pending).
 - **Decision (proposed):**
   1. `ratelimit.py` keeps separate buckets for `user` (per minute, hour and day) and `citations` (per minute, counted in citations).
   2. The bucket sizes come from env, never from hard-coded values.
@@ -40,7 +51,7 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   - "One citation-lookup request per document" still holds for documents with 60 or fewer citations.
   - Above 60 citations, the 60 citations/min throttle means a 250-citation batch can't all resolve within one minute. M1 must check how CourtListener reports throttled citations inside a batch (per-citation `status` 429?) and either wait or degrade.
   - The 125/day `user` limit is far too low for the benchmark (≈4,500 citations, plus opinion fetches). That makes the EDU membership and caching critical for M5.
-- **Status:** Open (waiting for the measured numbers)
+- **Status:** Review (limits measured 2026-12-14; the per-citation 429 behaviour inside a batch gets checked at M1)
 
 ## D3: LePhantomCite, and how its categories map to checks C1–C5
 
@@ -81,13 +92,13 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   - Our counts agree with the dataset card.
   - The paper (Figure 6) says 167 misquotes and 1,107 in total. The 2 extra misquotes come from the dataset's post-publication update log (`updates/source_brief_errors.jsonl`).
   - Splits: `eval` has 390 rows, the paper's test set; `aux_train` has 910 rows, which the card says is "not used in the paper" and "may be noisier".
-- **Mapping (proposed):**
+- **Mapping:**
 
   | Category | Brieflint check | Expected verdict | v1 coverage |
   |---|---|---|---|
-  | Non-existent citation | C1 existence | `problem` (not found) | Yes. **Possible gap:** the project site says these cites' "reporter volume, abbreviation, or page number contain implausible values". In the eval file we saw cites such as `982 N.E.4th 701` and `475 F.6th 972`. If CourtListener reports these as an unknown reporter, SPEC §5 makes them `unverifiable`, which would score as a miss. At M1, measure how often this happens; if it's common, consider treating a well-formed cite whose reporter series doesn't exist as `problem`. |
+  | Non-existent citation | C1 existence | `problem` (not found) | Yes. The project site says these cites' "reporter volume, abbreviation, or page number contain implausible values" (e.g. `982 N.E.4th 701`, `475 F.6th 972` in the eval file). **Decided (2026-12-14):** a fake reporter series must **not** end up `unverifiable`, and must not be silently dropped either. A well-formed volume–reporter–page cite whose series doesn't exist is a `problem`. The mechanism is D7. At M1 we measure on a 50-item sample how many of these cites eyecite misses or CourtListener calls an unknown reporter. |
   | Case name mismatch | C2 metadata | `problem` (name similarity < 0.5) | Yes |
-  | Incorrect pincite | C5 pinpoint (stretch) | `problem` / `warning` | **No** in v1: C3/C4 search the whole opinion, so a wrong pin page passes. This is 177 of 1,109 (16%). Report recall ≈ 0 honestly, or promote C5 out of stretch. |
+  | Incorrect pincite | C5 pinpoint (stretch) | `problem` / `warning` | **No** in v1: C3/C4 search the whole opinion, so a wrong pin page passes. This is 177 of 1,109 (16%). **Decided (2026-12-14):** out of v1 scope; C5 stays a stretch goal. The README reports this category's measured recall as it comes out (expected near zero) and explains why. It is not left out of the table. |
   | Verbatim misquote | C3 quote fidelity | `problem` (< 80) or `warning` (80–95) | Yes. Per the card, misquotes are often one or two words swapped for synonyms, so the warning band matters. |
   | Content misrepresentation | C4 proposition | `problem` (contradicts / not addressed, with verified evidence) | Yes (full depth only; not in `fast`) |
 
@@ -98,7 +109,7 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   - A citation counts as "detected" when its verdict is `problem` or `warning`.
   - `unverifiable` counts as not detected for recall, and as not a false positive for FPR. We report it separately.
 - **Baselines:** the paper's baselines are LLM agents (GPT-5, GPT-OSS-120B, Qwen3-8B, Qwen3.6-27B, Gemini-2.5-flash, agentic and not) plus Claude Code (Opus 4.8); see Table 2 and Table 8 (recall by type). CourtListener lookup alone is **not** one of them; it is a tool the agents use. Our "existence only" ablation is our own number and is not a paper baseline.
-- **Status:** Review (both coverage gaps need your call)
+- **Status:** Approved (2026-12-14). The two coverage gaps are decided above; the fake-reporter mechanism is D7.
 
 ## D4: Hosting: HF Spaces (Docker) + Cloudflare Pages + Turso
 
@@ -111,7 +122,7 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   - **Static:** Cloudflare Pages for add-in assets, the public `manifest.xml` and the playground. It gives HTTPS and preview deploys per PR. The production manifest swaps `https://localhost:3000` for the Pages origin at build time (M6).
   - **DB/cache:** Turso (libSQL) for resolved citations, opinion text (public) and eval runs. It never stores document text.
   - `deploy.yml` is deferred to M6.
-- **Status:** Review
+- **Status:** Approved (2026-12-14)
 
 ## D5: Python tooling: uv, FastAPI, Python 3.12, no MSVC-build dependencies
 
@@ -124,7 +135,7 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   - The CLI uses `argparse`, so it adds no dependency.
   - Dependencies are added in the milestone that needs them (eyecite at M1, rapidfuzz at M3, bm25s and transformers at M4). Each new dependency must install from a wheel on Windows / Python 3.12 without a compiler. If one doesn't, flag it and pick an alternative before adding it.
 - **Note:** FastAPI's `TestClient` prints a Starlette deprecation warning recommending `httpx2`. Ignored for now; revisit when Starlette drops httpx.
-- **Status:** Review
+- **Status:** Approved (2026-12-14)
 
 ## D6: `done` event and error payload shapes (filling in SPEC §6)
 
@@ -133,4 +144,28 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   - `done` carries `CheckSummary` with `citations`, `verified`, `problems`, `warnings`, `unverifiable` and `not_checked`, matching the SPEC §3 summary bar. It also has `footnotes_checked: bool`, so the pane can say "footnotes not checked" (SPEC §7.3).
   - `error` carries `{message}`.
   - Both are defined in `models.py` and `addin/src/api/types.ts`.
-- **Status:** Review
+- **Status:** Approved (2026-12-14)
+
+## D7: Detect fake reporter series that eyecite drops (overrides SPEC §5 "unknown reporter → unverifiable" for these cites)
+
+- **Context:** D3 decided that fake reporter series must be reported as `problem`, not `unverifiable` and not dropped. A probe on 2026-12-14 (eyecite 2.7.8, reporters-db 3.2.70, scratch env, not yet a repo test) showed:
+  - `982 N.E.4th 701` and `475 F.6th 972`: eyecite returns **no citation at all**, so nothing reaches C1. They would vanish from the results.
+  - `9999 F.3d 12` (real series, impossible volume) and `925 F.4th 1339 (11th Cir. 2015)` (real series, year before the series began): eyecite extracts both normally.
+  - reporters-db records only a **start/end date** for each edition (e.g. F.4th: 2021-01-01 to present). It has **no volume ranges**, so "volume out of range" can't be checked from reporters-db alone.
+- **Decision:**
+  1. **Detection pass** in `extract.py`, run after eyecite. A regex finds `<volume> <reporter-like token> <page>` shapes that eyecite did not match. It fires **only on case-citation shapes**:
+     - a case name with "v." (or "In re" / "Ex parte") before it, or a parenthetical with a year after it;
+     - it skips any span overlapping a citation eyecite already found, of any class;
+     - it skips statutes, regulations and session laws (`U.S.C.`, `C.F.R.`, `Stat.`, `Pub. L.`, state codes, `§`), WL/LEXIS cites (`2019 WL 123`, `2019 U.S. Dist. LEXIS 123`), and journal or law abbreviations known to eyecite's bundled data.
+     - A test runs the pass on fixture 2 and expects **zero hits**. The 50-item LePhantomCite run also reports how many **clean** citations the pass flags.
+  2. If the reporter token, after normalising spacing and periods, is not a reporter, variation or edition in reporters-db, the citation gets `kind: "full"`, an existence finding `fail`, and the verdict **`problem`**: "No such reporter: N.E.4th".
+  3. **Real series, year outside the edition's date range, with a 1-year grace period at each end.** The grace period keeps late-decided and late-published cases from being flagged. This is a `problem`:
+     - before the start: "This reporter series began in 2021, so a 2015 case can't appear in it."
+     - after the end: "This reporter series ended in 1924, so a 1950 case can't appear in it."
+
+     The years come from reporters-db. The check applies to eyecite-extracted cites too (e.g. `925 F.4th 1339 (11th Cir. 2015)`).
+  4. **Real series, impossible volume, plausible year** (e.g. `9999 F.3d 12`): no local check is possible (no volume data). The cite goes to Citation Lookup; a 404 "not found" is already `problem` under SPEC §5.
+  5. CourtListener "unknown reporter" (HTTP 400 per citation) for a series that **is** in reporters-db stays `unverifiable`. The series is real and CourtListener just doesn't cover it.
+  6. These checks run before Citation Lookup, so fake series never use up CourtListener budget.
+- **Risk:** false positives from unusual but real abbreviations (regional or specialty reporters, typos). The fixture-2 "zero problems" check plus the 50-item LePhantomCite sample measure this. If it fires on real cites, I'll narrow the regex and report back.
+- **Status:** Approved (2026-12-14), with the false-positive guards and the 1-year grace period above.
