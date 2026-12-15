@@ -144,3 +144,31 @@ def test_shape_pass_skips_spans_eyecite_already_found():
 def test_shape_pass_has_zero_hits_on_clean_fixture():
     text = (FIXTURES / "clean_excerpt.txt").read_text(encoding="utf-8")
     assert [c.matched_text for c in _extract(text) if c.unknown_series] == []
+
+
+# --- D10-P3 / P6: names and years in string cites ------------------------------------------
+
+
+def test_p3_string_cite_names_come_from_next_to_each_cite():
+    text = (
+        "See Cohens v. Virginia, 19 U.S. (6 Wheat.) 264 (1821), Hans v. State of Louisiana, "
+        "134 U.S. 1 (1890), and Alden v. Maine, 527 U.S. 706 (1999)."
+    )
+    names = {c.matched_text: c.case_name for c in _extract(text)}
+    assert names["134 U.S. 1"] == "Hans v. State of Louisiana"
+    assert names["527 U.S. 706"] == "Alden v. Maine"
+
+
+def test_p3_cite_with_no_name_nearby_keeps_no_name():
+    (c,) = _extract("The Supreme Court said so long ago. 134 U.S. 1 (1890).")
+    assert c.case_name is None
+
+
+def test_p3_does_not_reach_into_the_previous_sentence():
+    (c,) = _extract("The court so held. Hans v. Louisiana, 134 U.S. 1 (1890).")
+    assert c.case_name == "Hans v. Louisiana"
+
+
+def test_p6_no_year_without_the_cites_own_parenthetical():
+    (c,) = _extract("Brewer v. Smith, 332 F. App'x 296, 310 n.9 (6th Cir. stating that).")
+    assert c.year is None

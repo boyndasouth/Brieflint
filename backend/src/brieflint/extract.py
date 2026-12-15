@@ -111,12 +111,6 @@ def _kind(c: CitationBase) -> CitationKind | None:
     return None
 
 
-def _year(value: str | None) -> int | None:
-    if value and value.isdigit():
-        return int(value)
-    return None
-
-
 def _case_name(plaintiff: str | None, defendant: str | None) -> str | None:
     if plaintiff and defendant:
         return f"{_squash(plaintiff)} v. {_squash(defendant)}"
@@ -169,13 +163,30 @@ def _shape_pass(
     return hits
 
 
-def _case_name_before(text: str, start: int) -> str | None:
-    """Best-effort case name ("X v. Y") right before a shape-pass hit."""
-    before = re.split(r";|\.\s+(?=[A-Z][a-z]+\s)", text[max(0, start - 200) : start])[-1]
-    m = re.search(r"([A-Z][^;()]*?\sv\.?\s[^;()]*?),?\s*$", before)
-    if not m:
+_ADJACENT_NAME = re.compile(r"(?P<name>[A-Z][^;()]*?\sv\.?\s[^;()]*?)(?P<sep>,?)\s*$")
+_SIGNALS = re.compile(r"^(?:See also|See, e\.g\.,|See|Cf\.|But see|Compare|E\.g\.,|Accord)\s+")
+_CONTAINS_CITE = re.compile(r"\b\d+\s+[A-Z][\w.' ]{0,20}?\s+\d+\b")
+# A sentence ends after a lowercase word + period ("held. Smith v. ..."), not after "Co." or "v."
+_SENTENCE_END = re.compile(r"(?<=[a-z]{2}\.)\s+(?=[A-Z])")
+
+
+def _adjacent_case_name(text: str, start: int, *, require_comma: bool = True) -> str | None:
+    """The "X v. Y" that sits right before a cite (D10-P3), or None.
+
+    Only the clause between the previous citation boundary (";", "(", ")") and the cite counts,
+    the name must end at the cite (", " between them), and it must not contain another cite.
+    """
+    m = _ADJACENT_NAME.search(text[max(0, start - 250) : start])
+    if not m or (require_comma and not m.group("sep")):
         return None
-    name = re.sub(r"^(?:See also|See, e\.g\.,|See|Cf\.|But see|E\.g\.,)\s+", "", m.group(1))
+    name = m.group("name")
+    v_at = re.search(r"\sv\.?\s", name)
+    if v_at:  # drop a previous sentence that ends before the plaintiff's name
+        head = _SENTENCE_END.split(name[: v_at.start()])[-1]
+        name = head + name[v_at.start() :]
+    name = _SIGNALS.sub("", name.strip())
+    if _CONTAINS_CITE.search(name) or not re.search(r"\sv\.?\s", name):
+        return None
     return _squash(name.rstrip(","))
 
 
@@ -237,10 +248,15 @@ def extract(paragraphs: list[Paragraph]) -> list[ExtractedCitation]:
             ex.reporter = c.corrected_reporter()
             ex.volume = c.groups.get("volume")
             ex.case_name = _case_name(meta.plaintiff, meta.defendant)
+            if not ex.case_name or " v. " not in ex.case_name:
+                # D10-P3: eyecite sometimes takes a neighbour's party in string cites.
+                ex.case_name = _adjacent_case_name(text, s) or ex.case_name
             # Prefer the year in the parenthetical right after this cite: in string cites eyecite
             # can attach a neighbouring cite's year (seen in LePhantomCite aux_train).
+            # D10-P6: only the year in this cite's own parenthetical counts. In string cites
+            # eyecite can attach a neighbouring cite's year (seen in LePhantomCite aux_train).
             paren = _YEAR_PAREN_AFTER.match(text[e : e + 120])
-            ex.year = int(paren.group(1)) if paren else _year(meta.year)
+            ex.year = int(paren.group(1)) if paren else None
             ex.court = meta.court
             ex.editions = [
                 EditionRange(ed.short_name, ed.start, ed.end) for ed in (c.all_editions or [])
@@ -249,7 +265,7 @@ def extract(paragraphs: list[Paragraph]) -> list[ExtractedCitation]:
 
     for s, e, cite, reporter, year in _shape_pass(text, taken):
         pi = para_index(s)
-        name = _case_name_before(text, s)
+        name = _adjacent_case_name(text, s, require_comma=False)
         ex = ExtractedCitation(
             id="",
             paragraph_id=paragraphs[pi].id,
