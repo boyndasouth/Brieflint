@@ -28,6 +28,17 @@ def make_evidence(snippet: str, source_text: str, source_url: str) -> Evidence:
     return Evidence(snippet=snippet, source_url=source_url, verified=ok)
 
 
+ELLIPSIS_JOIN = " … "
+
+
+def make_evidence_parts(parts: list[str], source_text: str, source_url: str) -> Evidence:
+    """Evidence made of several passages (a quote split by ellipses, D14). The snippet shows them
+    joined with " … "; `verified` is True only if EVERY passage occurs in the source text."""
+    source = normalize(source_text)
+    ok = bool(parts) and all(p.strip() and normalize(p) in source for p in parts)
+    return Evidence(snippet=ELLIPSIS_JOIN.join(parts), source_url=source_url, verified=ok)
+
+
 def record_text(record: Any) -> str:
     """Source text of a fetched JSON record: its string and number values, one per line.
 

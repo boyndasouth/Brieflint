@@ -344,7 +344,22 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
      - otherwise C3 is `unknown` ("Quote too short to check reliably"), which doesn't change the cite's verdict. C3 counts as not having run.
   7. **Matching method:** an alignment over word tokens gives the opinion span. The span's raw text is the evidence snippet. If `evidence.py` can't verify it, C3 is `unknown` and the cite is `unverifiable` (evidence-or-nothing).
 - **Eval guard (as D7):** the LePhantomCite sample reports C3 warnings and problems on **clean** quotes separately from recall.
-- **Minimum length (measured):** filled in after slice 3.
+- **Minimum length (measured 2026-12-15, offline, 0 requests):** `MIN_WORDS = 8`.
+  - **Method:** random n-word phrases from one recorded opinion, matched by the C3 matcher against the opinions of a *different* recorded case. 5 cases, 120 samples per length, seed 3. Script: `eval/m3_min_quote_length.py`; data: `eval/reports/m3_min_quote_length.json`.
+
+    | words | share of unrelated phrases scoring ≥ 80 | p50 | p95 |
+    |---|---|---|---|
+    | 3 | 16.7% | 68.4 | 88.9 |
+    | 4 | 12.5% | 66.7 | 88.9 |
+    | 5 | 5.0% | 63.3 | 80.0 |
+    | 6 | 4.2% | 61.4 | 76.5 |
+    | 7 | 3.3% | 59.5 | 79.2 |
+    | **8** | **1.7%** | 57.9 | 70.6 |
+    | 10 | 1.7% | 56.1 | 65.5 |
+    | 12 | 0.8% | 53.8 | 64.2 |
+
+  - **Choice:** at 8 words the p95 of unrelated text is 70.6, well under the 80 cut-off. Below 7 words, the p95 reaches about 80. The sample is small (5 cases); the LePhantomCite run re-checks this on real quotes.
+  - **Diff op `gap`:** D16's diff list also has an op `"gap"`, which marks an ellipsis or bracketed insertion between fragments.
 - **Status:** Approved (2026-12-15)
 
 ## D15: Which cite a quote belongs to (fills in SPEC §5 C3 "same or previous sentence, or parenthetical")

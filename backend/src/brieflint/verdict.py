@@ -8,7 +8,7 @@ from brieflint.models import CheckSummary, CitationKind, CitationResult, Verdict
 from brieflint.outcome import CheckOutcome, Signal
 
 PROBLEM: frozenset[Signal] = frozenset(
-    {"not_found", "no_such_reporter", "reporter_out_of_range", "name_mismatch"}
+    {"not_found", "no_such_reporter", "reporter_out_of_range", "name_mismatch", "quote_not_found"}
 )
 UNVERIFIABLE: frozenset[Signal] = frozenset(
     {
@@ -18,11 +18,27 @@ UNVERIFIABLE: frozenset[Signal] = frozenset(
         "lookup_error",
         "not_configured",
         "unresolved_short",
+        "quote_unverified",
+        "quote_no_text",
+        "quote_over_limit",
+        "quote_fetch_error",
+        "quote_not_configured",
     }
 )
 WARNING: frozenset[Signal] = frozenset(
-    {"ambiguous", "not_found_uncovered", "name_partial", "year_mismatch", "court_mismatch"}
+    {
+        "ambiguous",
+        "not_found_uncovered",
+        "name_partial",
+        "year_mismatch",
+        "court_mismatch",
+        "quote_near_miss",
+        "quote_minority_opinion",
+    }
 )
+# C3 findings that never change the verdict: a short quote that didn't match exactly, or a quote
+# whose owner is unclear (D14 item 6, D15 item 5). C3 counts as not having run.
+NEUTRAL: frozenset[Signal] = frozenset({"quote_too_short", "quote_owner_ambiguous"})
 
 
 def decide(kind: CitationKind, outcomes: Iterable[CheckOutcome]) -> Verdict:

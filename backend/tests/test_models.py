@@ -21,6 +21,7 @@ SPEC_EXAMPLE = {
             "evidence": {"snippet": "", "source_url": "", "verified": True},
             "stage": "deterministic",
             "confidence": 0.0,
+            "quote": None,
         }
     ],
 }

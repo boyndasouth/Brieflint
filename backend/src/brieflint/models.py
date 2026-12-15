@@ -18,6 +18,9 @@ Verdict = Literal["verified", "warning", "problem", "unverifiable", "not_checked
 CheckName = Literal["existence", "metadata", "quote", "proposition", "pinpoint"]
 FindingStatus = Literal["pass", "fail", "unknown"]
 Stage = Literal["deterministic", "nli", "llm"]
+# DECISIONS D16: word-level diff between the brief's quote and the opinion. "gap" marks an
+# ellipsis or bracketed insertion in the brief, where the opinion text in between is skipped.
+DiffOp = Literal["equal", "insert", "delete", "replace", "gap"]
 
 MAX_REQUEST_CHARS = 200_000
 
@@ -60,6 +63,26 @@ class Evidence(_Model):
     verified: bool = False
 
 
+class DiffPart(_Model):
+    """One run of words: `brief` is the brief's text, `opinion` the opinion's (D16).
+    equal: same words; replace: changed; delete: only in the brief; insert: only in the opinion."""
+
+    op: DiffOp
+    brief: str = ""
+    opinion: str = ""
+
+
+class QuoteDetail(_Model):
+    """C3 details (DECISIONS D16). `brief_text` is document text: returned, never logged/stored."""
+
+    brief_text: str
+    opinion_text: str = ""  # the matched opinion text (same as the verified evidence snippet)
+    opinion_type: str = ""  # "lead", "combined", "dissent", "concurrence", ...
+    opinion_author: str = ""
+    notes: list[str] = Field(default_factory=list)  # differences that still pass (D14 item 3)
+    diff: list[DiffPart] = Field(default_factory=list)
+
+
 class Finding(_Model):
     check: CheckName
     status: FindingStatus
@@ -67,6 +90,7 @@ class Finding(_Model):
     evidence: Evidence | None = None
     stage: Stage = "deterministic"
     confidence: float = Field(default=0.0, ge=0.0, le=1.0)
+    quote: QuoteDetail | None = None  # C3 only (D16)
 
 
 class ResolvedCase(_Model):
@@ -112,6 +136,8 @@ class CheckSummary(_Model):
     unverifiable: int = 0
     not_checked: int = 0
     footnotes_checked: bool = False
+    # D13: quotes not checked because the per-check opinion-fetch cap or the budget ran out.
+    quotes_over_limit: int = 0
 
 
 class ErrorEvent(_Model):

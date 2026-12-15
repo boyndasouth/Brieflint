@@ -161,7 +161,21 @@ class _TextExtractor(HTMLParser):
             self.parts.append(re.sub(r"\s+", " ", data))
 
 
+def _fix_c1(text: str) -> str:
+    """C1 control characters are Windows-1252 bytes decoded as Latin-1 (e.g. \x97 for an em
+    dash, seen in Cooter & Gell's lawbox text). One character in, one character out."""
+
+    def repl(m: re.Match[str]) -> str:
+        try:
+            return bytes([ord(m.group())]).decode("cp1252")
+        except UnicodeDecodeError:
+            return " "
+
+    return re.sub(r"[\x80-\x9f]", repl, text)
+
+
 def _tidy(text: str) -> str:
+    text = _fix_c1(text)
     text = re.sub(r"[ \t\r\f\v ]+", " ", text)
     text = re.sub(r" ?\n[\n ]*", "\n", text)
     return text.strip()
@@ -175,7 +189,7 @@ def clean_markup(raw: str) -> str:
 
 
 def clean_plain(raw: str) -> str:
-    text = _STAR_PLAIN.sub(" ", html.unescape(raw))
+    text = _STAR_PLAIN.sub(" ", _fix_c1(html.unescape(raw)))
     text = re.sub(r"[ \t\r\f\v ]+", " ", text)
     return text.strip()
 

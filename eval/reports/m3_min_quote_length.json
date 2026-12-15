@@ -1,0 +1,85 @@
+{
+ "what": "C3 scores of random n-word phrases against unrelated recorded opinions",
+ "cases": [
+  112457,
+  205969,
+  783938,
+  797051,
+  8441479
+ ],
+ "seed": 3,
+ "rows": [
+  {
+   "words": 3,
+   "samples": 120,
+   "share_scoring_80_or_more": 0.167,
+   "share_exact_match": 0.033,
+   "p50": 68.4,
+   "p95": 88.9,
+   "max": 100.0
+  },
+  {
+   "words": 4,
+   "samples": 120,
+   "share_scoring_80_or_more": 0.125,
+   "share_exact_match": 0.008,
+   "p50": 66.7,
+   "p95": 88.9,
+   "max": 100.0
+  },
+  {
+   "words": 5,
+   "samples": 120,
+   "share_scoring_80_or_more": 0.05,
+   "share_exact_match": 0.0,
+   "p50": 63.3,
+   "p95": 80.0,
+   "max": 93.1
+  },
+  {
+   "words": 6,
+   "samples": 120,
+   "share_scoring_80_or_more": 0.042,
+   "share_exact_match": 0.008,
+   "p50": 61.4,
+   "p95": 76.5,
+   "max": 100.0
+  },
+  {
+   "words": 7,
+   "samples": 120,
+   "share_scoring_80_or_more": 0.033,
+   "share_exact_match": 0.008,
+   "p50": 59.5,
+   "p95": 79.2,
+   "max": 100.0
+  },
+  {
+   "words": 8,
+   "samples": 120,
+   "share_scoring_80_or_more": 0.017,
+   "share_exact_match": 0.0,
+   "p50": 57.9,
+   "p95": 70.6,
+   "max": 87.5
+  },
+  {
+   "words": 10,
+   "samples": 120,
+   "share_scoring_80_or_more": 0.017,
+   "share_exact_match": 0.0,
+   "p50": 56.1,
+   "p95": 65.5,
+   "max": 86.4
+  },
+  {
+   "words": 12,
+   "samples": 120,
+   "share_scoring_80_or_more": 0.008,
+   "share_exact_match": 0.0,
+   "p50": 53.8,
+   "p95": 64.2,
+   "max": 89.7
+  }
+ ]
+}
