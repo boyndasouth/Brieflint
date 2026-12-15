@@ -1,0 +1,2433 @@
+{
+  "generated_at": "2026-12-15T03:36:51+00:00",
+  "split": "aux_train",
+  "seed": 20261214,
+  "rows": 50,
+  "courtlistener_requests": 55,
+  "fake_citations": {
+    "total": 25,
+    "extracted_by": {
+      "d7_shape": 25
+    },
+    "signals": {
+      "no_such_reporter": 25
+    },
+    "verdicts": {
+      "problem": 25
+    },
+    "unknown_reporter_from_courtlistener": 0
+  },
+  "clean_citations": {
+    "total": 152,
+    "case_citations_extracted": 148,
+    "missed_by_extraction": 4,
+    "flagged_by_d7": 0,
+    "d7_shape_hits": 0,
+    "verdicts": {
+      "warning": 19,
+      "verified": 86,
+      "problem": 15,
+      "unverifiable": 28,
+      "None": 4
+    }
+  },
+  "per_citation": [
+    {
+      "row": 0,
+      "label": "non_existent_citation",
+      "extracted_by": "d7_shape",
+      "kind": "full",
+      "signals": [
+        "no_such_reporter"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 0,
+      "label": "case_name_mismatch",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_partial",
+        "year_ok"
+      ],
+      "verdict": "warning"
+    },
+    {
+      "row": 0,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "ambiguous"
+      ],
+      "verdict": "warning"
+    },
+    {
+      "row": 0,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 0,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_mismatch"
+      ],
+      "verdict": "warning"
+    },
+    {
+      "row": 0,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_unknown",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 0,
+      "label": "wrong_pincite",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 0,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 1,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "not_found"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 1,
+      "label": "non_existent_citation",
+      "extracted_by": "d7_shape",
+      "kind": "full",
+      "signals": [
+        "no_such_reporter"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 1,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 1,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 1,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "not_found"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 1,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 2,
+      "label": "non_existent_citation",
+      "extracted_by": "d7_shape",
+      "kind": "full",
+      "signals": [
+        "no_such_reporter"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 2,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 2,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 3,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 3,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "not_found"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 3,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "not_found"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 3,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 3,
+      "label": "non_existent_citation",
+      "extracted_by": "d7_shape",
+      "kind": "full",
+      "signals": [
+        "no_such_reporter"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 3,
+      "label": "misquote",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 3,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "not_found"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 3,
+      "label": "case_name_mismatch",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_mismatch",
+        "year_ok"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 4,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 4,
+      "label": "non_existent_citation",
+      "extracted_by": "d7_shape",
+      "kind": "full",
+      "signals": [
+        "no_such_reporter"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 4,
+      "label": "content_misrepresentation",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 4,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 4,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 5,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 5,
+      "label": "non_existent_citation",
+      "extracted_by": "d7_shape",
+      "kind": "full",
+      "signals": [
+        "no_such_reporter"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 5,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 5,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 5,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 5,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "ambiguous"
+      ],
+      "verdict": "warning"
+    },
+    {
+      "row": 5,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 6,
+      "label": "content_misrepresentation",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_partial",
+        "year_ok"
+      ],
+      "verdict": "warning"
+    },
+    {
+      "row": 6,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "not_found"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 6,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "not_found"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 6,
+      "label": "non_existent_citation",
+      "extracted_by": "d7_shape",
+      "kind": "full",
+      "signals": [
+        "no_such_reporter"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 6,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "not_found"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 6,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 7,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "not_found"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 7,
+      "label": "clean",
+      "extracted_by": "missed",
+      "kind": null,
+      "signals": [],
+      "verdict": null
+    },
+    {
+      "row": 7,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 7,
+      "label": "non_existent_citation",
+      "extracted_by": "d7_shape",
+      "kind": "full",
+      "signals": [
+        "no_such_reporter"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 7,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 7,
+      "label": "content_misrepresentation",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 7,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 7,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 8,
+      "label": "non_existent_citation",
+      "extracted_by": "d7_shape",
+      "kind": "full",
+      "signals": [
+        "no_such_reporter"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 8,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 8,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 9,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 9,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 9,
+      "label": "non_existent_citation",
+      "extracted_by": "d7_shape",
+      "kind": "full",
+      "signals": [
+        "no_such_reporter"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 9,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 9,
+      "label": "misquote",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 10,
+      "label": "case_name_mismatch",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_mismatch",
+        "year_ok"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 10,
+      "label": "non_existent_citation",
+      "extracted_by": "d7_shape",
+      "kind": "full",
+      "signals": [
+        "no_such_reporter"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 10,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 10,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 10,
+      "label": "misquote",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 10,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 10,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 10,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 11,
+      "label": "non_existent_citation",
+      "extracted_by": "d7_shape",
+      "kind": "full",
+      "signals": [
+        "no_such_reporter"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 11,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 11,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "ambiguous"
+      ],
+      "verdict": "warning"
+    },
+    {
+      "row": 12,
+      "label": "content_misrepresentation",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 12,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 12,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_partial",
+        "year_mismatch"
+      ],
+      "verdict": "warning"
+    },
+    {
+      "row": 12,
+      "label": "non_existent_citation",
+      "extracted_by": "d7_shape",
+      "kind": "full",
+      "signals": [
+        "no_such_reporter"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 12,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "ambiguous"
+      ],
+      "verdict": "warning"
+    },
+    {
+      "row": 12,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "ambiguous"
+      ],
+      "verdict": "warning"
+    },
+    {
+      "row": 13,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 13,
+      "label": "non_existent_citation",
+      "extracted_by": "d7_shape",
+      "kind": "full",
+      "signals": [
+        "no_such_reporter"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 13,
+      "label": "content_misrepresentation",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 13,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 14,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 14,
+      "label": "non_existent_citation",
+      "extracted_by": "d7_shape",
+      "kind": "full",
+      "signals": [
+        "no_such_reporter"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 14,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 14,
+      "label": "wrong_pincite",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 14,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 14,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 14,
+      "label": "misquote",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 15,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 15,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 15,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 15,
+      "label": "non_existent_citation",
+      "extracted_by": "d7_shape",
+      "kind": "full",
+      "signals": [
+        "no_such_reporter"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 16,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 16,
+      "label": "non_existent_citation",
+      "extracted_by": "d7_shape",
+      "kind": "full",
+      "signals": [
+        "no_such_reporter"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 16,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 16,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 16,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 16,
+      "label": "clean",
+      "extracted_by": "missed",
+      "kind": null,
+      "signals": [],
+      "verdict": null
+    },
+    {
+      "row": 16,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "ambiguous"
+      ],
+      "verdict": "warning"
+    },
+    {
+      "row": 16,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 16,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 16,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 16,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 16,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "ambiguous"
+      ],
+      "verdict": "warning"
+    },
+    {
+      "row": 17,
+      "label": "non_existent_citation",
+      "extracted_by": "d7_shape",
+      "kind": "full",
+      "signals": [
+        "no_such_reporter"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 18,
+      "label": "case_name_mismatch",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_mismatch",
+        "year_ok"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 18,
+      "label": "non_existent_citation",
+      "extracted_by": "d7_shape",
+      "kind": "full",
+      "signals": [
+        "no_such_reporter"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 19,
+      "label": "case_name_mismatch",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_mismatch"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 19,
+      "label": "non_existent_citation",
+      "extracted_by": "d7_shape",
+      "kind": "full",
+      "signals": [
+        "no_such_reporter"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 19,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 19,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 19,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 19,
+      "label": "wrong_pincite",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_partial",
+        "year_ok"
+      ],
+      "verdict": "warning"
+    },
+    {
+      "row": 19,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 20,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_mismatch",
+        "year_ok"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 20,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_mismatch",
+        "year_ok"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 20,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "ambiguous"
+      ],
+      "verdict": "warning"
+    },
+    {
+      "row": 20,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_unknown",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 20,
+      "label": "non_existent_citation",
+      "extracted_by": "d7_shape",
+      "kind": "full",
+      "signals": [
+        "no_such_reporter"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 21,
+      "label": "non_existent_citation",
+      "extracted_by": "d7_shape",
+      "kind": "full",
+      "signals": [
+        "no_such_reporter"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 21,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 21,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 22,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "ambiguous"
+      ],
+      "verdict": "warning"
+    },
+    {
+      "row": 22,
+      "label": "misquote",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 22,
+      "label": "wrong_pincite",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_mismatch"
+      ],
+      "verdict": "warning"
+    },
+    {
+      "row": 22,
+      "label": "non_existent_citation",
+      "extracted_by": "d7_shape",
+      "kind": "full",
+      "signals": [
+        "no_such_reporter"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 22,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 22,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 23,
+      "label": "non_existent_citation",
+      "extracted_by": "d7_shape",
+      "kind": "full",
+      "signals": [
+        "no_such_reporter"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 23,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 24,
+      "label": "non_existent_citation",
+      "extracted_by": "d7_shape",
+      "kind": "full",
+      "signals": [
+        "no_such_reporter"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 24,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 24,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "not_found"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 24,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 24,
+      "label": "clean",
+      "extracted_by": "missed",
+      "kind": null,
+      "signals": [],
+      "verdict": null
+    },
+    {
+      "row": 24,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 24,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 25,
+      "label": "clean",
+      "extracted_by": "missed",
+      "kind": null,
+      "signals": [],
+      "verdict": null
+    },
+    {
+      "row": 26,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "not_found"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 26,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 26,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 26,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 27,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 27,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 27,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 28,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "ambiguous"
+      ],
+      "verdict": "warning"
+    },
+    {
+      "row": 28,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "ambiguous"
+      ],
+      "verdict": "warning"
+    },
+    {
+      "row": 28,
+      "label": "misquote",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "ambiguous"
+      ],
+      "verdict": "warning"
+    },
+    {
+      "row": 28,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 28,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 28,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 28,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 28,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 28,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 29,
+      "label": "content_misrepresentation",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "ambiguous"
+      ],
+      "verdict": "warning"
+    },
+    {
+      "row": 30,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 30,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_mismatch"
+      ],
+      "verdict": "warning"
+    },
+    {
+      "row": 30,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 30,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 30,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 30,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 30,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 31,
+      "label": "content_misrepresentation",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 32,
+      "label": "misquote",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "ambiguous"
+      ],
+      "verdict": "warning"
+    },
+    {
+      "row": 32,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 32,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_unknown",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 32,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "ambiguous"
+      ],
+      "verdict": "warning"
+    },
+    {
+      "row": 33,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 34,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 35,
+      "label": "content_misrepresentation",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 36,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "ambiguous"
+      ],
+      "verdict": "warning"
+    },
+    {
+      "row": 36,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 36,
+      "label": "misquote",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 36,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 36,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 36,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 36,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_partial",
+        "year_ok"
+      ],
+      "verdict": "warning"
+    },
+    {
+      "row": 37,
+      "label": "case_name_mismatch",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 38,
+      "label": "content_misrepresentation",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 39,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 39,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 39,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 39,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_mismatch",
+        "year_ok"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 39,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 39,
+      "label": "misquote",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_mismatch",
+        "year_ok"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 40,
+      "label": "misquote",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 40,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 40,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 40,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 40,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 41,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 41,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 41,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "not_found"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 42,
+      "label": "content_misrepresentation",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 43,
+      "label": "content_misrepresentation",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 44,
+      "label": "content_misrepresentation",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_mismatch"
+      ],
+      "verdict": "warning"
+    },
+    {
+      "row": 45,
+      "label": "content_misrepresentation",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 45,
+      "label": "misquote",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 45,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 45,
+      "label": "wrong_pincite",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 45,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 45,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 46,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 47,
+      "label": "content_misrepresentation",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 48,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 48,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 48,
+      "label": "case_name_mismatch",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "not_found"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 48,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 48,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 48,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_partial",
+        "year_mismatch"
+      ],
+      "verdict": "warning"
+    },
+    {
+      "row": 48,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 48,
+      "label": "misquote",
+      "extracted_by": "eyecite",
+      "kind": "short",
+      "signals": [
+        "unresolved_short"
+      ],
+      "verdict": "unverifiable"
+    },
+    {
+      "row": 49,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 49,
+      "label": "case_name_mismatch",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_mismatch",
+        "year_ok"
+      ],
+      "verdict": "problem"
+    },
+    {
+      "row": 49,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 49,
+      "label": "wrong_pincite",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 49,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_ok"
+      ],
+      "verdict": "verified"
+    },
+    {
+      "row": 49,
+      "label": "clean",
+      "extracted_by": "eyecite",
+      "kind": "full",
+      "signals": [
+        "found",
+        "name_ok",
+        "year_mismatch"
+      ],
+      "verdict": "warning"
+    }
+  ]
+}

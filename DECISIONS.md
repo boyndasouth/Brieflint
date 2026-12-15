@@ -43,7 +43,8 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   - Historical usage: 0 requests over the last 15 days.
   - `.env.example` carries these values, labelled as measured. Run the script again if the account gets a membership (EDU request pending).
 - **Decision (proposed):**
-  1. `ratelimit.py` keeps separate buckets for `user` (per minute, hour and day) and `citations` (per minute, counted in citations).
+  1. `ratelimit.py` keeps separate limits for `user` (per minute, hour and day) and `citations` (per minute, counted in citations). **Changed at M1:** these are exact sliding windows, not token buckets. Continuously refilling buckets let 9 requests through in a rolling minute (limit 5) and 60 in an hour (limit 50), which most likely explains the 5 extra requests in the first probe run. There is a regression test for it.
+  5. Lookups are batched across documents (`pipeline.run_checks`): one Citation Lookup per ≤60 unique cache misses, never one per document. There is a test with a request count.
   2. The bucket sizes come from env, never from hard-coded values.
   3. The rate-limit layer honours both `Retry-After` and the `wait_until` body field.
   4. For Citation Lookup, send only the extracted citation strings, never document text. This keeps us far under the 64k-character cap. SPEC §6 allows 200k characters per request, so sending the whole document would not fit anyway.
@@ -191,7 +192,7 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   3. Independently of the date check, a cite's year now comes from the parenthetical right after it when there is one. C2's year comparison uses it too.
   4. Real-series fakes (e.g. `9999 F.3d 12`) are left to Citation Lookup, which reports them as not found (`problem`).
 - **Alternative if you want the date check:** a small, hand-checked table of start years for modern series only (F.3d 1993, F.4th 2021, F. Supp. 3d 2014, …), each with a source. That's not worth it on this evidence: it caught 0 fakes.
-- **Status:** Review
+- **Status:** Approved (2026-12-14)
 
 ## D8: What "verified evidence" means for C1/C2 (interpreting SPEC §5 and CLAUDE.md "evidence-or-nothing")
 
@@ -200,5 +201,48 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   1. For C1/C2, the evidence is the **CourtListener record we fetched**: the cluster's case name and filing date, with its URL. `evidence.make_evidence` string-verifies the snippet against that record. A C1/C2 `pass` without verified evidence becomes `unknown`.
   2. `verdict.py` returns `verified` only if the existence evidence is verified.
   3. Opinion-text evidence starts at M3 (C3) and M4 (C4).
+  4. The source text of a record is its string values (`evidence.record_text`), not `json.dumps`. JSON escaping made `Harbour Pointe Homeowners Ass\x92n` fail verification against its own record.
+- **Status:** Approved (2026-12-14)
+
+## D9: Ambiguous Citation Lookup results (300) are resolved by case name (refines SPEC §5 "C1 ambiguous → warning")
+
+- **Context:**
+  - `92 F.3d 1074` (the fake "Hyatt v. N. Cent. Airlines" in Mata) comes back 300 with four clusters: Grilli v. Metropolitan Life (twice), Wyatt v. Fetner, and Wyatt ex rel. Rawlins v. Rogers.
+  - None of them is the case the brief names, but SPEC §5 made every 300 a `warning`.
+- **Decision:** run C2 name matching against every candidate.
+  - **Exactly one candidate ≥ 0.8:** resolve to it. C1 passes ("matched by case name; N cases share this citation") and C2 runs on it.
+  - **Every candidate < 0.5:** `problem`, with the message "No case by this name at this citation. CourtListener lists: …".
+  - **Otherwise** (several match, only a partial match, or no case name in the brief): stays `warning`.
+  - There is a unit test for each branch in `tests/test_checks.py`.
+- **Measured on the 152 clean probe cites** (offline replay from the cache):
+  - 1 of 13 ambiguous cites resolves correctly (Leigh v. Warner Brothers).
+  - 11 stay `warning`, mostly because CourtListener lists one case as 2–3 clusters (opinion plus amended opinion, e.g. United States v. McCoy ×3). D10-P5 would fix that.
+  - **1 new false positive:** `866 F.2d 717`, National Grain & Feed Ass'n v. OSHA. eyecite cut the name to "Feed Ass� v. OSHA", and "OSHA" doesn't match "Occupational Safety & Health Administration", so every candidate scores below 0.5. D10-P4 would fix that.
 - **Status:** Review
+
+## D10: Proposed fixes for false alarms on clean citations (none implemented; thresholds unchanged)
+
+- **Data:**
+  - Source: `eval/reports/m1_clean_breakdown.json`, an offline replay of the probe sample (152 clean cites, `aux_train`) with D9 and the D8 evidence fix applied.
+  - Not verified: 64, made up of 16 `problem`, 17 `warning`, 27 `unverifiable` and 4 missed by extraction.
+  - The CourtListener record has no court field (only a docket URL), so the court comparison never ran. Court is the cause of none of these.
+- **Proposals:**
+
+  | # | Cause (count) | Proposal | Effect on this sample | Risk |
+  |---|---|---|---|---|
+  | P1 | 404 on a Westlaw/Lexis cite (10 of 12 `not_found`) | CourtListener doesn't index WL/LEXIS numbers, so a 404 there proves nothing: → `unverifiable` ("Westlaw/Lexis citations can't be checked against CourtListener") | −10 problems | **Fixture 1's two WL fakes (Martinez, Durden) become `unverifiable`**, so the exit check as written would no longer hold for them |
+  | P2 | 404 in a reporter CourtListener covers only partly (2: `23 P.R. Offic. Trans. 393`, `78 N.W. 853` (Iowa 1899)) | 404 → `problem` only for reporters with near-complete coverage (U.S., S. Ct., F.–F.4th, F. Supp.–3d, F. App'x); elsewhere → `warning` "Not found on CourtListener" | −2 problems | The allowlist needs a source for each entry; fakes in other reporters drop to `warning` |
+  | P3 | eyecite took the wrong case name in a string cite (2 of 3 `name_mismatch`: "Virginia" for Hans v. Louisiana, "Scanlon" for Alden v. Maine) | When eyecite's name has no "v.", use the "X v. Y" right before the cite | −2 problems | Low |
+  | P4 | Agency acronyms (OSHA, EPA) | Treat an all-caps word as matching the initials of words in the record name | −1 problem (the D9 false positive), −1 warning (Sierra Club v. EPA) | Low; short acronyms could match by chance |
+  | P5 | Duplicate clusters of one case behind a 300 (≈9 of 11 ambiguous) | If every matching candidate has the same normalized name, treat them as one case; pick the one whose year matches the brief | about −9 warnings | Two different same-name cases on one page would merge. C1/C2's claim ("a case by this name is at this cite") still holds |
+  | P6 | Year differences (5) | Compare only years taken from the cite's own parenthetical (Brewer has none), and allow ±1 year | −4 warnings | Hides a real 1-year error (Am. Textile v. Donovan cited 1980, decided 1981) |
+  | P7 | Markdown `*` in dataset text cuts case names (≈8 names, e.g. "*United States v.* Watson" → "States Watson") | **Eval only:** strip `*` before extraction (`eval/`, not the product) | fewer partial/mismatched names | None for real briefs |
+  | — | Short cites whose full cite isn't in the excerpt (27 `unverifiable`) | No change: honest, and not a false positive under D3 | — | — |
+
+- **Probably not clean (dataset or source issues):**
+  - `833 F.2d 445`, cited as "United States v. Beros". CourtListener has Diggs v. Owens at 445. I believe Beros is at 833 F.2d 455, which would make this a source-brief typo that isn't in `updates/source_brief_errors.jsonl`. One lookup confirms it; if confirmed, report it to the dataset authors.
+  - `452 U.S. 490 (1980)` (Am. Textile Mfrs. v. Donovan): CourtListener says decided 1981. Likely a brief error; our `warning` is right.
+  - `423 U.S. 411 (1976)` (United States v. Watson): CourtListener's `date_filed` is 1975-10-06. That looks like the argument date, so this is a CourtListener data issue, not a dataset one.
+  - Not case citations, though listed in `citations_in_segment`: `2020 WL 1391973` (an amicus brief), `2016 WL 7667935` (an F.R.B. agency order) and "FRB Interpretive Letter, 1996 WL 473986 (Dec. 20, 2016)", whose year doesn't match its own WL number.
+- **Status:** Open
 
