@@ -163,11 +163,11 @@ async def test_loader_budget_exhausted_degrades_the_rest():
     cl = make_cl(LimitConfig(per_minute=1, per_hour=1, per_day=1), max_wait_s=5)
     with respx.mock as router:
         route = mock_recorded_opinions(router)
-        loads, _ = await load_opinions(
+        loads, stats = await load_opinions(
             [STOREY, MUHAMMAD, COOTER], cl=cl, cache=SQLiteCache(), max_fetches=10
         )
     assert [loads[c].status for c in (STOREY, MUHAMMAD, COOTER)] == ["ok", "budget", "budget"]
-    assert route.call_count == 1
+    assert route.call_count == 1 and stats.requests == 1  # the refused one wasn't sent
     await cl.aclose()
 
 

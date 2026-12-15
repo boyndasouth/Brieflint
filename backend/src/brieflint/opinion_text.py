@@ -314,7 +314,8 @@ async def load_opinions(
         stats.requests += 1
         try:
             rows = await cl.fetch_opinions(cid)
-        except BudgetExhausted:
+        except BudgetExhausted:  # refused before sending: not a request
+            stats.requests -= 1
             budget_gone = True
             out[cid] = OpinionLoad("budget")
             continue

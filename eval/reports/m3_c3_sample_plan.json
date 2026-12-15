@@ -1,0 +1,72 @@
+{
+ "created": "2026-12-15T18:54:05+00:00",
+ "data": "aux_train.jsonl",
+ "seed_misquote": 20261216,
+ "seed_clean": 20261215,
+ "max_requests": 60,
+ "aux_train_misquote": {
+  "rows": 113,
+  "spans": 127,
+  "span_reasons": {
+   "full cite cut from the excerpt": 68,
+   "checkable": 45,
+   "no owning citation": 8,
+   "owner ambiguous": 5,
+   "not in quotation marks": 1
+  },
+  "share_full_cite_cut": 0.535,
+  "checkable_rows": 44
+ },
+ "misquote_rows": [
+  335,
+  70,
+  33,
+  629,
+  206,
+  583,
+  183,
+  322,
+  17,
+  87,
+  122,
+  344,
+  109,
+  594,
+  104,
+  192,
+  226,
+  591,
+  171
+ ],
+ "clean_rows": [
+  388,
+  126,
+  544,
+  288,
+  573,
+  589,
+  353,
+  604,
+  140,
+  247,
+  74,
+  623,
+  277,
+  103,
+  607,
+  300,
+  50,
+  266,
+  624,
+  114
+ ],
+ "misquote_quotes": 21,
+ "clean_quotes": 64,
+ "cost": {
+  "lookup_keys": 135,
+  "lookup_keys_uncached": 114,
+  "lookup_requests": 2,
+  "opinion_requests_max": 56,
+  "total_requests_max": 58
+ }
+}
