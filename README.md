@@ -101,6 +101,15 @@ Optional environment variables for the add-in build:
 
 Fixture documents for a manual run are in `fixtures/word/`. See its README for the matching CLI commands.
 
+### Add-in behaviour and known limits (M2)
+
+- **Check document** reads every body paragraph, including table cells, and sends them to the backend. The pane lists results by verdict, problems first. A citation Brieflint couldn't check reads "Couldn't check: <reason>". That isn't a finding against the citation.
+- **Marking the document:** each found citation is wrapped in a hidden content control tagged `brieflint:<check_id>:<citation_id>`. Problems are highlighted red and warnings yellow. Clicking a result selects its citation. If the citation can't be found, the result says "Couldn't find this citation in the document".
+- **Clear highlights** removes Brieflint's content controls (keeping the text) and puts back the highlight each citation had before. Two exceptions:
+  - After the pane is reloaded, it can only remove Brieflint's red or yellow highlight. It leaves other highlighting alone.
+  - A citation that had several highlight colours gets none.
+- **Not in M2:** footnotes and Word comments (M6). The pane uses WordApi 1.1 only, and its footer shows which requirement sets the host supports. Track Changes behaviour is being checked (see `fixtures/word/MANUAL_CHECK.md`).
+
 ## License
 
 MIT. See [LICENSE](LICENSE). The LePhantomCite dataset is CC BY 4.0 and is not included in this repo.
