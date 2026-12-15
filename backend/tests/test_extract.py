@@ -124,6 +124,31 @@ def test_raw_slice_in_later_paragraph_and_short_cite():
     assert short.resolves_to == full.id
 
 
+def test_raw_slice_failure_falls_back_per_cite(monkeypatch, caplog):
+    """A mapping failure never fails the document: that cite gets the normalized text."""
+    import brieflint.extract as ex
+
+    real = ex._raw_spans
+
+    def broken_for_p0(raw: str):
+        spans = real(raw)
+        return spans[:-1] if raw.startswith("Broken") else spans  # wrong length for p0 only
+
+    monkeypatch.setattr(ex, "_raw_spans", broken_for_p0)
+    paras = [
+        Paragraph(id="p0", text="Broken: Ashcroft v. Iqbal, 556 U.S. 662 (2009)."),
+        Paragraph(id="p1", text="Fine: Bell Atl. Corp. v. Twombly, 550 U.S. 544 (2007)."),
+    ]
+    with caplog.at_level("WARNING", logger="brieflint.extract"):
+        first, second = extract(paras)
+    assert first.matched_text == "556 U.S. 662"  # normalized fallback
+    assert first.lookup_key == "556 U.S. 662"
+    assert second.matched_text == "550 U.S. 544"  # unaffected
+    assert [r.getMessage() for r in caplog.records] == [
+        "matched_text: raw-slice mapping failed in paragraph p0; using normalized text"
+    ]
+
+
 # --- D7 shape pass --------------------------------------------------------------------
 
 

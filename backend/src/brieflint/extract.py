@@ -9,6 +9,7 @@ paragraph id. Nothing here logs or stores document text.
 
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -29,6 +30,8 @@ from reporters_db import EDITIONS, JOURNALS, LAWS, REPORTERS, VARIATIONS_ONLY
 from brieflint.models import CitationKind, Paragraph
 
 PARAGRAPH_SEPARATOR = "\n\n"
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -213,10 +216,12 @@ def _raw_spans(raw: str) -> list[tuple[int, int]]:
 def extract(paragraphs: list[Paragraph]) -> list[ExtractedCitation]:
     """Extract citations from paragraphs, in document order."""
     cleaned = [clean_text(p.text, ["all_whitespace"]) for p in paragraphs]
-    raw_spans = [_raw_spans(p.text) for p in paragraphs]
-    for spans, t in zip(raw_spans, cleaned, strict=True):
-        if len(spans) != len(t):  # eyecite's cleaner changed: fail loudly, not silently mis-slice
-            raise RuntimeError("clean_text offsets no longer map back to the raw paragraph")
+    # None where the cleaned text doesn't map back to the raw paragraph (e.g. eyecite's cleaner
+    # changed): those cites fall back to the normalized slice, one by one, never failing the run.
+    raw_spans: list[list[tuple[int, int]] | None] = []
+    for p, t in zip(paragraphs, cleaned, strict=True):
+        spans = _raw_spans(p.text)
+        raw_spans.append(spans if len(spans) == len(t) else None)
     starts: list[int] = []
     pos = 0
     for t in cleaned:
@@ -237,13 +242,24 @@ def extract(paragraphs: list[Paragraph]) -> list[ExtractedCitation]:
         return text[max(a, lo) : min(b, hi)]
 
     def raw_clip(a: int, b: int, pi: int) -> str:
-        """The raw paragraph text behind cleaned offsets [a, b) (joined-text coordinates)."""
-        lo = starts[pi]
-        a, b = max(a, lo) - lo, min(b, lo + len(cleaned[pi])) - lo
-        if a >= b:
-            return ""
+        """The raw paragraph text behind cleaned offsets [a, b) (joined-text coordinates).
+
+        Falls back to the normalized slice for this cite only if the mapping fails; the add-in
+        then shows "Couldn't find this citation in the document" if Word's search misses it."""
+        normalized = clip(a, b, pi)
         spans = raw_spans[pi]
-        return paragraphs[pi].text[spans[a][0] : spans[b - 1][1]]
+        lo = starts[pi]
+        ra, rb = max(a, lo) - lo, min(b, lo + len(cleaned[pi])) - lo
+        raw = None
+        if spans is not None and 0 <= ra < rb <= len(spans):
+            raw = paragraphs[pi].text[spans[ra][0] : spans[rb - 1][1]]
+        if raw is None or _CLEANED_WHITESPACE.sub(" ", raw) != normalized:
+            log.warning(
+                "matched_text: raw-slice mapping failed in paragraph %s; using normalized text",
+                paragraphs[pi].id,
+            )
+            return normalized
+        return raw
 
     citations = get_citations(text)
     resolutions = resolve_citations(citations)
