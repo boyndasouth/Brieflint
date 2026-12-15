@@ -81,7 +81,7 @@ async def main_async(args: argparse.Namespace) -> int:
     documents = [[Paragraph(id="p1", text=prep_text(row["text"]))] for row in picked]
     try:
         # One batched lookup for all rows' unique cache misses (not one request per row).
-        runs = await run_checks(documents, cl=cl, cache=cache)
+        runs = await run_checks(documents, cl=cl, cache=cache, depth="fast")  # M1: C1/C2 only
     finally:
         print(cl.stats_line())
         await cl.aclose()
