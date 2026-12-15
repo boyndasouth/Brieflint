@@ -1,0 +1,1490 @@
+{
+ "run_at": "2026-12-15T22:10:21+00:00",
+ "pairs": 36,
+ "threshold": 0.8,
+ "threads": 2,
+ "results": [
+  {
+   "model": "cross-encoder/nli-deberta-v3-xsmall",
+   "load_seconds": 44.6,
+   "rss_after_load_mb": 728,
+   "peak_rss_mb": 796,
+   "seconds_per_pair_mean": 0.227,
+   "seconds_per_pair_p95": 0.378,
+   "accuracy_3way": 0.556,
+   "by_label": {
+    "entailment": "11/24",
+    "neutral": "5/7",
+    "contradiction": "4/5"
+   },
+   "decided_pass": 8,
+   "wrong_pass": [],
+   "decided_contradicts": 8,
+   "wrong_contradicts": [
+    "fx-4",
+    "fx-15",
+    "fx-16",
+    "m3-27"
+   ],
+   "undecided": 20,
+   "rows": [
+    {
+     "id": "fx-1",
+     "label": "entailment",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.018,
+      "neutral": 0.977,
+      "contradiction": 0.005
+     },
+     "seconds": 0.196
+    },
+    {
+     "id": "fx-2",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "pass",
+     "probs": {
+      "entailment": 0.946,
+      "neutral": 0.053,
+      "contradiction": 0.001
+     },
+     "seconds": 0.108
+    },
+    {
+     "id": "fx-3",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "pass",
+     "probs": {
+      "entailment": 0.939,
+      "neutral": 0.022,
+      "contradiction": 0.039
+     },
+     "seconds": 0.211
+    },
+    {
+     "id": "fx-4",
+     "label": "entailment",
+     "partial": false,
+     "pred": "contradiction",
+     "decision": "contradicts",
+     "probs": {
+      "entailment": 0.007,
+      "neutral": 0.143,
+      "contradiction": 0.85
+     },
+     "seconds": 0.22
+    },
+    {
+     "id": "fx-5",
+     "label": "neutral",
+     "partial": true,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.002,
+      "neutral": 0.984,
+      "contradiction": 0.014
+     },
+     "seconds": 0.206
+    },
+    {
+     "id": "fx-6",
+     "label": "entailment",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.01,
+      "neutral": 0.95,
+      "contradiction": 0.04
+     },
+     "seconds": 0.137
+    },
+    {
+     "id": "fx-7",
+     "label": "entailment",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.356,
+      "neutral": 0.629,
+      "contradiction": 0.015
+     },
+     "seconds": 0.201
+    },
+    {
+     "id": "fx-8",
+     "label": "entailment",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.232,
+      "neutral": 0.478,
+      "contradiction": 0.29
+     },
+     "seconds": 0.133
+    },
+    {
+     "id": "fx-9",
+     "label": "neutral",
+     "partial": true,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.016,
+      "neutral": 0.942,
+      "contradiction": 0.042
+     },
+     "seconds": 0.214
+    },
+    {
+     "id": "fx-10",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.759,
+      "neutral": 0.215,
+      "contradiction": 0.026
+     },
+     "seconds": 0.188
+    },
+    {
+     "id": "fx-11",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.626,
+      "neutral": 0.352,
+      "contradiction": 0.022
+     },
+     "seconds": 0.198
+    },
+    {
+     "id": "fx-12",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "pass",
+     "probs": {
+      "entailment": 0.936,
+      "neutral": 0.059,
+      "contradiction": 0.005
+     },
+     "seconds": 0.207
+    },
+    {
+     "id": "fx-13",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "pass",
+     "probs": {
+      "entailment": 0.9,
+      "neutral": 0.092,
+      "contradiction": 0.008
+     },
+     "seconds": 0.236
+    },
+    {
+     "id": "fx-14",
+     "label": "contradiction",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.002,
+      "neutral": 0.751,
+      "contradiction": 0.248
+     },
+     "seconds": 0.139
+    },
+    {
+     "id": "fx-15",
+     "label": "entailment",
+     "partial": false,
+     "pred": "contradiction",
+     "decision": "contradicts",
+     "probs": {
+      "entailment": 0.001,
+      "neutral": 0.009,
+      "contradiction": 0.99
+     },
+     "seconds": 0.185
+    },
+    {
+     "id": "fx-16",
+     "label": "neutral",
+     "partial": false,
+     "pred": "contradiction",
+     "decision": "contradicts",
+     "probs": {
+      "entailment": 0.004,
+      "neutral": 0.146,
+      "contradiction": 0.85
+     },
+     "seconds": 0.391
+    },
+    {
+     "id": "fx-17",
+     "label": "entailment",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.005,
+      "neutral": 0.992,
+      "contradiction": 0.002
+     },
+     "seconds": 0.353
+    },
+    {
+     "id": "fx-18",
+     "label": "entailment",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.022,
+      "neutral": 0.974,
+      "contradiction": 0.004
+     },
+     "seconds": 0.328
+    },
+    {
+     "id": "m3-19",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "pass",
+     "probs": {
+      "entailment": 0.854,
+      "neutral": 0.123,
+      "contradiction": 0.024
+     },
+     "seconds": 0.187
+    },
+    {
+     "id": "m3-20",
+     "label": "entailment",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.255,
+      "neutral": 0.713,
+      "contradiction": 0.032
+     },
+     "seconds": 0.284
+    },
+    {
+     "id": "m3-21",
+     "label": "neutral",
+     "partial": true,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.006,
+      "neutral": 0.99,
+      "contradiction": 0.004
+     },
+     "seconds": 0.183
+    },
+    {
+     "id": "m3-22",
+     "label": "neutral",
+     "partial": true,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.129,
+      "neutral": 0.743,
+      "contradiction": 0.128
+     },
+     "seconds": 0.274
+    },
+    {
+     "id": "m3-23",
+     "label": "entailment",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.115,
+      "neutral": 0.883,
+      "contradiction": 0.002
+     },
+     "seconds": 0.236
+    },
+    {
+     "id": "m3-24",
+     "label": "entailment",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.011,
+      "neutral": 0.964,
+      "contradiction": 0.025
+     },
+     "seconds": 0.417
+    },
+    {
+     "id": "m3-25",
+     "label": "neutral",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.001,
+      "neutral": 0.982,
+      "contradiction": 0.017
+     },
+     "seconds": 0.183
+    },
+    {
+     "id": "m3-26",
+     "label": "entailment",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.038,
+      "neutral": 0.94,
+      "contradiction": 0.022
+     },
+     "seconds": 0.378
+    },
+    {
+     "id": "m3-27",
+     "label": "neutral",
+     "partial": false,
+     "pred": "contradiction",
+     "decision": "contradicts",
+     "probs": {
+      "entailment": 0.0,
+      "neutral": 0.005,
+      "contradiction": 0.994
+     },
+     "seconds": 0.167
+    },
+    {
+     "id": "m3-28",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "pass",
+     "probs": {
+      "entailment": 0.865,
+      "neutral": 0.118,
+      "contradiction": 0.017
+     },
+     "seconds": 0.223
+    },
+    {
+     "id": "m3-29",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "pass",
+     "probs": {
+      "entailment": 0.991,
+      "neutral": 0.008,
+      "contradiction": 0.001
+     },
+     "seconds": 0.219
+    },
+    {
+     "id": "m3-30",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.58,
+      "neutral": 0.411,
+      "contradiction": 0.01
+     },
+     "seconds": 0.214
+    },
+    {
+     "id": "m3-31",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "pass",
+     "probs": {
+      "entailment": 0.983,
+      "neutral": 0.014,
+      "contradiction": 0.003
+     },
+     "seconds": 0.231
+    },
+    {
+     "id": "m3-32",
+     "label": "entailment",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.035,
+      "neutral": 0.944,
+      "contradiction": 0.02
+     },
+     "seconds": 0.284
+    },
+    {
+     "id": "neg-33",
+     "label": "contradiction",
+     "partial": false,
+     "pred": "contradiction",
+     "decision": "contradicts",
+     "probs": {
+      "entailment": 0.001,
+      "neutral": 0.002,
+      "contradiction": 0.997
+     },
+     "seconds": 0.186
+    },
+    {
+     "id": "neg-34",
+     "label": "contradiction",
+     "partial": false,
+     "pred": "contradiction",
+     "decision": "contradicts",
+     "probs": {
+      "entailment": 0.004,
+      "neutral": 0.026,
+      "contradiction": 0.97
+     },
+     "seconds": 0.221
+    },
+    {
+     "id": "neg-35",
+     "label": "contradiction",
+     "partial": false,
+     "pred": "contradiction",
+     "decision": "contradicts",
+     "probs": {
+      "entailment": 0.001,
+      "neutral": 0.004,
+      "contradiction": 0.995
+     },
+     "seconds": 0.2
+    },
+    {
+     "id": "neg-36",
+     "label": "contradiction",
+     "partial": false,
+     "pred": "contradiction",
+     "decision": "contradicts",
+     "probs": {
+      "entailment": 0.001,
+      "neutral": 0.005,
+      "contradiction": 0.994
+     },
+     "seconds": 0.235
+    }
+   ]
+  },
+  {
+   "model": "cross-encoder/nli-deberta-v3-small",
+   "load_seconds": 62.7,
+   "rss_after_load_mb": 968,
+   "peak_rss_mb": 1199,
+   "seconds_per_pair_mean": 0.281,
+   "seconds_per_pair_p95": 0.394,
+   "accuracy_3way": 0.528,
+   "by_label": {
+    "entailment": "11/24",
+    "neutral": "4/7",
+    "contradiction": "4/5"
+   },
+   "decided_pass": 7,
+   "wrong_pass": [],
+   "decided_contradicts": 9,
+   "wrong_contradicts": [
+    "fx-8",
+    "fx-15",
+    "m3-22",
+    "m3-24",
+    "m3-27"
+   ],
+   "undecided": 20,
+   "rows": [
+    {
+     "id": "fx-1",
+     "label": "entailment",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.0,
+      "neutral": 0.997,
+      "contradiction": 0.002
+     },
+     "seconds": 0.291
+    },
+    {
+     "id": "fx-2",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "pass",
+     "probs": {
+      "entailment": 0.993,
+      "neutral": 0.006,
+      "contradiction": 0.0
+     },
+     "seconds": 0.198
+    },
+    {
+     "id": "fx-3",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.744,
+      "neutral": 0.228,
+      "contradiction": 0.028
+     },
+     "seconds": 0.391
+    },
+    {
+     "id": "fx-4",
+     "label": "entailment",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.027,
+      "neutral": 0.876,
+      "contradiction": 0.097
+     },
+     "seconds": 0.406
+    },
+    {
+     "id": "fx-5",
+     "label": "neutral",
+     "partial": true,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.001,
+      "neutral": 0.997,
+      "contradiction": 0.002
+     },
+     "seconds": 0.375
+    },
+    {
+     "id": "fx-6",
+     "label": "entailment",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.003,
+      "neutral": 0.99,
+      "contradiction": 0.007
+     },
+     "seconds": 0.2
+    },
+    {
+     "id": "fx-7",
+     "label": "entailment",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.012,
+      "neutral": 0.978,
+      "contradiction": 0.01
+     },
+     "seconds": 0.282
+    },
+    {
+     "id": "fx-8",
+     "label": "entailment",
+     "partial": false,
+     "pred": "contradiction",
+     "decision": "contradicts",
+     "probs": {
+      "entailment": 0.006,
+      "neutral": 0.02,
+      "contradiction": 0.973
+     },
+     "seconds": 0.238
+    },
+    {
+     "id": "fx-9",
+     "label": "neutral",
+     "partial": true,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.004,
+      "neutral": 0.984,
+      "contradiction": 0.012
+     },
+     "seconds": 0.345
+    },
+    {
+     "id": "fx-10",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "pass",
+     "probs": {
+      "entailment": 0.927,
+      "neutral": 0.059,
+      "contradiction": 0.014
+     },
+     "seconds": 0.307
+    },
+    {
+     "id": "fx-11",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.588,
+      "neutral": 0.396,
+      "contradiction": 0.016
+     },
+     "seconds": 0.287
+    },
+    {
+     "id": "fx-12",
+     "label": "entailment",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.38,
+      "neutral": 0.607,
+      "contradiction": 0.013
+     },
+     "seconds": 0.303
+    },
+    {
+     "id": "fx-13",
+     "label": "entailment",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.221,
+      "neutral": 0.655,
+      "contradiction": 0.125
+     },
+     "seconds": 0.393
+    },
+    {
+     "id": "fx-14",
+     "label": "contradiction",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.0,
+      "neutral": 0.999,
+      "contradiction": 0.001
+     },
+     "seconds": 0.19
+    },
+    {
+     "id": "fx-15",
+     "label": "entailment",
+     "partial": false,
+     "pred": "contradiction",
+     "decision": "contradicts",
+     "probs": {
+      "entailment": 0.0,
+      "neutral": 0.001,
+      "contradiction": 0.999
+     },
+     "seconds": 0.186
+    },
+    {
+     "id": "fx-16",
+     "label": "neutral",
+     "partial": false,
+     "pred": "contradiction",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.0,
+      "neutral": 0.403,
+      "contradiction": 0.596
+     },
+     "seconds": 0.377
+    },
+    {
+     "id": "fx-17",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "pass",
+     "probs": {
+      "entailment": 0.987,
+      "neutral": 0.01,
+      "contradiction": 0.003
+     },
+     "seconds": 0.367
+    },
+    {
+     "id": "fx-18",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "pass",
+     "probs": {
+      "entailment": 0.98,
+      "neutral": 0.019,
+      "contradiction": 0.0
+     },
+     "seconds": 0.372
+    },
+    {
+     "id": "m3-19",
+     "label": "entailment",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.013,
+      "neutral": 0.983,
+      "contradiction": 0.004
+     },
+     "seconds": 0.278
+    },
+    {
+     "id": "m3-20",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.7,
+      "neutral": 0.224,
+      "contradiction": 0.077
+     },
+     "seconds": 0.268
+    },
+    {
+     "id": "m3-21",
+     "label": "neutral",
+     "partial": true,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.001,
+      "neutral": 0.999,
+      "contradiction": 0.001
+     },
+     "seconds": 0.209
+    },
+    {
+     "id": "m3-22",
+     "label": "neutral",
+     "partial": true,
+     "pred": "contradiction",
+     "decision": "contradicts",
+     "probs": {
+      "entailment": 0.005,
+      "neutral": 0.02,
+      "contradiction": 0.975
+     },
+     "seconds": 0.296
+    },
+    {
+     "id": "m3-23",
+     "label": "entailment",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.0,
+      "neutral": 0.999,
+      "contradiction": 0.0
+     },
+     "seconds": 0.222
+    },
+    {
+     "id": "m3-24",
+     "label": "entailment",
+     "partial": false,
+     "pred": "contradiction",
+     "decision": "contradicts",
+     "probs": {
+      "entailment": 0.012,
+      "neutral": 0.071,
+      "contradiction": 0.918
+     },
+     "seconds": 0.426
+    },
+    {
+     "id": "m3-25",
+     "label": "neutral",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.002,
+      "neutral": 0.98,
+      "contradiction": 0.018
+     },
+     "seconds": 0.189
+    },
+    {
+     "id": "m3-26",
+     "label": "entailment",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.093,
+      "neutral": 0.88,
+      "contradiction": 0.027
+     },
+     "seconds": 0.394
+    },
+    {
+     "id": "m3-27",
+     "label": "neutral",
+     "partial": false,
+     "pred": "contradiction",
+     "decision": "contradicts",
+     "probs": {
+      "entailment": 0.0,
+      "neutral": 0.005,
+      "contradiction": 0.994
+     },
+     "seconds": 0.178
+    },
+    {
+     "id": "m3-28",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "pass",
+     "probs": {
+      "entailment": 0.994,
+      "neutral": 0.005,
+      "contradiction": 0.001
+     },
+     "seconds": 0.226
+    },
+    {
+     "id": "m3-29",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "pass",
+     "probs": {
+      "entailment": 0.976,
+      "neutral": 0.024,
+      "contradiction": 0.001
+     },
+     "seconds": 0.223
+    },
+    {
+     "id": "m3-30",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.57,
+      "neutral": 0.428,
+      "contradiction": 0.002
+     },
+     "seconds": 0.217
+    },
+    {
+     "id": "m3-31",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "pass",
+     "probs": {
+      "entailment": 0.826,
+      "neutral": 0.145,
+      "contradiction": 0.029
+     },
+     "seconds": 0.255
+    },
+    {
+     "id": "m3-32",
+     "label": "entailment",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.059,
+      "neutral": 0.911,
+      "contradiction": 0.029
+     },
+     "seconds": 0.277
+    },
+    {
+     "id": "neg-33",
+     "label": "contradiction",
+     "partial": false,
+     "pred": "contradiction",
+     "decision": "contradicts",
+     "probs": {
+      "entailment": 0.002,
+      "neutral": 0.0,
+      "contradiction": 0.998
+     },
+     "seconds": 0.186
+    },
+    {
+     "id": "neg-34",
+     "label": "contradiction",
+     "partial": false,
+     "pred": "contradiction",
+     "decision": "contradicts",
+     "probs": {
+      "entailment": 0.012,
+      "neutral": 0.023,
+      "contradiction": 0.965
+     },
+     "seconds": 0.311
+    },
+    {
+     "id": "neg-35",
+     "label": "contradiction",
+     "partial": false,
+     "pred": "contradiction",
+     "decision": "contradicts",
+     "probs": {
+      "entailment": 0.0,
+      "neutral": 0.002,
+      "contradiction": 0.998
+     },
+     "seconds": 0.204
+    },
+    {
+     "id": "neg-36",
+     "label": "contradiction",
+     "partial": false,
+     "pred": "contradiction",
+     "decision": "contradicts",
+     "probs": {
+      "entailment": 0.004,
+      "neutral": 0.008,
+      "contradiction": 0.989
+     },
+     "seconds": 0.229
+    }
+   ]
+  },
+  {
+   "model": "cross-encoder/nli-deberta-v3-base",
+   "load_seconds": 73.0,
+   "rss_after_load_mb": 1134,
+   "peak_rss_mb": 1235,
+   "seconds_per_pair_mean": 0.537,
+   "seconds_per_pair_p95": 0.763,
+   "accuracy_3way": 0.611,
+   "by_label": {
+    "entailment": "13/24",
+    "neutral": "5/7",
+    "contradiction": "4/5"
+   },
+   "decided_pass": 13,
+   "wrong_pass": [],
+   "decided_contradicts": 7,
+   "wrong_contradicts": [
+    "fx-15",
+    "m3-25",
+    "m3-27"
+   ],
+   "undecided": 16,
+   "rows": [
+    {
+     "id": "fx-1",
+     "label": "entailment",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.028,
+      "neutral": 0.972,
+      "contradiction": 0.0
+     },
+     "seconds": 0.548
+    },
+    {
+     "id": "fx-2",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "pass",
+     "probs": {
+      "entailment": 0.99,
+      "neutral": 0.009,
+      "contradiction": 0.001
+     },
+     "seconds": 0.384
+    },
+    {
+     "id": "fx-3",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "pass",
+     "probs": {
+      "entailment": 0.996,
+      "neutral": 0.003,
+      "contradiction": 0.0
+     },
+     "seconds": 0.709
+    },
+    {
+     "id": "fx-4",
+     "label": "entailment",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.003,
+      "neutral": 0.991,
+      "contradiction": 0.006
+     },
+     "seconds": 0.692
+    },
+    {
+     "id": "fx-5",
+     "label": "neutral",
+     "partial": true,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.0,
+      "neutral": 0.999,
+      "contradiction": 0.001
+     },
+     "seconds": 0.589
+    },
+    {
+     "id": "fx-6",
+     "label": "entailment",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.001,
+      "neutral": 0.989,
+      "contradiction": 0.01
+     },
+     "seconds": 0.382
+    },
+    {
+     "id": "fx-7",
+     "label": "entailment",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.038,
+      "neutral": 0.958,
+      "contradiction": 0.004
+     },
+     "seconds": 0.573
+    },
+    {
+     "id": "fx-8",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "pass",
+     "probs": {
+      "entailment": 0.965,
+      "neutral": 0.035,
+      "contradiction": 0.0
+     },
+     "seconds": 0.445
+    },
+    {
+     "id": "fx-9",
+     "label": "neutral",
+     "partial": true,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.001,
+      "neutral": 0.997,
+      "contradiction": 0.001
+     },
+     "seconds": 0.655
+    },
+    {
+     "id": "fx-10",
+     "label": "entailment",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.216,
+      "neutral": 0.784,
+      "contradiction": 0.001
+     },
+     "seconds": 0.68
+    },
+    {
+     "id": "fx-11",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "pass",
+     "probs": {
+      "entailment": 0.995,
+      "neutral": 0.005,
+      "contradiction": 0.0
+     },
+     "seconds": 0.565
+    },
+    {
+     "id": "fx-12",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "pass",
+     "probs": {
+      "entailment": 0.988,
+      "neutral": 0.012,
+      "contradiction": 0.0
+     },
+     "seconds": 0.571
+    },
+    {
+     "id": "fx-13",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "pass",
+     "probs": {
+      "entailment": 0.994,
+      "neutral": 0.005,
+      "contradiction": 0.001
+     },
+     "seconds": 0.698
+    },
+    {
+     "id": "fx-14",
+     "label": "contradiction",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.0,
+      "neutral": 0.795,
+      "contradiction": 0.205
+     },
+     "seconds": 0.334
+    },
+    {
+     "id": "fx-15",
+     "label": "entailment",
+     "partial": false,
+     "pred": "contradiction",
+     "decision": "contradicts",
+     "probs": {
+      "entailment": 0.002,
+      "neutral": 0.018,
+      "contradiction": 0.98
+     },
+     "seconds": 0.38
+    },
+    {
+     "id": "fx-16",
+     "label": "neutral",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.001,
+      "neutral": 0.991,
+      "contradiction": 0.008
+     },
+     "seconds": 0.763
+    },
+    {
+     "id": "fx-17",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "pass",
+     "probs": {
+      "entailment": 0.967,
+      "neutral": 0.032,
+      "contradiction": 0.0
+     },
+     "seconds": 0.7
+    },
+    {
+     "id": "fx-18",
+     "label": "entailment",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.203,
+      "neutral": 0.797,
+      "contradiction": 0.0
+     },
+     "seconds": 0.72
+    },
+    {
+     "id": "m3-19",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "pass",
+     "probs": {
+      "entailment": 0.901,
+      "neutral": 0.097,
+      "contradiction": 0.002
+     },
+     "seconds": 0.345
+    },
+    {
+     "id": "m3-20",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "pass",
+     "probs": {
+      "entailment": 0.943,
+      "neutral": 0.056,
+      "contradiction": 0.001
+     },
+     "seconds": 0.573
+    },
+    {
+     "id": "m3-21",
+     "label": "neutral",
+     "partial": true,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.006,
+      "neutral": 0.993,
+      "contradiction": 0.001
+     },
+     "seconds": 0.461
+    },
+    {
+     "id": "m3-22",
+     "label": "neutral",
+     "partial": true,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.009,
+      "neutral": 0.968,
+      "contradiction": 0.023
+     },
+     "seconds": 0.552
+    },
+    {
+     "id": "m3-23",
+     "label": "entailment",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.0,
+      "neutral": 0.999,
+      "contradiction": 0.0
+     },
+     "seconds": 0.461
+    },
+    {
+     "id": "m3-24",
+     "label": "entailment",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.005,
+      "neutral": 0.572,
+      "contradiction": 0.423
+     },
+     "seconds": 0.896
+    },
+    {
+     "id": "m3-25",
+     "label": "neutral",
+     "partial": false,
+     "pred": "contradiction",
+     "decision": "contradicts",
+     "probs": {
+      "entailment": 0.006,
+      "neutral": 0.08,
+      "contradiction": 0.914
+     },
+     "seconds": 0.365
+    },
+    {
+     "id": "m3-26",
+     "label": "entailment",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.072,
+      "neutral": 0.927,
+      "contradiction": 0.001
+     },
+     "seconds": 0.796
+    },
+    {
+     "id": "m3-27",
+     "label": "neutral",
+     "partial": false,
+     "pred": "contradiction",
+     "decision": "contradicts",
+     "probs": {
+      "entailment": 0.0,
+      "neutral": 0.008,
+      "contradiction": 0.992
+     },
+     "seconds": 0.333
+    },
+    {
+     "id": "m3-28",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "pass",
+     "probs": {
+      "entailment": 0.995,
+      "neutral": 0.005,
+      "contradiction": 0.0
+     },
+     "seconds": 0.384
+    },
+    {
+     "id": "m3-29",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "pass",
+     "probs": {
+      "entailment": 0.993,
+      "neutral": 0.007,
+      "contradiction": 0.0
+     },
+     "seconds": 0.44
+    },
+    {
+     "id": "m3-30",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "pass",
+     "probs": {
+      "entailment": 0.99,
+      "neutral": 0.01,
+      "contradiction": 0.0
+     },
+     "seconds": 0.43
+    },
+    {
+     "id": "m3-31",
+     "label": "entailment",
+     "partial": false,
+     "pred": "entailment",
+     "decision": "pass",
+     "probs": {
+      "entailment": 0.996,
+      "neutral": 0.004,
+      "contradiction": 0.0
+     },
+     "seconds": 0.57
+    },
+    {
+     "id": "m3-32",
+     "label": "entailment",
+     "partial": false,
+     "pred": "neutral",
+     "decision": "undecided",
+     "probs": {
+      "entailment": 0.47,
+      "neutral": 0.526,
+      "contradiction": 0.004
+     },
+     "seconds": 0.606
+    },
+    {
+     "id": "neg-33",
+     "label": "contradiction",
+     "partial": false,
+     "pred": "contradiction",
+     "decision": "contradicts",
+     "probs": {
+      "entailment": 0.001,
+      "neutral": 0.001,
+      "contradiction": 0.999
+     },
+     "seconds": 0.335
+    },
+    {
+     "id": "neg-34",
+     "label": "contradiction",
+     "partial": false,
+     "pred": "contradiction",
+     "decision": "contradicts",
+     "probs": {
+      "entailment": 0.022,
+      "neutral": 0.031,
+      "contradiction": 0.947
+     },
+     "seconds": 0.57
+    },
+    {
+     "id": "neg-35",
+     "label": "contradiction",
+     "partial": false,
+     "pred": "contradiction",
+     "decision": "contradicts",
+     "probs": {
+      "entailment": 0.0,
+      "neutral": 0.0,
+      "contradiction": 1.0
+     },
+     "seconds": 0.399
+    },
+    {
+     "id": "neg-36",
+     "label": "contradiction",
+     "partial": false,
+     "pred": "contradiction",
+     "decision": "contradicts",
+     "probs": {
+      "entailment": 0.0,
+      "neutral": 0.0,
+      "contradiction": 1.0
+     },
+     "seconds": 0.432
+    }
+   ]
+  }
+ ]
+}

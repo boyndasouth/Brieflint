@@ -522,6 +522,19 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   - **Hand labels first.** About 30 claim–passage pairs (fixtures, plus clean cites from opinions cached in M3) are labelled by hand **and committed before any model is run** (`eval/labels/m4_nli_pairs.jsonl`). The set includes clean pairs where the passage only partly supports the claim.
   - **Measured:** accuracy on those pairs, CPU time per pair, peak RAM, load time; the free Space's CPU and RAM from the HF docs.
   - **Dependency:** torch CPU-only on Linux (PyTorch CPU index through uv sources; one lockfile; Windows gets the CPU wheel by default), ONNX Runtime as the fallback. The model loads once, at startup. The NLI packages are an optional extra (`nli`), so CI never installs or downloads them; CI uses a stub.
+- **Measured (2026-12-15, offline after model downloads).** 36 pairs (`eval/labels/m4_nli_pairs.jsonl`, committed in 71b406f before any model ran): 24 entailment, 7 neutral (4 partial support, 2 unrelated passages), 5 contradiction (4 hand-written negations). 2 CPU threads (the free Space has 2 vCPU and 16 GB RAM, per the HF Spaces docs). Script `eval/m4_nli_compare.py`, report `eval/reports/m4_nli_compare.json`. Latency is on the dev laptop, not the Space.
+
+  | Model (license) | 3-way acc. | Passes ≥ 0.8 | Wrong passes | Contradicts ≥ 0.8 (wrong) | Undecided | Load | Peak RSS | s/pair (p95) |
+  |---|---|---|---|---|---|---|---|---|
+  | `cross-encoder/nli-deberta-v3-xsmall` (Apache-2.0) | 0.56 | 8 | 0 | 8 (4) | 20 | 45 s | 0.8 GB | 0.23 (0.38) |
+  | `cross-encoder/nli-deberta-v3-small` (Apache-2.0) | 0.53 | 7 | 0 | 9 (5) | 20 | 63 s | 1.2 GB | 0.28 (0.39) |
+  | **`cross-encoder/nli-deberta-v3-base` (Apache-2.0)** | **0.61** | **13** | **0** | 7 (3) | 16 | 73 s | 1.2 GB | 0.54 (0.76) |
+  | `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli` (MIT) | not measured | | | | | | | |
+
+  - **Choice: `cross-encoder/nli-deberta-v3-base`.** It passes the most clean pairs and, like the others, never passes a pair that isn't entailment (the 4 partial-support pairs included). Labels are read from each model's `config.json` `id2label`, because MoritzLaurer's order differs from the cross-encoders'.
+  - **Contradiction is unreliable at every size** (3–5 wrong of 7–9), mostly on unrelated passages. So an NLI "contradicts" is never final when the LLM is available: it goes to the judge. "NLI only → warning" (D22) applies when there is no LLM (privacy mode, or the judge failed).
+  - **MoritzLaurer not measured:** the dev machine's disk filled up during its download (246 MB free). The xsmall/small downloads were deleted after measuring. It can be run later with `--models MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli`; the choice is provisional until then.
+  - **Cost per cite:** 5 passages ≈ 2.7 s on 2 threads, unbatched. A 40-cite brief would spend about 2 minutes in NLI on the free Space.
 - **Status:** Approved (2026-12-15)
 
 ## D25: The LLM judge, privacy, and the `proposition` block (fills in SPEC §5 LLM judge contract, extends SPEC §6 Finding)

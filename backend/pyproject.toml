@@ -18,16 +18,36 @@ dependencies = [
     "pystemmer>=3.2.1",
 ]
 
+[project.optional-dependencies]
+# C4 NLI stage (DECISIONS D24). Not installed in CI: tests use a stub.
+nli = [
+    "torch>=2.5",
+    "transformers>=4.46",
+    "sentencepiece>=0.2",
+    "protobuf>=5",
+]
+
 [project.scripts]
 brieflint = "brieflint.cli:main"
 
 [dependency-groups]
 dev = [
+    "psutil>=7.2.2",
     "pytest>=8",
     "pytest-asyncio>=0.23",
     "respx>=0.21",
     "ruff>=0.6",
 ]
+
+# D24: CPU-only torch on Linux (the Space's Docker image); the default Linux wheel pulls ~2 GB of
+# CUDA libraries. Windows and macOS get CPU wheels from PyPI by default.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [build-system]
 requires = ["hatchling"]

@@ -14,9 +14,9 @@ WORKDIR /home/user/app
 
 # Dependencies first (cached layer), then the project itself.
 COPY --chown=user pyproject.toml uv.lock README.md ./
-RUN uv sync --frozen --no-dev --no-install-project
+RUN uv sync --frozen --no-dev --extra nli --no-install-project
 COPY --chown=user src ./src
-RUN uv sync --frozen --no-dev
+RUN uv sync --frozen --no-dev --extra nli
 
 EXPOSE 7860
 CMD ["uvicorn", "brieflint.api:app", "--host", "0.0.0.0", "--port", "7860"]
