@@ -1,0 +1,74 @@
+{
+ "created": "2026-12-15T23:03:33+00:00",
+ "data": "aux_train.jsonl",
+ "seed_misattributed": 20261217,
+ "seed_clean": 20261218,
+ "limits": {
+  "max_requests": 60,
+  "max_llm": 90
+ },
+ "aux_train_misattributed": {
+  "rows": 277,
+  "cite_reasons": {
+   "checkable": 230,
+   "full cite cut from the excerpt": 55,
+   "no C4 (no_claim)": 15,
+   "no C4 (reference)": 3,
+   "labelled cite not extracted": 1
+  },
+  "checkable_rows": 221
+ },
+ "misattributed_rows": [
+  890,
+  854,
+  869,
+  881,
+  719,
+  736,
+  850,
+  846,
+  888,
+  853,
+  701,
+  829,
+  8,
+  752,
+  704,
+  882,
+  862,
+  880
+ ],
+ "clean_rows": [
+  533,
+  305,
+  532,
+  485,
+  241,
+  456,
+  288,
+  44,
+  464,
+  664
+ ],
+ "misattributed_claims": 18,
+ "clean_claims": 56,
+ "courtlistener": {
+  "lookup_keys": 63,
+  "lookup_keys_uncached": 54,
+  "lookup_requests": 1,
+  "opinion_requests_max": 55,
+  "total_requests_max": 56
+ },
+ "llm": {
+  "calls_max": 74,
+  "recorded_token_basis": {
+   "calls": 18,
+   "prompt_mean": 1333,
+   "prompt_max": 1618,
+   "completion_mean": 380,
+   "completion_max": 799
+  },
+  "prompt_tokens_max_est": 98642,
+  "completion_tokens_max_est": 28120
+ }
+}
