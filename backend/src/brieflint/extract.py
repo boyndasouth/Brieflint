@@ -54,6 +54,9 @@ class ExtractedCitation:
     kind: CitationKind
     start: int  # offset in the joined, cleaned text (internal only)
     end: int = 0  # end of the matched span in the joined, cleaned text (internal only)
+    # Start of the case name before the cite (eyecite's full span), else `start`. eyecite can
+    # start it late ("Inc. v. …" for "Star Mark Mgmt., Inc. v. …"); claims.py trims the rest.
+    name_start: int = -1
     resolves_to: str | None = None
     # Full case citations only:
     lookup_key: str | None = None  # normalized "925 F.3d 1339", sent to Citation Lookup
@@ -305,6 +308,7 @@ def extract_document(paragraphs: list[Paragraph]) -> Document:
             kind=kind,
             start=s,
             end=e,
+            name_start=min(fs, s),
         )
         if isinstance(c, FullCaseCitation):
             meta = c.metadata
@@ -338,6 +342,7 @@ def extract_document(paragraphs: list[Paragraph]) -> Document:
             kind="full",
             start=s,
             end=e,
+            name_start=s,
             reporter=reporter,
             volume=cite.split(" ", 1)[0],
             case_name=name,
