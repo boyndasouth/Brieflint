@@ -272,7 +272,7 @@ brieflint/
 | # | Day | Goal | Exit check |
 |---|---|---|---|
 | M0 | ½ | Accounts (CourtListener token + EDU request, Groq, Gemini, Turso, HF, Cloudflare); read the LePhantomCite paper; download the dataset; scaffold repo, CI, DECISIONS D1–D5 | CI green on empty skeleton; real CL limits recorded |
-| M1 | 1 | Backend core: extract → C1/C2 → verdicts; cache; rate limiter; `brieflint check file.txt` CLI | Fixture 1 flags every fake cite as `problem`; fixture 2 has zero problems; tests use recorded responses |
+| M1 | 1 | Backend core: extract → C1/C2 → verdicts; cache; rate limiter; `brieflint check file.txt` CLI | Every fake cite in fixture 1 comes back not verified, with a specific reason; fixture 2 has zero problems; tests use recorded responses (DECISIONS D11) |
 | M2 | 2 | Add-in skeleton: sideload, read paragraphs, call API, results list, click-to-jump, highlight | Works in Word desktop **and** Word on the web on fixture docs |
 | M3 | 3 | Opinion fetch + C3 quote fidelity + short-cite/Id. resolution | Fixture 3 altered quote → `problem` with diff shown |
 | M4 | 4 | C4 cascade: bm25s → NLI → LLM judge + evidence verification | Fixture 3 misattributed proposition → `problem`; zero unverified evidence shown in UI |

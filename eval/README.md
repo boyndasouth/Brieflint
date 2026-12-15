@@ -21,6 +21,25 @@ Do not commit anything under `data/`.
 - `m1_clean_breakdown.py`: why clean citations aren't `verified`. It replays the same rows from a **copy** of the cache with no live calls. Counts go to `reports/m1_clean_breakdown.json`; per-citation detail (dataset text) goes to `data/derived/` (gitignored).
 - Eval-only preprocessing (DECISIONS D10-P7): `*` markdown emphasis is removed from the dataset text before extraction.
 
+## M1 results: clean citations, before and after (final)
+
+152 citations labelled clean in the M1 probe sample (`aux_train`, seed 20261214, 50 rows). Replayed from cache with no live calls; counts come from `reports/m1_clean_breakdown.json` (final row) and DECISIONS D9/D10.
+
+| | problem | warning | unverifiable | missed by extraction |
+|---|---|---|---|---|
+| Probe run (M1 code before D9) | 15 | 19 | 28 | 4 |
+| After D9 + evidence fix | 16 | 17 | 27 | 4 |
+| After D10 (final M1) | 1 | 18 | 37 | 4 |
+
+- **The final `problem`** is the Beros typo in the source brief (see below). That's a correct catch, so there are 0 false-positive problems.
+- **`unverifiable`:**
+  - 27 short cites whose full cite isn't in the excerpt;
+  - 10 Westlaw/Lexis cites (D10-P1).
+- **`warning`:**
+  - 12 ambiguous cites, where CourtListener lists one case as several decisions with different dates or names (kept by the D10-P5 guard);
+  - 2 "not found" outside the well-covered reporters (D10-P2);
+  - 4 year or partial-name differences.
+
 ## Dataset notes: labelling errors we found
 
 These citations are labelled clean in LePhantomCite, but they are mistakes in the source brief. Brieflint flags them correctly, so they are **not** counted as false positives (`KNOWN_LABEL_ERRORS` in `m1_clean_breakdown.py`). They should be reported to the dataset authors, as their README asks.

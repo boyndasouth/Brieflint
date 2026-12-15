@@ -271,3 +271,10 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   - What remains: 12 ambiguous cites (CourtListener lists one case as several decisions, which P5's guard keeps as `warning`), 2 not found outside covered reporters, 4 year or partial-name warnings, and 27 short cites without their full cite in the excerpt.
 - **Status:** Approved (2026-12-15)
 
+## D11: M1 exit check wording (overrides SPEC §12, M1 row)
+
+- **Context:** D10-P1 and P2 mean that on the free tier, a "not found" on a Westlaw cite or an Illinois neutral cite isn't proof that the case is fake. In fixture 1, Martinez and Durden (WL) come back `unverifiable` and Shaboon (`2013 IL App (1st) 111279-U`) comes back `warning`, each with a specific reason. The other 8 fake cites are `problem`.
+- **Decision:** the M1 exit check reads: "Every fake cite in fixture 1 comes back not verified, with a specific reason; fixture 2 has zero problems." Tests must still use recorded responses. `tests/test_fixtures_e2e.py` asserts the exact verdict and reason for each fake cite. The P2 reporter list stays as it is.
+- **M1 closed 2026-12-15:** the exit check passes, CI is green, and the clean-citation results are recorded in `eval/README.md`.
+- **Status:** Approved (2026-12-15)
+
