@@ -29,12 +29,13 @@ from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 from brieflint.cache import Cache, open_cache
 from brieflint.claims import extract_claims
 from brieflint.existence import local_check
 from brieflint.extract import extract_document
 from brieflint.models import Paragraph
-from dotenv import load_dotenv
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from m1_reporter_probe import core, prep_text
@@ -157,9 +158,7 @@ async def main_async(args: argparse.Namespace) -> int:
     load_dotenv(ROOT / "backend" / ".env", override=False)
     lines = DATA.read_text(encoding="utf-8").splitlines()
     rows = {i: json.loads(line) for i, line in enumerate(lines) if line.strip()}
-    mis_ids = [
-        i for i, r in rows.items() if any(MISATTR in v for v in labels_of(r).values())
-    ]
+    mis_ids = [i for i, r in rows.items() if any(MISATTR in v for v in labels_of(r).values())]
     clean_ids = [i for i, r in rows.items() if not labels_of(r)]
     info = {i: analyse(rows[i]) for i in mis_ids}
     reasons: Counter = Counter()
@@ -189,13 +188,10 @@ async def main_async(args: argparse.Namespace) -> int:
                 keys |= info[i]["lookup_keys"]
                 cases |= info[i]["cases"]
             cost = await estimate(cache, keys, cases)
-            claims = sum(
-                info[i]["mis_claims"] + info[i]["clean_claims"] for i in picked_mis
-            )
+            claims = sum(info[i]["mis_claims"] + info[i]["clean_claims"] for i in picked_mis)
             claims += sum(info[i]["clean_claims"] for i in picked_clean)
             if (
-                cost["total_requests_max"] <= args.max_requests
-                and claims <= args.max_llm
+                cost["total_requests_max"] <= args.max_requests and claims <= args.max_llm
             ) or n == 0:
                 break
             n -= 1
@@ -227,12 +223,8 @@ async def main_async(args: argparse.Namespace) -> int:
         },
     }
     PLAN.write_text(json.dumps(plan, indent=1) + "\n", encoding="utf-8")
-    print(
-        json.dumps({k: v for k, v in plan.items() if not k.endswith("_rows")}, indent=1)
-    )
-    print(
-        f"misattributed rows: {len(picked_mis)}  clean rows: {len(picked_clean)}  -> {PLAN}"
-    )
+    print(json.dumps({k: v for k, v in plan.items() if not k.endswith("_rows")}, indent=1))
+    print(f"misattributed rows: {len(picked_mis)}  clean rows: {len(picked_clean)}  -> {PLAN}")
     return 0
 
 

@@ -18,56 +18,69 @@ import json
 import os
 import sys
 import time
+from collections.abc import Iterable
 from pathlib import Path
-
-ROOT = Path(__file__).resolve().parent.parent
-TESTS = ROOT / "backend" / "tests"
-sys.path.insert(0, str(TESTS))
-
-os.environ["HF_HUB_OFFLINE"] = "1"  # the model is in the local cache; no download
-os.environ["GROQ_API_KEY"] = "replay"  # providers() needs a key; every call is replayed
-os.environ["GEMINI_API_KEY"] = ""
-os.environ["GEMINI_FALLBACK"] = "false"
-os.environ["BRIEFLINT_NLI"] = "on"
-os.environ.pop("COURTLISTENER_TOKEN", None)
+from typing import Any, Never
 
 import httpx
 import respx
+
 from brieflint import llm, pipeline
 from brieflint.cache import SQLiteCache
 from brieflint.courtlistener import CourtListener
 from brieflint.evidence import strip_unverified
 from brieflint.extract import paragraphs_from_text
+from brieflint.models import CitationResult
 from brieflint.nli import get_nli
-from brieflint.pipeline import run_check
+from brieflint.outcome import CheckOutcome
+from brieflint.pipeline import CheckRun, run_check
 from brieflint.ratelimit import Budget, LimitConfig
 from brieflint.verdict import decide
-from conftest import (
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "backend" / "tests"))
+from conftest import (  # the recorded-response helpers the tests use
     FIXTURES,
     mock_recorded_lookup,
     mock_recorded_opinions,
     recorded_llm,
 )
 
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def offline_env() -> None:
+    """Replay only: no CourtListener token, no real LLM key, no model download."""
+    os.environ["HF_HUB_OFFLINE"] = "1"  # the model is in the local cache
+    os.environ["GROQ_API_KEY"] = "replay"  # providers() needs a key; every call is replayed
+    os.environ["GEMINI_API_KEY"] = ""
+    os.environ["GEMINI_FALLBACK"] = "false"
+    os.environ["BRIEFLINT_NLI"] = "on"
+    os.environ.pop("COURTLISTENER_TOKEN", None)
+
+
 STEMS = ["mata_excerpt", "clean_excerpt", "altered_excerpt"]
 LLM_STEMS = ["clean_excerpt", "altered_excerpt"]
 OUT = ROOT / "eval" / "reports" / "m4_fixtures.json"
 
 
-async def _no_live(*a, **k):
+async def _no_live(*a: object, **k: object) -> Never:
     raise RuntimeError("live LLM call blocked")
 
 
-CAPTURED: list[tuple] = []  # (kind, outcomes) per decide() call, in result order
+CAPTURED: list[
+    tuple[str, list[CheckOutcome]]
+] = []  # (kind, outcomes) per decide() call, in result order
 
 
-def _capture(kind, outcomes):
+def _capture(kind: str, outcomes: Iterable[CheckOutcome]) -> str:
     outs = list(outcomes)
     CAPTURED.append((kind, outs))
     return decide(kind, outs)
 
 
-def without_c3(results, captured) -> dict[str, str]:
+def without_c3(
+    results: list[CitationResult], captured: list[tuple[str, list[CheckOutcome]]]
+) -> dict[str, str]:
     """Each cite's verdict with C3's outcomes removed (C1, C2 and C4 only), so a cite that is
     already a quote problem can't hide a C4 false alarm."""
     return {
@@ -76,7 +89,7 @@ def without_c3(results, captured) -> dict[str, str]:
     }
 
 
-async def run(stem: str, depth: str, nli, complete):
+async def run(stem: str, depth: str, nli: Any, complete: Any) -> tuple[CheckRun, int]:
     async def sleep(s: float) -> None:
         return None
 
@@ -100,7 +113,7 @@ async def run(stem: str, depth: str, nli, complete):
     return r, len(route.calls)
 
 
-def row(res) -> dict:
+def row(res: CitationResult) -> dict:
     out = {
         "id": res.id,
         "cite": res.matched_text,
@@ -123,6 +136,7 @@ def row(res) -> dict:
 
 
 async def main() -> int:
+    offline_env()
     llm._litellm_complete = _no_live  # belt and braces: replay only
     pipeline.decide = _capture
     t0 = time.monotonic()
@@ -158,9 +172,7 @@ async def main() -> int:
             for r in full.results
             for f in r.findings
             if (f.evidence and not f.evidence.verified and f.evidence.snippet)
-            or (
-                f.proposition and f.proposition.passage_text and not f.evidence.verified
-            )
+            or (f.proposition and f.proposition.passage_text and not f.evidence.verified)
         )
         report["fixtures"][stem] = {
             "opinion_fetches": {"fast": fast_fetches, "full": full_fetches},
@@ -173,9 +185,7 @@ async def main() -> int:
             "llm_downgrades": full.llm_downgrades,
             "stripped_by_last_guard": stripped,
             "unverified_text_shown": unverified_shown,
-            "problems_fast": sorted(
-                r.matched_text for r in fast.results if r.verdict == "problem"
-            ),
+            "problems_fast": sorted(r.matched_text for r in fast.results if r.verdict == "problem"),
             "new_problems_full": new_problems,
             "new_problems_c3_off": new_problems_c3_off,
             "verdict_changes": [
@@ -195,9 +205,7 @@ async def main() -> int:
         if unverified_shown or stripped:
             ok = False
     report["seconds"] = round(time.monotonic() - t0, 1)
-    OUT.write_text(
-        json.dumps(report, indent=1, ensure_ascii=False) + "\n", encoding="utf-8"
-    )
+    OUT.write_text(json.dumps(report, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"-> {OUT.relative_to(ROOT)} ({report['seconds']} s)")
     return 0 if ok else 1
 
