@@ -86,7 +86,7 @@ The 10 clean-quote alarms, one by one (D7-style guard):
 | 109 | warning | Elkind: the brief puts "not" inside the quotation marks; the opinion doesn't have it there | The brief (correct catch) |
 | 300 | warning | Doe v. A Corp.: the brief adds "his" ("adjudication of his rights") | The brief (correct catch) |
 
-**All 4 clean-quote problems are Brieflint false alarms**, and these must be fixed before M5. 3 of the 6 warnings are real misquotes in the source briefs. No thresholds were changed based on this run; the fixes are proposed in DECISIONS.
+**All 4 clean-quote problems are Brieflint false alarms**, and these must be fixed before M5. 3 of the 6 warnings are real misquotes in the source briefs. No thresholds were changed based on this run. The fixes are proposed for a decision and not yet built.
 
 ## Dataset notes: labelling errors we found
 
