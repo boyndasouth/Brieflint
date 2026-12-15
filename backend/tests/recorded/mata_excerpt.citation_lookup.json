@@ -1,0 +1,768 @@
+{
+  "fixture": "mata_excerpt.txt",
+  "endpoint": "POST /citation-lookup/",
+  "note": "Recorded live by scripts/record_cl.py. Public court data only.",
+  "exchanges": [
+    {
+      "request_text": "925 F.3d 1339; 2013 IL App (1st) 111279-U; 905 F. Supp. 2d 121; 2019 WL 4639462; 2017 WL 2418825; 174 F.3d 366; 516 F.3d 1237; 738 F.2d 1153; 92 F.3d 1074; 772 F.3d 1278; 556 F.2d 713",
+      "status_code": 200,
+      "retry_after": null,
+      "json": [
+        {
+          "citation": "925 F.3d 1339",
+          "normalized_citations": [
+            "925 F.3d 1339"
+          ],
+          "start_index": 0,
+          "end_index": 13,
+          "status": 404,
+          "error_message": "Citation not found: '925 F.3d 1339'",
+          "clusters": []
+        },
+        {
+          "citation": "2013 IL App (1st) 111279-U",
+          "normalized_citations": [
+            "2013 IL App (1st) 111279-U"
+          ],
+          "start_index": 15,
+          "end_index": 41,
+          "status": 404,
+          "error_message": "Citation not found: '2013 IL App (1st) 111279-U'",
+          "clusters": []
+        },
+        {
+          "citation": "905 F. Supp. 2d 121",
+          "normalized_citations": [
+            "905 F. Supp. 2d 121"
+          ],
+          "start_index": 43,
+          "end_index": 62,
+          "status": 200,
+          "error_message": "",
+          "clusters": [
+            {
+              "resource_uri": "https://www.courtlistener.com/api/rest/v4/clusters/2661490/",
+              "id": 2661490,
+              "absolute_url": "/opinion/2661490/united-states-of-america-v-iss-marine-services-inc/",
+              "panel": [],
+              "non_participating_judges": [],
+              "docket_id": 159340,
+              "docket": "https://www.courtlistener.com/api/rest/v4/dockets/159340/",
+              "sub_opinions": [
+                "https://www.courtlistener.com/api/rest/v4/opinions/2661490/"
+              ],
+              "citations": [
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "905",
+                  "reporter": "F. Supp. 2d",
+                  "page": "121",
+                  "type": 1
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "84",
+                  "reporter": "Fed. R. Serv. 3d",
+                  "page": "384",
+                  "type": 4
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "2012",
+                  "reporter": "WL",
+                  "page": "5873682",
+                  "type": 7
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "2012",
+                  "reporter": "U.S. Dist. LEXIS",
+                  "page": "166088",
+                  "type": 6
+                }
+              ],
+              "cluster_redirections": [],
+              "date_created": "2014-10-30T00:07:15.907489-07:00",
+              "date_modified": "2024-11-07T03:46:18.986977-08:00",
+              "judges": "Judge Beryl A. Howell",
+              "date_filed": "2012-11-21",
+              "date_filed_is_approximate": false,
+              "slug": "united-states-of-america-v-iss-marine-services-inc",
+              "case_name_short": "",
+              "case_name": "United States of America v. Iss Marine Services, Inc.",
+              "case_name_full": "UNITED STATES of America, Et Al., Petitioners, v. ISS MARINE SERVICES, INC., Respondent",
+              "scdb_id": "",
+              "scdb_decision_direction": null,
+              "scdb_votes_majority": null,
+              "scdb_votes_minority": null,
+              "source": "CU",
+              "procedural_history": "",
+              "attorneys": "Brian P. Hudak, U.S. Attorney’s Office, Washington, DC, for Petitioners., Alan William Hugh Gourley, Justin P. Murphy, Crowell & Moring, LLP, Washington, DC, for Respondent.",
+              "nature_of_suit": "Magistrate Case",
+              "posture": "",
+              "syllabus": "",
+              "headnotes": "",
+              "summary": "",
+              "disposition": "",
+              "history": "",
+              "other_dates": "",
+              "cross_reference": "",
+              "correction": "",
+              "citation_count": 37,
+              "precedential_status": "Published",
+              "date_blocked": null,
+              "blocked": false,
+              "filepath_json_harvard": "law.free.cap.f-supp-2d.905/121.3825190.json",
+              "filepath_pdf_harvard": "harvard_pdf/2661490.pdf",
+              "filepath_xml_scan": null,
+              "filepath_pdf_scan": null,
+              "arguments": "",
+              "headmatter": "<parties id=\"b161-4\">\n    UNITED STATES of America, et al., Petitioners, v. ISS MARINE SERVICES, INC., Respondent.\n   </parties><br><docketnumber id=\"b161-8\">\n    Action No. 12-481(BAH).\n   </docketnumber><br><court id=\"b161-9\">\n    United States District Court, District of Columbia.\n   </court><br><decisiondate id=\"b161-10\">\n    Nov. 21, 2012.\n   </decisiondate><br><attorneys id=\"b163-13\">\n<span citation-index=\"1\" class=\"star-pagination\" label=\"123\"> \n     *123\n     </span>\n    Brian P. Hudak, U.S. Attorney’s Office, Washington, DC, for Petitioners.\n   </attorneys><br><attorneys id=\"b163-14\">\n    Alan William Hugh Gourley, Justin P. Murphy, Crowell &amp; Moring, LLP, Washington, DC, for Respondent.\n   </attorneys>"
+            }
+          ]
+        },
+        {
+          "citation": "2019 WL 4639462",
+          "normalized_citations": [
+            "2019 WL 4639462"
+          ],
+          "start_index": 64,
+          "end_index": 79,
+          "status": 404,
+          "error_message": "Citation not found: '2019 WL 4639462'",
+          "clusters": []
+        },
+        {
+          "citation": "2017 WL 2418825",
+          "normalized_citations": [
+            "2017 WL 2418825"
+          ],
+          "start_index": 81,
+          "end_index": 96,
+          "status": 404,
+          "error_message": "Citation not found: '2017 WL 2418825'",
+          "clusters": []
+        },
+        {
+          "citation": "174 F.3d 366",
+          "normalized_citations": [
+            "174 F.3d 366"
+          ],
+          "start_index": 98,
+          "end_index": 110,
+          "status": 200,
+          "error_message": "",
+          "clusters": [
+            {
+              "resource_uri": "https://www.courtlistener.com/api/rest/v4/clusters/3011108/",
+              "id": 3011108,
+              "absolute_url": "/opinion/3011108/greenleaf-v-garlock-inc/",
+              "panel": [],
+              "non_participating_judges": [],
+              "docket_id": 2868534,
+              "docket": "https://www.courtlistener.com/api/rest/v4/dockets/2868534/",
+              "sub_opinions": [
+                "https://www.courtlistener.com/api/rest/v4/opinions/3011108/"
+              ],
+              "citations": [
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "174",
+                  "reporter": "F.3d",
+                  "page": "352",
+                  "type": 1
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "1999",
+                  "reporter": "U.S. App. LEXIS",
+                  "page": "7927",
+                  "type": 6
+                }
+              ],
+              "cluster_redirections": [],
+              "date_created": "2015-10-13T14:39:18.055618-07:00",
+              "date_modified": "2024-11-04T14:17:41.290429-08:00",
+              "judges": "Stapleton, Roth, Longobardi",
+              "date_filed": "1999-04-26",
+              "date_filed_is_approximate": false,
+              "slug": "greenleaf-v-garlock-inc",
+              "case_name_short": "Greenleaf",
+              "case_name": "Greenleaf v. Garlock, Inc.",
+              "case_name_full": "Charles GREENLEAF, Jr., Alternate Executor of the Estate of Charles Greenleaf, Sr., Deceased; Naomi Greenleaf, in Her Own Right v. GARLOCK, INC.; Fibreboard Corporation; Celotex Corporation; Owens Corning Fiberglas Corp.; Owens-Illinois Glass Co.; Eagle-Picher Industries, Inc.; John Crane-Houdaille, Inc.; A.W. Chesterton; Sepco Corp.; Uniroyal, Inc.; Owens Corning Fiberglas Corp.; Owens-Illinois Glass Co., Third-Party Plaintiffs, v. Hopeman Brothers, Inc.; Combustion Engineering, Inc.; Anchor Packing Co., Inc.; Armstrong World Industries, Inc.; Green Tweed & Co., Inc.; Melrath Gasket Company, Inc.; Melrath Basket Holding Co., Inc.; Pars Manufacturing Co., Third-Party Defendants. Owens Corning, Appellant, No. 97-1820; Charles Greenleaf, Jr., Alternate Executor of the Estate of Charles Greenleaf, Sr., Deceased; Naomi Greenleaf, in Her Own Right v. Garlock, Inc.; Fibreboard Corporation; Celotex Corporation; Owens Corning Fiberglas Corp.; Owens-Illinois Glass Co.; Eagle-Picher Industries, Inc.; John Crane-Houdaille, Inc.; A.W. Chesterton; Sepco Corp.; Uniroyal, Inc.; Owens Corning Fiberglas Corp.; Owens-Illinois Glass Co., Third-Party Plaintiffs, v. Hopeman Brothers, Inc.; Combustion Engineering, Inc.; Anchor Packing Co., Inc.; Armstrong World Industries, Inc.; Green Tweed & Co., Inc.; Melrath Gasket Company, Inc.; Melrath Basket Holding Co., Inc.; Pars Manufacturing Co., Third-Party Defendants. Garlock, Inc., Appellant, No. 97-1821",
+              "scdb_id": "",
+              "scdb_decision_direction": null,
+              "scdb_votes_majority": null,
+              "scdb_votes_minority": null,
+              "source": "CU",
+              "procedural_history": "",
+              "attorneys": "Catherine N. Jasons, Robert N. Spinelli, W. Matthew Reber (Argued), Kelley, Ja-sons, McGuire & Spinelli, Philadelphia, for Owens Corning Appellant in No. 97-1820., Fredric L. Goldfein (Argued), David C. Weinberg, Deborah M. Knight, Goldfein & Joseph, Philadelphia, PA, for Garlock, Inc. Appellant in No. 97-1821., Martin Greitzer (Argued), Leé B. Balef-sky, John M. Mason, Greitzer & Locks, Philadelphia, PA, for Appellees.",
+              "nature_of_suit": "",
+              "posture": "",
+              "syllabus": "",
+              "headnotes": "",
+              "summary": "",
+              "disposition": "",
+              "history": "",
+              "other_dates": "Argued Sept. 15, 1998.",
+              "cross_reference": "",
+              "correction": "",
+              "citation_count": 25,
+              "precedential_status": "Unknown",
+              "date_blocked": null,
+              "blocked": false,
+              "filepath_json_harvard": "law.free.cap.f3d.174/352.11620144.json",
+              "filepath_pdf_harvard": "harvard_pdf/3011108.pdf",
+              "filepath_xml_scan": null,
+              "filepath_pdf_scan": null,
+              "arguments": "",
+              "headmatter": "<parties id=\"b398-7\">\n    Charles GREENLEAF, Jr., Alternate Executor of The Estate of Charles Greenleaf, Sr., Deceased; Naomi Greenleaf, In Her Own Right v. GARLOCK, INC.; Fibreboard Corporation; Celotex Corporation; Owens Corning Fiberglas Corp.; Owens-Illinois Glass Co.; Eagle-Picher Industries, Inc.; John Crane-Houdaille, Inc.; A.W. Chesterton; Sepco Corp.; Uniroyal, Inc. Owens Corning Fiberglas Corp.; Owens-Illinois Glass Co., Third-Party Plaintiffs, v. Hopeman Brothers, Inc.; Combustion Engineering, Inc.; Anchor Packing Co., Inc.; Armstrong World Industries, Inc.; Green Tweed &amp; Co., Inc.; Melrath Gasket Company, Inc.; Melrath Basket Holding Co., Inc.; Pars Manufacturing Co., Third-Party Defendants. Owens Corning, Appellant, No. 97-1820. Charles Greenleaf, Jr., Alternate Executor of the Estate of Charles Greenleaf, Sr., Deceased; Naomi Greenleaf, In Her Own Right v. Garlock, Inc.; Fibreboard Corporation; Celotex Corporation; Owens Corning Fiberglas Corp.; Owens-Illinois Glass Co.; Eagle-Picher Industries, Inc.; John Crane-Houdaille, Inc.; A.W. Chesterton; Sepco Corp.; Uniroyal, Inc. Owens Corning Fiberglas Corp.; Owens-Illinois Glass Co., Third-Party Plaintiffs, v. Hopeman Brothers, Inc.; Combustion Engineering, Inc.; Anchor Packing Co., Inc.; Armstrong World Industries, Inc.; Green Tweed &amp; Co., Inc.; Melrath Gasket Company, Inc.; Melrath Basket Holding Co., Inc.; Pars Manufacturing Co., Third-Party Defendants. Garlock, Inc., Appellant, No. 97-1821.\n   </parties><docketnumber id=\"Adt\">\n    Nos. 97-1820, 97-1821.\n   </docketnumber><br><court id=\"b398-23\">\n    United States Court of Appeals, Third Circuit.\n   </court><br><otherdate id=\"b398-24\">\n    Argued Sept. 15, 1998.\n   </otherdate><br><decisiondate id=\"b398-25\">\n    Filed April 26, 1999.\n   </decisiondate><br><attorneys id=\"b401-12\">\n<span citation-index=\"1\" class=\"star-pagination\" label=\"355\"> \n     *355\n     </span>\n    Catherine N. Jasons, Robert N. Spinelli, W. Matthew Reber (Argued), Kelley, Ja-sons, McGuire &amp; Spinelli, Philadelphia, for Owens Corning Appellant in No. 97-1820.\n   </attorneys><br><attorneys id=\"b401-15\">\n    Fredric L. Goldfein (Argued), David C. Weinberg, Deborah M. Knight, Goldfein\n    <em>\n     &amp;\n    </em>\n    Joseph, Philadelphia, PA, for Garlock, Inc. Appellant in No. 97-1821.\n   </attorneys><br><attorneys id=\"b401-16\">\n    Martin Greitzer (Argued), Leé B. Balef-sky, John M. Mason, Greitzer\n    <em>\n     &amp;\n    </em>\n    Locks, Philadelphia, PA, for Appellees.\n   </attorneys><br><judges id=\"b401-17\">\n    Before: STAPLETON and ROTH, Circuit Judges, and LONGOBARDI,\n    <a class=\"footnote\" href=\"#fn*\" id=\"fn*_ref\">\n     *\n    </a>\n    District Judge.\n   </judges><div class=\"footnotes\"><div class=\"footnote\" id=\"fn*\" label=\"*\">\n<a class=\"footnote\" href=\"#fn*_ref\">\n     *\n    </a>\n<p id=\"b401-13\">\n     Honorable Joseph J. Longobardi, Senior United States District Judge for the District of Delaware, sitting by designation.\n    </p>\n</div></div>"
+            }
+          ]
+        },
+        {
+          "citation": "516 F.3d 1237",
+          "normalized_citations": [
+            "516 F.3d 1237"
+          ],
+          "start_index": 112,
+          "end_index": 125,
+          "status": 404,
+          "error_message": "Citation not found: '516 F.3d 1237'",
+          "clusters": []
+        },
+        {
+          "citation": "738 F.2d 1153",
+          "normalized_citations": [
+            "738 F.2d 1153"
+          ],
+          "start_index": 127,
+          "end_index": 140,
+          "status": 200,
+          "error_message": "",
+          "clusters": [
+            {
+              "resource_uri": "https://www.courtlistener.com/api/rest/v4/clusters/438784/",
+              "id": 438784,
+              "absolute_url": "/opinion/438784/frank-gibbs-jr-v-maxwell-house-a-division-of-general-foods-corporation/",
+              "panel": [],
+              "non_participating_judges": [],
+              "docket_id": 226697,
+              "docket": "https://www.courtlistener.com/api/rest/v4/dockets/226697/",
+              "sub_opinions": [
+                "https://www.courtlistener.com/api/rest/v4/opinions/438784/"
+              ],
+              "citations": [
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "738",
+                  "reporter": "F.2d",
+                  "page": "1153",
+                  "type": 1
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "39",
+                  "reporter": "Fed. R. Serv. 2d",
+                  "page": "1145",
+                  "type": 4
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "1984",
+                  "reporter": "U.S. App. LEXIS",
+                  "page": "19709",
+                  "type": 6
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "34",
+                  "reporter": "Empl. Prac. Dec. (CCH)",
+                  "page": "34,571",
+                  "type": 4
+                }
+              ],
+              "cluster_redirections": [],
+              "date_created": "2015-10-13T18:30:13.346719-07:00",
+              "date_modified": "2024-11-04T06:48:56.742890-08:00",
+              "judges": "Roney, Tjoflat, Anderson",
+              "date_filed": "1984-08-09",
+              "date_filed_is_approximate": false,
+              "slug": "frank-gibbs-jr-v-maxwell-house-a-division-of-general-foods-corporation",
+              "case_name_short": "",
+              "case_name": "Frank Gibbs, Jr. v. Maxwell House, a Division of General Foods Corporation",
+              "case_name_full": "Frank GIBBS, Jr., Plaintiff-Appellant, v. MAXWELL HOUSE, a DIVISION OF GENERAL FOODS CORPORATION, Defendant-Appellee",
+              "scdb_id": "",
+              "scdb_decision_direction": null,
+              "scdb_votes_majority": null,
+              "scdb_votes_minority": null,
+              "source": "RU",
+              "procedural_history": "",
+              "attorneys": "Deitra Micks, Stephen Pajcic, Jacksonville, Fla., for plaintiff-appellant., Richard R. Boisseau, Kilpatrick & Cody, L. Dale Owens, Atlanta, Ga., William S. Ostan, White Plains, N.Y., for defendantappellee.",
+              "nature_of_suit": "",
+              "posture": "",
+              "syllabus": "",
+              "headnotes": "",
+              "summary": "<p>Non-Argument Calendar.</p>",
+              "disposition": "",
+              "history": "",
+              "other_dates": "",
+              "cross_reference": "",
+              "correction": "",
+              "citation_count": 37,
+              "precedential_status": "Published",
+              "date_blocked": null,
+              "blocked": false,
+              "filepath_json_harvard": "law.free.cap.f2d.738/1153.661698.json",
+              "filepath_pdf_harvard": "harvard_pdf/438784.pdf",
+              "filepath_xml_scan": null,
+              "filepath_pdf_scan": null,
+              "arguments": "",
+              "headmatter": "<parties data-order=\"0\" data-type=\"parties\" id=\"b1259-7\">\n    Frank GIBBS, Jr., Plaintiff-Appellant, v. MAXWELL HOUSE, A DIVISION OF GENERAL FOODS CORPORATION, Defendant-Appellee.\n   </parties><br><docketnumber data-order=\"1\" data-type=\"docketnumber\" id=\"b1259-9\">\n    No. 83-3663.\n   </docketnumber><br><p data-order=\"2\" data-type=\"summary\" id=\"b1259-10\">\n    Non-Argument Calendar.\n   </p><br><court data-order=\"3\" data-type=\"court\" id=\"b1259-11\">\n    United States Court of Appeals, Eleventh Circuit.\n   </court><br><decisiondate data-order=\"4\" data-type=\"decisiondate\" id=\"b1259-12\">\n    August 9, 1984.\n   </decisiondate><br><attorneys data-order=\"5\" data-type=\"attorneys\" id=\"b1260-5\">\n<span citation-index=\"1\" class=\"star-pagination\" label=\"1154\"> \n     *1154\n     </span>\n    Deitra Micks, Stephen Pajcic, Jacksonville, Fla., for plaintiff-appellant.\n   </attorneys><br><attorneys data-order=\"6\" data-type=\"attorneys\" id=\"b1260-6\">\n    Richard R. Boisseau, Kilpatrick &amp; Cody, L. Dale Owens, Atlanta, Ga., William S. Ostan, White Plains, N.Y., for defendantappellee.\n   </attorneys><br><judges data-order=\"7\" data-type=\"judges\" id=\"b1260-8\">\n    Before RONEY, TJOFLAT and ANDERSON, Circuit Judges.\n   </judges>"
+            }
+          ]
+        },
+        {
+          "citation": "92 F.3d 1074",
+          "normalized_citations": [
+            "92 F.3d 1074"
+          ],
+          "start_index": 142,
+          "end_index": 154,
+          "status": 300,
+          "error_message": "",
+          "clusters": [
+            {
+              "resource_uri": "https://www.courtlistener.com/api/rest/v4/clusters/7038423/",
+              "id": 7038423,
+              "absolute_url": "/opinion/7038423/grilli-v-metropolitan-life-insurance/",
+              "panel": [],
+              "non_participating_judges": [],
+              "docket_id": 64026756,
+              "docket": "https://www.courtlistener.com/api/rest/v4/dockets/64026756/",
+              "sub_opinions": [
+                "https://www.courtlistener.com/api/rest/v4/opinions/6941257/"
+              ],
+              "citations": [
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "92",
+                  "reporter": "F.3d",
+                  "page": "1074",
+                  "type": 1
+                }
+              ],
+              "cluster_redirections": [],
+              "date_created": "2022-07-23T18:04:13.914308-07:00",
+              "date_modified": "2024-11-05T00:05:27.215715-08:00",
+              "judges": "Campbell, Roney, Tjoflat",
+              "date_filed": "1996-07-31",
+              "date_filed_is_approximate": false,
+              "slug": "grilli-v-metropolitan-life-insurance",
+              "case_name_short": "Grilli",
+              "case_name": "Grilli v. Metropolitan Life Insurance",
+              "case_name_full": "Peter J. GRILLI, Special Master, Julio Gonzalez-Roel Ronald Coulter Anissa Coulter, Sherry Horton v. METROPOLITAN LIFE INSURANCE COMPANY, INC., Rick Urso, W. R. Cunningham",
+              "scdb_id": "",
+              "scdb_decision_direction": null,
+              "scdb_votes_majority": null,
+              "scdb_votes_minority": null,
+              "source": "U",
+              "procedural_history": "",
+              "attorneys": "Kenneth W. Behrend, Pittsburgh, PA, for Appellants., Loma G. Schofield, Patrice S. Andrews, New York City, Ron Parry, Covington, KY, for Appellees in No. 94-3328., Loma G. Schofield, Patrice S. Andrews, New York City,, for Appellees in Nos. 94-3468, 94-3469 and 94-3470.",
+              "nature_of_suit": "",
+              "posture": "",
+              "syllabus": "",
+              "headnotes": "",
+              "summary": "",
+              "disposition": "",
+              "history": "",
+              "other_dates": "",
+              "cross_reference": "",
+              "correction": "",
+              "citation_count": 0,
+              "precedential_status": "Published",
+              "date_blocked": null,
+              "blocked": false,
+              "filepath_json_harvard": "law.free.cap.f3d.92/1074.7635901.json",
+              "filepath_pdf_harvard": "harvard_pdf/7038423.pdf",
+              "filepath_xml_scan": null,
+              "filepath_pdf_scan": null,
+              "arguments": "",
+              "headmatter": ""
+            },
+            {
+              "resource_uri": "https://www.courtlistener.com/api/rest/v4/clusters/724051/",
+              "id": 724051,
+              "absolute_url": "/opinion/724051/grilli-v-metropolitan-life-insurance-company/",
+              "panel": [],
+              "non_participating_judges": [],
+              "docket_id": 680448,
+              "docket": "https://www.courtlistener.com/api/rest/v4/dockets/680448/",
+              "sub_opinions": [
+                "https://www.courtlistener.com/api/rest/v4/opinions/724051/"
+              ],
+              "citations": [
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "92",
+                  "reporter": "F.3d",
+                  "page": "1074",
+                  "type": 1
+                }
+              ],
+              "cluster_redirections": [],
+              "date_created": "2014-12-22T07:35:52.671933-08:00",
+              "date_modified": "2025-07-09T10:02:27.456941-07:00",
+              "judges": "",
+              "date_filed": "1996-07-31",
+              "date_filed_is_approximate": false,
+              "slug": "grilli-v-metropolitan-life-insurance-company",
+              "case_name_short": "",
+              "case_name": "Grilli v. Metropolitan Life Insurance Company",
+              "case_name_full": "Peter J. Grilli, Special Master, Julio Gonzalez-Roel Ronald Coulter Anissa Coulter, Sherry Horton v. Metropolitan Life Insurance Company, Inc., Rick Urso, W. R. Cunningham",
+              "scdb_id": "",
+              "scdb_decision_direction": null,
+              "scdb_votes_majority": null,
+              "scdb_votes_minority": null,
+              "source": "R",
+              "procedural_history": "",
+              "attorneys": "",
+              "nature_of_suit": "",
+              "posture": "",
+              "syllabus": "",
+              "headnotes": "",
+              "summary": "",
+              "disposition": "",
+              "history": "",
+              "other_dates": "",
+              "cross_reference": "",
+              "correction": "",
+              "citation_count": 0,
+              "precedential_status": "Published",
+              "date_blocked": null,
+              "blocked": false,
+              "filepath_json_harvard": null,
+              "filepath_pdf_harvard": null,
+              "filepath_xml_scan": null,
+              "filepath_pdf_scan": null,
+              "arguments": "",
+              "headmatter": ""
+            },
+            {
+              "resource_uri": "https://www.courtlistener.com/api/rest/v4/clusters/71187/",
+              "id": 71187,
+              "absolute_url": "/opinion/71187/wyatt-v-fetner/",
+              "panel": [],
+              "non_participating_judges": [],
+              "docket_id": 236005,
+              "docket": "https://www.courtlistener.com/api/rest/v4/dockets/236005/",
+              "sub_opinions": [
+                "https://www.courtlistener.com/api/rest/v4/opinions/71187/"
+              ],
+              "citations": [
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "92",
+                  "reporter": "F.3d",
+                  "page": "1074",
+                  "type": 1
+                }
+              ],
+              "cluster_redirections": [],
+              "date_created": "2014-12-21T01:01:46.347676-08:00",
+              "date_modified": "2014-12-21T01:01:46.347676-08:00",
+              "judges": "",
+              "date_filed": "1996-08-08",
+              "date_filed_is_approximate": false,
+              "slug": "wyatt-v-fetner",
+              "case_name_short": "Wyatt",
+              "case_name": "Wyatt v. Fetner",
+              "case_name_full": "",
+              "scdb_id": "",
+              "scdb_decision_direction": null,
+              "scdb_votes_majority": null,
+              "scdb_votes_minority": null,
+              "source": "CR",
+              "procedural_history": "",
+              "attorneys": "",
+              "nature_of_suit": "",
+              "posture": "",
+              "syllabus": "",
+              "headnotes": "",
+              "summary": "",
+              "disposition": "",
+              "history": "",
+              "other_dates": "",
+              "cross_reference": "",
+              "correction": "",
+              "citation_count": 0,
+              "precedential_status": "Published",
+              "date_blocked": null,
+              "blocked": false,
+              "filepath_json_harvard": null,
+              "filepath_pdf_harvard": null,
+              "filepath_xml_scan": null,
+              "filepath_pdf_scan": null,
+              "arguments": "",
+              "headmatter": ""
+            },
+            {
+              "resource_uri": "https://www.courtlistener.com/api/rest/v4/clusters/71185/",
+              "id": 71185,
+              "absolute_url": "/opinion/71185/wyatt-ex-rel-rawlins-v-rogers/",
+              "panel": [],
+              "non_participating_judges": [],
+              "docket_id": 2176475,
+              "docket": "https://www.courtlistener.com/api/rest/v4/dockets/2176475/",
+              "sub_opinions": [
+                "https://www.courtlistener.com/api/rest/v4/opinions/71185/"
+              ],
+              "citations": [
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "92",
+                  "reporter": "F.3d",
+                  "page": "1074",
+                  "type": 1
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "1996",
+                  "reporter": "U.S. App. LEXIS",
+                  "page": "19976",
+                  "type": 6
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "1996",
+                  "reporter": "WL",
+                  "page": "446249",
+                  "type": 7
+                }
+              ],
+              "cluster_redirections": [],
+              "date_created": "2014-12-21T01:01:46.386628-08:00",
+              "date_modified": "2024-11-05T00:05:28.954800-08:00",
+              "judges": "Tjoflat, Roney, Campbell",
+              "date_filed": "1996-08-08",
+              "date_filed_is_approximate": false,
+              "slug": "wyatt-ex-rel-rawlins-v-rogers",
+              "case_name_short": "Wyatt",
+              "case_name": "Wyatt Ex Rel. Rawlins v. Rogers",
+              "case_name_full": "Ricky WYATT, by and Through His Aunt and Legal Guardian, Mrs. W.C. RAWLINS, Jr.; Glenda Brandner, by and Through Her Husband and Legal Guardian, Wolfgang Brandner; David S. Schoel, by and Through His Father and Legal Guardian, J. Fred Schoel, Jr.; D.A.R. Peyman, Dr., for Himself and All Others Similarly Situated; Joseph L. Moudry, for Himself and All Others Similarly Situated; Et Al., Plaintiffs-Appellees, Diane Martin; Mary Beth Parker; William Smith; Adelia Keebler; Michael Guins, Et Al., Plaintiffs-Intervenors-Appellees, v. Virginia ROGERS, as Commissioner of Mental Health and the State of Alabama Mental Health Officer; James F. Reddoch, Jr., Director, Bryce Hospital; John T. Bartlett, Searcy Hospital; Kay v. Greenwood, North Alabama Regional Hospital; Dr. Larry L. Latham, Greil Memorial Psychiatric Hospital; Et Al., Defendants-Appellants, United States of America, Amicus",
+              "scdb_id": "",
+              "scdb_decision_direction": null,
+              "scdb_votes_majority": null,
+              "scdb_votes_minority": null,
+              "source": "CRU",
+              "procedural_history": "",
+              "attorneys": "Gregory Dale Crosslin, Sasser & Littleton, P.C., Montgomery, AL, for defendants-appellants in No. 95-6637., Judith C. Preston, Tawana E. Davis, U.S. Dept, of Justice, Washington, DC, Rebecca K. Troth, U.S. Atty., Washington, DC, for amicus., Ira A. Burnim, Claudia Schlosberg, Shelley Jackson, Judge David L. Bazelon Center for Mental Health Law, Washington, DC, David Ferleger, Philadelphia, PA, Drew P. Baker, Alabama Disabilities Advocacy Program, Tuscaloosa, AL, for plaintiffs-appellees., Greg D. Crosslin, Charles B. Campbell, Sasser & Littleton, P.C., Montgomery, AL, for defendants-appellants in No. 95-6875.",
+              "nature_of_suit": "",
+              "posture": "",
+              "syllabus": "",
+              "headnotes": "",
+              "summary": "",
+              "disposition": "",
+              "history": "",
+              "other_dates": "",
+              "cross_reference": "",
+              "correction": "",
+              "citation_count": 38,
+              "precedential_status": "Published",
+              "date_blocked": null,
+              "blocked": false,
+              "filepath_json_harvard": "law.free.cap.f3d.92/1074.7636000.json",
+              "filepath_pdf_harvard": "harvard_pdf/71185.pdf",
+              "filepath_xml_scan": null,
+              "filepath_pdf_scan": null,
+              "arguments": "",
+              "headmatter": "<parties id=\"b1170-28\">\n    Ricky WYATT, By and Through his Aunt and Legal Guardian, Mrs. W.C. RAWLINS, Jr.; Glenda Brandner, By and Through her husband and legal guardian, Wolfgang Brandner; David S. Schoel, By and Through his father and legal guardian, J. Fred Schoel, Jr.; D.A.R. Peyman, Dr., for himself and all others similarly situated; Joseph L. Moudry, for himself and all others similarly situated; et al., Plaintiffs-Appellees, Diane Martin; Mary Beth Parker; William Smith; Adelia Keebler; Michael Guins, et al., Plaintiffs-Intervenors-Appellees, v. Virginia ROGERS, as Commissioner of Mental Health and the State of Alabama Mental Health Officer; James F. Reddoch, Jr., Director, Bryce Hospital; John T. Bartlett, Searcy Hospital; Kay V. Greenwood, North Alabama Regional Hospital; Dr. Larry L. Latham, Greil Memorial Psychiatric Hospital; et al., Defendants-Appellants, United States of America, Amicus.\n   </parties><br><docketnumber id=\"b1170-33\">\n    Nos. 95-6637, 95-6875.\n   </docketnumber><br><court id=\"b1170-34\">\n    United States Court of Appeals, Eleventh Circuit.\n   </court><br><decisiondate id=\"b1170-35\">\n    Aug. 8, 1996.\n   </decisiondate><br><attorneys id=\"b1171-23\">\n<span citation-index=\"1\" class=\"star-pagination\" label=\"1075\"> \n     *1075\n     </span>\n    Gregory Dale Crosslin, Sasser &amp; Littleton, P.C., Montgomery, AL, for defendants-appellants in No. 95-6637.\n   </attorneys><br><attorneys id=\"b1172-3\">\n<span citation-index=\"1\" class=\"star-pagination\" label=\"1076\"> \n     *1076\n     </span>\n    Judith C. Preston, Tawana E. Davis, U.S. Dept, of Justice, Washington, DC, Rebecca K. Troth, U.S. Atty., Washington, DC, for amicus.\n   </attorneys><br><attorneys id=\"b1172-4\">\n    Ira A. Burnim, Claudia Schlosberg, Shelley Jackson, Judge David L. Bazelon Center for Mental Health Law, Washington, DC, David Ferleger, Philadelphia, PA, Drew P. Baker, Alabama Disabilities Advocacy Program, Tuscaloosa, AL, for plaintiffs-appellees.\n   </attorneys><br><attorneys id=\"b1172-5\">\n    Greg D. Crosslin, Charles B. Campbell, Sasser &amp; Littleton, P.C., Montgomery, AL, for defendants-appellants in No. 95-6875.\n   </attorneys><br><judges id=\"b1172-7\">\n    Before TJOFLAT, Chief Judge, and RONEY and CAMPBELL\n    <a class=\"footnote\" href=\"#fn*\" id=\"fn*_ref\">\n     *\n    </a>\n    , Senior Circuit Judges.\n   </judges><div class=\"footnotes\"><div class=\"footnote\" id=\"fn*\" label=\"*\">\n<a class=\"footnote\" href=\"#fn*_ref\">\n     *\n    </a>\n<p id=\"b1172-8\">\n<em>\n</em>\n     Honorable Levin H. Campbell, Senior U.S. Circuit Judge for the First Circuit, sitting by designation.\n    </p>\n</div></div>"
+            }
+          ]
+        },
+        {
+          "citation": "772 F.3d 1278",
+          "normalized_citations": [
+            "772 F.3d 1278"
+          ],
+          "start_index": 156,
+          "end_index": 169,
+          "status": 200,
+          "error_message": "",
+          "clusters": [
+            {
+              "resource_uri": "https://www.courtlistener.com/api/rest/v4/clusters/2755019/",
+              "id": 2755019,
+              "absolute_url": "/opinion/2755019/don-l-witt-v-metropolitan-life-insurance-co/",
+              "panel": [],
+              "non_participating_judges": [],
+              "docket_id": 2608821,
+              "docket": "https://www.courtlistener.com/api/rest/v4/dockets/2608821/",
+              "sub_opinions": [
+                "https://www.courtlistener.com/api/rest/v4/opinions/2755019/"
+              ],
+              "citations": [
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "772",
+                  "reporter": "F.3d",
+                  "page": "1269",
+                  "type": 1
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "59",
+                  "reporter": "Employee Benefits Cas. (BNA)",
+                  "page": "2781",
+                  "type": 4
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "2014",
+                  "reporter": "U.S. App. LEXIS",
+                  "page": "22321",
+                  "type": 6
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "2014",
+                  "reporter": "WL",
+                  "page": "6655794",
+                  "type": 7
+                }
+              ],
+              "cluster_redirections": [],
+              "date_created": "2014-11-26T13:33:40.903047-08:00",
+              "date_modified": "2024-11-04T22:38:27.724345-08:00",
+              "judges": "Hull, Marcus, Dubina",
+              "date_filed": "2014-11-25",
+              "date_filed_is_approximate": false,
+              "slug": "don-l-witt-v-metropolitan-life-insurance-co",
+              "case_name_short": "",
+              "case_name": "Don L. Witt v. Metropolitan Life Insurance Co.",
+              "case_name_full": "Don L. WITT, Plaintiff-Appellant, v. METROPOLITAN LIFE INSURANCE CO., Shell Oil Long Term Disability Trust Plan, Defendants-Appellees",
+              "scdb_id": "",
+              "scdb_decision_direction": null,
+              "scdb_votes_majority": null,
+              "scdb_votes_minority": null,
+              "source": "CU",
+              "procedural_history": "",
+              "attorneys": "Ralph Kenneth Strawn, Jr., Joshua Blake Sullivan, Henslee, Robertson, Strawn & Sullivan, LLC, Gadsden, AL, for Plaintiff-Appellant., Scott Burnett Smith, Bradley, Arant, Boult, Cummings, LLP, Huntsville, AL, Summer A. Davis, Thomas Matthew Miller, Bradley, Arant, Boult, Cummings, LLP, Birmingham, AL, for DefendantsAppellees.",
+              "nature_of_suit": "NEW",
+              "posture": "",
+              "syllabus": "",
+              "headnotes": "",
+              "summary": "",
+              "disposition": "",
+              "history": "",
+              "other_dates": "",
+              "cross_reference": "",
+              "correction": "",
+              "citation_count": 28,
+              "precedential_status": "Published",
+              "date_blocked": null,
+              "blocked": false,
+              "filepath_json_harvard": "law.free.cap.f3d.772/1269.5919017.json",
+              "filepath_pdf_harvard": "harvard_pdf/2755019.pdf",
+              "filepath_xml_scan": null,
+              "filepath_pdf_scan": null,
+              "arguments": "",
+              "headmatter": "<parties id=\"b1293-4\">\n    Don L. WITT, Plaintiff-Appellant, v. METROPOLITAN LIFE INSURANCE CO., Shell Oil Long Term Disability Trust Plan, Defendants-Appellees.\n   </parties><br><docketnumber id=\"b1293-6\">\n    No. 14-11349.\n   </docketnumber><br><court id=\"b1293-7\">\n    United States Court of Appeals, Eleventh Circuit.\n   </court><br><decisiondate id=\"b1293-8\">\n    Nov. 25, 2014.\n   </decisiondate><br><attorneys id=\"b1294-20\">\n<span citation-index=\"1\" class=\"star-pagination\" label=\"1270\"> \n     *1270\n     </span>\n    Ralph Kenneth Strawn, Jr., Joshua Blake Sullivan, Henslee, Robertson, Strawn &amp; Sullivan, LLC, Gadsden, AL, for Plaintiff-Appellant.\n   </attorneys><br><attorneys id=\"b1294-21\">\n    Scott Burnett Smith, Bradley, Arant, Boult, Cummings, LLP, Huntsville, AL, Summer A. Davis, Thomas Matthew Miller, Bradley, Arant, Boult, Cummings, LLP, Birmingham, AL, for DefendantsAppellees.\n   </attorneys><br><judges id=\"b1295-4\">\n<span citation-index=\"1\" class=\"star-pagination\" label=\"1271\"> \n     *1271\n     </span>\n    Before HULL, MARCUS and DUBINA, Circuit Judges.\n   </judges>"
+            }
+          ]
+        },
+        {
+          "citation": "556 F.2d 713",
+          "normalized_citations": [
+            "556 F.2d 713"
+          ],
+          "start_index": 171,
+          "end_index": 183,
+          "status": 200,
+          "error_message": "",
+          "clusters": [
+            {
+              "resource_uri": "https://www.courtlistener.com/api/rest/v4/clusters/8914231/",
+              "id": 8914231,
+              "absolute_url": "/opinion/8914231/united-states-v-clerkley/",
+              "panel": [],
+              "non_participating_judges": [],
+              "docket_id": 66180437,
+              "docket": "https://www.courtlistener.com/api/rest/v4/dockets/66180437/",
+              "sub_opinions": [
+                "https://www.courtlistener.com/api/rest/v4/opinions/8902236/"
+              ],
+              "citations": [
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "556",
+                  "reporter": "F.2d",
+                  "page": "709",
+                  "type": 1
+                }
+              ],
+              "cluster_redirections": [],
+              "date_created": "2022-11-26T17:18:31.420537-08:00",
+              "date_modified": "2024-11-04T03:07:40.348109-08:00",
+              "judges": "Butzner, Craven, Winter",
+              "date_filed": "1977-05-25",
+              "date_filed_is_approximate": false,
+              "slug": "united-states-v-clerkley",
+              "case_name_short": "Clerkley",
+              "case_name": "United States v. Clerkley",
+              "case_name_full": "United States v. Maceo CLERKLEY, Appellant UNITED STATES of America v. Julius COTTMAN, Appellant UNITED STATES of America v. Rufus JONES, Appellant UNITED STATES of America v. Robert R. LONDON, a/k/a Fifi London, Appellant UNITED STATES of America v. Robert HIMES, Appellant UNITED STATES of America v. Richard James GENCO, Appellant UNITED STATES of America v. John A. SHADE",
+              "scdb_id": "",
+              "scdb_decision_direction": null,
+              "scdb_votes_majority": null,
+              "scdb_votes_minority": null,
+              "source": "U",
+              "procedural_history": "",
+              "attorneys": "Harold I. Glaser, Baltimore, Md. (Richard M. Karceski, Columbia, Md., and Michael E. Kaminkow, Baltimore, Md., on brief), for appellants in 76-1666, 76-1665, 76-1664 and 76-1663., Peter G. Angelos, Baltimore, Md., for appellant in 76-1668., Howard L. Cardin, Baltimore, Md., on brief, for appellant in 76-1669., Jeffrey C. Hines, Baltimore, Md., on brief, for appellant in 76-1667., Marsha A. Ostrer, Asst. U. S. Atty., Baltimore, Md. (Jervis S. Finney, U. S. Atty., Baltimore, Md., on brief), for appellee in 76-1663, 76-1664, 76-1665, 76-1666, 76-1667, 76-1668 and 76-1669.",
+              "nature_of_suit": "",
+              "posture": "",
+              "syllabus": "",
+              "headnotes": "",
+              "summary": "",
+              "disposition": "",
+              "history": "",
+              "other_dates": "Argued Jan. 10, 1977.",
+              "cross_reference": "",
+              "correction": "",
+              "citation_count": 60,
+              "precedential_status": "Published",
+              "date_blocked": null,
+              "blocked": false,
+              "filepath_json_harvard": "law.free.cap.f2d.556/709.956557.json",
+              "filepath_pdf_harvard": "harvard_pdf/8914231.pdf",
+              "filepath_xml_scan": null,
+              "filepath_pdf_scan": null,
+              "arguments": "",
+              "headmatter": ""
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,791 @@
+{
+  "fixture": "clean_excerpt.txt",
+  "endpoint": "POST /citation-lookup/",
+  "note": "Recorded live by scripts/record_cl.py. Public court data only.",
+  "exchanges": [
+    {
+      "request_text": "732 F.3d 104; 347 F.3d 370; 634 F.3d 647; 682 F.3d 170; 186 F.3d 157; 496 U.S. 384; 501 U.S. 32; 479 F.3d 179",
+      "status_code": 200,
+      "retry_after": null,
+      "json": [
+        {
+          "citation": "732 F.3d 104",
+          "normalized_citations": [
+            "732 F.3d 104"
+          ],
+          "start_index": 0,
+          "end_index": 12,
+          "status": 200,
+          "error_message": "",
+          "clusters": [
+            {
+              "resource_uri": "https://www.courtlistener.com/api/rest/v4/clusters/8441479/",
+              "id": 8441479,
+              "absolute_url": "/opinion/8441479/muhammad-v-walmart-stores-east-lp/",
+              "panel": [],
+              "non_participating_judges": [],
+              "docket_id": 65660221,
+              "docket": "https://www.courtlistener.com/api/rest/v4/dockets/65660221/",
+              "sub_opinions": [
+                "https://www.courtlistener.com/api/rest/v4/opinions/8412598/"
+              ],
+              "citations": [
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "732",
+                  "reporter": "F.3d",
+                  "page": "104",
+                  "type": 1
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "2013",
+                  "reporter": "WL",
+                  "page": "5539924",
+                  "type": 7
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "2013",
+                  "reporter": "U.S. App. LEXIS",
+                  "page": "20589",
+                  "type": 6
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "120",
+                  "reporter": "Fair Empl. Prac. Cas. (BNA)",
+                  "page": "500",
+                  "type": 4
+                }
+              ],
+              "cluster_redirections": [],
+              "date_created": "2022-11-02T12:48:34.919988-07:00",
+              "date_modified": "2024-11-04T22:08:37.014356-08:00",
+              "judges": "Hall, Leval, Wesley",
+              "date_filed": "2013-10-09",
+              "date_filed_is_approximate": false,
+              "slug": "muhammad-v-walmart-stores-east-lp",
+              "case_name_short": "Muhammad",
+              "case_name": "Muhammad v. Walmart Stores East, L.P.",
+              "case_name_full": "Abidan MUHAMMAD v. WALMART STORES EAST, L.P.",
+              "scdb_id": "",
+              "scdb_decision_direction": null,
+              "scdb_votes_majority": null,
+              "scdb_votes_minority": null,
+              "source": "U",
+              "procedural_history": "",
+              "attorneys": "Christina S. Agola, Christina A. Agola, PLLC, Rochester, NY, for Appellant., Michael S. Hanan, Gordon & Rees LLP, Florham Park, NJ for Appellee.",
+              "nature_of_suit": "",
+              "posture": "",
+              "syllabus": "",
+              "headnotes": "",
+              "summary": "",
+              "disposition": "",
+              "history": "",
+              "other_dates": "Submitted: Aug. 19, 2013.",
+              "cross_reference": "",
+              "correction": "",
+              "citation_count": 45,
+              "precedential_status": "Published",
+              "date_blocked": null,
+              "blocked": false,
+              "filepath_json_harvard": "law.free.cap.f3d.732/104.3709459.json",
+              "filepath_pdf_harvard": "harvard_pdf/8441479.pdf",
+              "filepath_xml_scan": null,
+              "filepath_pdf_scan": null,
+              "arguments": "",
+              "headmatter": ""
+            }
+          ]
+        },
+        {
+          "citation": "347 F.3d 370",
+          "normalized_citations": [
+            "347 F.3d 370"
+          ],
+          "start_index": 14,
+          "end_index": 26,
+          "status": 200,
+          "error_message": "",
+          "clusters": [
+            {
+              "resource_uri": "https://www.courtlistener.com/api/rest/v4/clusters/783938/",
+              "id": 783938,
+              "absolute_url": "/opinion/783938/lawrence-storey-v-cello-holdings-llc-cello-music-and-film-systems/",
+              "panel": [],
+              "non_participating_judges": [],
+              "docket_id": 201475,
+              "docket": "https://www.courtlistener.com/api/rest/v4/dockets/201475/",
+              "sub_opinions": [
+                "https://www.courtlistener.com/api/rest/v4/opinions/783938/"
+              ],
+              "citations": [
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "347",
+                  "reporter": "F.3d",
+                  "page": "370",
+                  "type": 1
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "68",
+                  "reporter": "U.S.P.Q. 2d (BNA)",
+                  "page": "1641",
+                  "type": 4
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "2003",
+                  "reporter": "U.S. App. LEXIS",
+                  "page": "20611",
+                  "type": 6
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "2003",
+                  "reporter": "WL",
+                  "page": "22309235",
+                  "type": 7
+                }
+              ],
+              "cluster_redirections": [],
+              "date_created": "2015-10-14T15:59:29.729581-07:00",
+              "date_modified": "2024-10-18T20:46:17.785967-07:00",
+              "judges": "Meskill, Jacobs, Sotomayor",
+              "date_filed": "2003-10-09",
+              "date_filed_is_approximate": false,
+              "slug": "lawrence-storey-v-cello-holdings-llc-cello-music-and-film-systems",
+              "case_name_short": "",
+              "case_name": "LAWRENCE STOREY, — v. CELLO HOLDINGS, L.L.C., CELLO MUSIC AND FILM SYSTEMS, INC., — HERRICK, FEINSTEIN LLP AND ODIN, FELDMAN & PITTLEMAN, P.C.",
+              "case_name_full": "Lawrence STOREY, Plaintiff—Appellee, v. CELLO HOLDINGS, L.L.C., Cello Music and Film Systems, Inc., Defendants—Appellants, Herrick, Feinstein LLP and Odin, Feldman & Pittleman, P.C., Appellants",
+              "scdb_id": "",
+              "scdb_decision_direction": null,
+              "scdb_votes_majority": null,
+              "scdb_votes_minority": null,
+              "source": "RU",
+              "procedural_history": "",
+              "attorneys": "Franklin H. Stone, Law Office of Franklin H. Stone, Brooklyn, NY, for defendants-appellants Cello Holdings, L.L.C. and Cello Music and Film Systems, Inc., Elkan Abramowitz (Geri S. Krauss, Elizabeth Small, and Marianne Yen, of counsel), Morvillo, Abramowitz, Grand, Iason & Silberberg, P.C., New York, NY, for appellants Herrick, Feinstein LLP and Odin, Feldman & Pittleman, P.C., James G. McCarney (Thomas E. Engel, of counsel), Engel & McCarney, New York, NY, for plaintiff-appellee.",
+              "nature_of_suit": "",
+              "posture": "",
+              "syllabus": "",
+              "headnotes": "",
+              "summary": "",
+              "disposition": "",
+              "history": "",
+              "other_dates": "Argued: May 7, 2003.",
+              "cross_reference": "",
+              "correction": "",
+              "citation_count": 212,
+              "precedential_status": "Published",
+              "date_blocked": null,
+              "blocked": false,
+              "filepath_json_harvard": "law.free.cap.f3d.347/370.9047968.json",
+              "filepath_pdf_harvard": null,
+              "filepath_xml_scan": null,
+              "filepath_pdf_scan": null,
+              "arguments": "",
+              "headmatter": "<parties id=\"b388-8\">\n    Lawrence STOREY, Plaintiff—Appellee, v. CELLO HOLDINGS, L.L.C., Cello Music and Film Systems, Inc., Defendants—Appellants, Herrick, Feinstein LLP and Odin, Feldman &amp; Pittleman, P.C., Appellants.\n   </parties><br><docketnumber id=\"b388-19\">\n    Docket No. 02-7281.\n   </docketnumber><br><court id=\"b388-20\">\n    United States Court of Appeals, Second Circuit.\n   </court><br><otherdate id=\"b388-21\">\n    Argued: May 7, 2003.\n   </otherdate><decisiondate id=\"AO_\">\n    Decided: Oct. 9, 2003.\n   </decisiondate><br><attorneys id=\"b390-16\">\n<span citation-index=\"1\" class=\"star-pagination\" label=\"372\"> \n     *372\n     </span>\n    Franklin H. Stone, Law Office of Franklin H. Stone, Brooklyn, NY, for defendants-appellants Cello Holdings, L.L.C. and Cello Music and Film Systems, Inc.\n   </attorneys><br><attorneys id=\"b390-17\">\n    Elkan Abramowitz (Geri S. Krauss, Elizabeth Small, and Marianne Yen, of counsel), Morvillo, Abramowitz, Grand, Iason\n    <em>\n     &amp;\n    </em>\n    Silberberg, P.C., New York, NY, for appellants Herrick, Feinstein LLP and Odin, Feldman\n    <em>\n     &amp;\n    </em>\n    Pittleman, P.C.\n   </attorneys><br><attorneys id=\"b390-18\">\n    James G. McCarney (Thomas E. Engel, of counsel), Engel &amp; McCarney, New York, NY, for plaintiff-appellee.\n   </attorneys><br><judges id=\"b390-19\">\n    Before: MESKILL, JACOBS, and SOTOMAYOR, Circuit Judges.\n   </judges>"
+            }
+          ]
+        },
+        {
+          "citation": "634 F.3d 647",
+          "normalized_citations": [
+            "634 F.3d 647"
+          ],
+          "start_index": 28,
+          "end_index": 40,
+          "status": 200,
+          "error_message": "",
+          "clusters": [
+            {
+              "resource_uri": "https://www.courtlistener.com/api/rest/v4/clusters/205969/",
+              "id": 205969,
+              "absolute_url": "/opinion/205969/fishoff-v-coty-inc/",
+              "panel": [
+                "https://www.courtlistener.com/api/rest/v4/people/1334/",
+                "https://www.courtlistener.com/api/rest/v4/people/1720/",
+                "https://www.courtlistener.com/api/rest/v4/people/2594/"
+              ],
+              "non_participating_judges": [],
+              "docket_id": 568954,
+              "docket": "https://www.courtlistener.com/api/rest/v4/dockets/568954/",
+              "sub_opinions": [
+                "https://www.courtlistener.com/api/rest/v4/opinions/205969/"
+              ],
+              "citations": [
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "634",
+                  "reporter": "F.3d",
+                  "page": "647",
+                  "type": 1
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "50",
+                  "reporter": "Employee Benefits Cas. (BNA)",
+                  "page": "2560",
+                  "type": 4
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "31",
+                  "reporter": "I.E.R. Cas. (BNA)",
+                  "page": "1537",
+                  "type": 4
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "2011",
+                  "reporter": "U.S. App. LEXIS",
+                  "page": "4068",
+                  "type": 6
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "2011",
+                  "reporter": "WL",
+                  "page": "744945",
+                  "type": 7
+                }
+              ],
+              "cluster_redirections": [],
+              "date_created": "2015-09-30T08:26:59.313000-07:00",
+              "date_modified": "2024-11-04T20:56:34.114189-08:00",
+              "judges": "Kearse, Pooler, Hall",
+              "date_filed": "2011-03-04",
+              "date_filed_is_approximate": false,
+              "slug": "fishoff-v-coty-inc",
+              "case_name_short": "Fishoff",
+              "case_name": "Fishoff v. Coty, Inc.",
+              "case_name_full": "Michael FISHOFF, Plaintiff-Appellee, v. COTY INC., Defendant-Appellant",
+              "scdb_id": "",
+              "scdb_decision_direction": null,
+              "scdb_votes_majority": null,
+              "scdb_votes_minority": null,
+              "source": "LCU",
+              "procedural_history": "",
+              "attorneys": "C. Evan Stewart, Laura E. Neish, Zuekerman Spaeder LLP, New York, NY; Charles Matays, Matays & Kretschmann, New York, NY, for Plaintiff-Appellee., Eric M. Nelson, Lisa M. Sofio, Winston & Strawn LLP, New York, NY, for Defendant-Appellant.",
+              "nature_of_suit": "",
+              "posture": "",
+              "syllabus": "",
+              "headnotes": "",
+              "summary": "",
+              "disposition": "",
+              "history": "",
+              "other_dates": "Argued: Oct. 13, 2010.",
+              "cross_reference": "",
+              "correction": "",
+              "citation_count": 117,
+              "precedential_status": "Published",
+              "date_blocked": null,
+              "blocked": false,
+              "filepath_json_harvard": "law.free.cap.f3d.634/647.4094241.json",
+              "filepath_pdf_harvard": "harvard_pdf/205969.pdf",
+              "filepath_xml_scan": null,
+              "filepath_pdf_scan": null,
+              "arguments": "",
+              "headmatter": "<parties id=\"b667-10\">\n    Michael FISHOFF, Plaintiff-Appellee, v. COTY INC., Defendant-Appellant.\n   </parties><br><docketnumber id=\"b667-12\">\n    Docket No. 10-0536-cv.\n   </docketnumber><br><court id=\"b667-13\">\n    United States Court of Appeals, Second Circuit.\n   </court><br><otherdate id=\"b667-14\">\n    Argued: Oct. 13, 2010.\n   </otherdate><br><decisiondate id=\"b667-15\">\n    Decided: March 4, 2011.\n   </decisiondate><br><attorneys id=\"b669-10\">\n<span citation-index=\"1\" class=\"star-pagination\" label=\"649\"> \n     *649\n     </span>\n    C. Evan Stewart, Laura E. Neish, Zuekerman Spaeder LLP, New York, NY; Charles Matays, Matays &amp; Kretschmann, New York, NY, for Plaintiff-Appellee.\n   </attorneys><br><attorneys id=\"b669-11\">\n    Eric M. Nelson, Lisa M. Sofio, Winston &amp; Strawn LLP, New York, NY, for Defendant-Appellant.\n   </attorneys><br><judges id=\"b669-12\">\n    Before: KEARSE, POOLER, and HALL, Circuit Judges.\n   </judges>"
+            }
+          ]
+        },
+        {
+          "citation": "682 F.3d 170",
+          "normalized_citations": [
+            "682 F.3d 170"
+          ],
+          "start_index": 42,
+          "end_index": 54,
+          "status": 200,
+          "error_message": "",
+          "clusters": [
+            {
+              "resource_uri": "https://www.courtlistener.com/api/rest/v4/clusters/802160/",
+              "id": 802160,
+              "absolute_url": "/opinion/802160/star-mark-management-inc-v-koon-chun-hing-kee-soy-sauce-factory-ltd/",
+              "panel": [],
+              "non_participating_judges": [],
+              "docket_id": 2319678,
+              "docket": "https://www.courtlistener.com/api/rest/v4/dockets/2319678/",
+              "sub_opinions": [
+                "https://www.courtlistener.com/api/rest/v4/opinions/802160/"
+              ],
+              "citations": [
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "682",
+                  "reporter": "F.3d",
+                  "page": "170",
+                  "type": 1
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "82",
+                  "reporter": "Fed. R. Serv. 3d",
+                  "page": "1031",
+                  "type": 4
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "2012",
+                  "reporter": "WL",
+                  "page": "2124698",
+                  "type": 7
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "2012",
+                  "reporter": "U.S. App. LEXIS",
+                  "page": "12002",
+                  "type": 6
+                }
+              ],
+              "cluster_redirections": [],
+              "date_created": "2015-08-17T09:25:31.477457-07:00",
+              "date_modified": "2024-11-04T21:32:16.215717-08:00",
+              "judges": "Katzmann, Chin, Rosenthal",
+              "date_filed": "2012-06-13",
+              "date_filed_is_approximate": false,
+              "slug": "star-mark-management-inc-v-koon-chun-hing-kee-soy-sauce-factory-ltd",
+              "case_name_short": "",
+              "case_name": "Star Mark Management, Inc. v. Koon Chun Hing Kee Soy & Sauce Factory, Ltd.",
+              "case_name_full": "STAR MARK MANAGEMENT, INC., a New York Corporation, Great Mark Corporation, a New York Corporation, Jimmy Zhan, Individually and on Behalf of Star Mark Management, Inc. and Great Mark Corporation, AKA Yi Q. Zhan, Plaintiffs, Law Offices of Bing Li, LLC, Bing Li, Appellants-Cross-Appellees, v. KOON CHUN HING KEE SOY & SAUCE FACTORY, LTD., a Company Organized Under the Laws of Hong Kong, Defendant-Appellee-Cross-Appellant",
+              "scdb_id": "",
+              "scdb_decision_direction": null,
+              "scdb_votes_majority": null,
+              "scdb_votes_minority": null,
+              "source": "CU",
+              "procedural_history": "",
+              "attorneys": "Daniel P. Levitt, Esq., Scarsdale, NY, (Bing Li, Law Offices of Bing Li, LLC, New York, New York, on the brief), for Appellants., Joseph Thomas Roccanova, Yuen Roceanova Seltzer & Sverd P.C., New York, NY, for Appellee.",
+              "nature_of_suit": "",
+              "posture": "",
+              "syllabus": "",
+              "headnotes": "",
+              "summary": "",
+              "disposition": "",
+              "history": "",
+              "other_dates": "Argued: Feb. 10, 2012.",
+              "cross_reference": "See also 2007 WL 74304.",
+              "correction": "",
+              "citation_count": 177,
+              "precedential_status": "Published",
+              "date_blocked": null,
+              "blocked": false,
+              "filepath_json_harvard": "law.free.cap.f3d.682/170.3892367.json",
+              "filepath_pdf_harvard": "harvard_pdf/802160.pdf",
+              "filepath_xml_scan": null,
+              "filepath_pdf_scan": null,
+              "arguments": "",
+              "headmatter": "<parties id=\"b222-9\">\n    STAR MARK MANAGEMENT, INC., A New York Corporation, Great Mark Corporation, A New York Corporation, Jimmy Zhan, Individually and on Behalf of Star Mark Management, Inc. and Great Mark Corporation, aka Yi Q. Zhan, Plaintiffs, Law Offices of Bing Li, LLC, Bing Li, Appellants-Cross-Appellees, v. KOON CHUN HING KEE SOY &amp; SAUCE FACTORY, LTD., A Company Organized under the Laws of Hong Kong, Defendant-Appellee-Cross-Appellant.\n   </parties><br><docketnumber id=\"b222-13\">\n    Docket Nos. 10-4931-cv(L), 11-16-cv(XAP).\n   </docketnumber><br><court id=\"b222-14\">\n    United States Court of Appeals, Second Circuit.\n   </court><br><otherdate id=\"b222-15\">\n    Argued: Feb. 10, 2012.\n   </otherdate><br><decisiondate id=\"b222-16\">\n    Decided: June 13, 2012.\n   </decisiondate><br><seealso id=\"b223-6\">\n<span citation-index=\"1\" class=\"star-pagination\" label=\"171\"> \n     *171\n     </span>\n    See also 2007 WL 74304.\n   </seealso><br><attorneys id=\"b225-9\">\n<span citation-index=\"1\" class=\"star-pagination\" label=\"173\"> \n     *173\n     </span>\n    Daniel P. Levitt, Esq., Scarsdale, NY, (Bing Li, Law Offices of Bing Li, LLC, New York, New York, on the brief), for Appellants.\n   </attorneys><br><attorneys id=\"b225-10\">\n    Joseph Thomas Roccanova, Yuen Roceanova Seltzer\n    <em>\n     &amp;\n    </em>\n    Sverd P.C., New York, NY, for Appellee.\n   </attorneys><br><judges id=\"b225-11\">\n    Before: KATZMANN, CHIN, Circuit Judges, and ROSENTHAL, District Judge.\n    <a class=\"footnote\" href=\"#fn1\" id=\"fn1_ref\">\n     1\n    </a>\n</judges><div class=\"footnotes\"><div class=\"footnote\" id=\"fn1\" label=\"1\">\n<a class=\"footnote\" href=\"#fn1_ref\">\n     1\n    </a>\n<p id=\"b225-14\">\n     . Hon. Lee H. Rosenthal, United States District Judge for the Southern District of Texas, sitting by designation.\n    </p>\n</div></div>"
+            }
+          ]
+        },
+        {
+          "citation": "186 F.3d 157",
+          "normalized_citations": [
+            "186 F.3d 157"
+          ],
+          "start_index": 56,
+          "end_index": 68,
+          "status": 200,
+          "error_message": "",
+          "clusters": [
+            {
+              "resource_uri": "https://www.courtlistener.com/api/rest/v4/clusters/765484/",
+              "id": 765484,
+              "absolute_url": "/opinion/765484/simon-debartolo-group-lp-gordon-altman-butowsky-weitzen-shalov-wein/",
+              "panel": [],
+              "non_participating_judges": [],
+              "docket_id": 873654,
+              "docket": "https://www.courtlistener.com/api/rest/v4/dockets/873654/",
+              "sub_opinions": [
+                "https://www.courtlistener.com/api/rest/v4/opinions/765484/"
+              ],
+              "citations": [
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "186",
+                  "reporter": "F.3d",
+                  "page": "157",
+                  "type": 1
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "44",
+                  "reporter": "Fed. R. Serv. 3d",
+                  "page": "959",
+                  "type": 4
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "1999",
+                  "reporter": "U.S. App. LEXIS",
+                  "page": "17766",
+                  "type": 6
+                }
+              ],
+              "cluster_redirections": [],
+              "date_created": "2015-10-13T17:13:25.335121-07:00",
+              "date_modified": "2024-11-04T14:28:41.440812-08:00",
+              "judges": "Calabresi, Sack, Sotomayor",
+              "date_filed": "1999-07-28",
+              "date_filed_is_approximate": false,
+              "slug": "simon-debartolo-group-lp-gordon-altman-butowsky-weitzen-shalov-wein",
+              "case_name_short": "",
+              "case_name": "Simon Debartolo Group, L.P., Gordon Altman Butowsky Weitzen Shalov & Wein v. The Richard E. Jacobs Group, Inc., and New England Development, Inc.",
+              "case_name_full": "SIMON DeBARTOLO GROUP, L.P., Plaintiff-Appellant, Gordon Altman Butowsky Weitzen Shalov & Wein, Appellant, v. the RICHARD E. JACOBS GROUP, INC., and New England Development, Inc., Defendants-Appellees",
+              "scdb_id": "",
+              "scdb_decision_direction": null,
+              "scdb_votes_majority": null,
+              "scdb_votes_minority": null,
+              "source": "RU",
+              "procedural_history": "",
+              "attorneys": "Theodore Altman, Lawrence J. Zwei-fach, Samuel L. Barkin, Gordon Altman Butowsky Weitzen Shalov & Wein, New York, NY, Andrew L. Frey, Melanie L. Oxhorn, Mayer, Brown & Platt, New York, NY, for Appellants., Rudolph F. Pierce, Leonard H. Frei-man, Martin M. Fantozzi, Goulston & Storrs, P.C., Boston, MA, for Defendant-Appellee New England Development, Inc., David J. Hooker, Daniel R. Warren, Brian J. Lamb, Kittie D. Warshawsky, Thompson Hiñe & Flory LLP, Cleveland, OH, for Defendant-Appellee The Richard E. Jacobs Group, Inc., John E. Gould, Michael R. Manley, Gould & Wilkie, New York, NY, for Defendants-Appellees.",
+              "nature_of_suit": "",
+              "posture": "",
+              "syllabus": "",
+              "headnotes": "",
+              "summary": "",
+              "disposition": "",
+              "history": "",
+              "other_dates": "Argued: Nov. 16, 1998.",
+              "cross_reference": "",
+              "correction": "",
+              "citation_count": 161,
+              "precedential_status": "Published",
+              "date_blocked": null,
+              "blocked": false,
+              "filepath_json_harvard": "law.free.cap.f3d.186/157.857758.json",
+              "filepath_pdf_harvard": "harvard_pdf/765484.pdf",
+              "filepath_xml_scan": null,
+              "filepath_pdf_scan": null,
+              "arguments": "",
+              "headmatter": "<parties id=\"b179-10\">\n    SIMON DeBARTOLO GROUP, L.P., Plaintiff-Appellant, Gordon Altman Butowsky Weitzen Shalov &amp; Wein, Appellant, v. The RICHARD E. JACOBS GROUP, INC., and New England Development, Inc., Defendants-Appellees.\n   </parties><br><docketnumber id=\"b179-15\">\n    Docket No. 97-9613\n   </docketnumber><br><court id=\"b179-16\">\n    United States Court of Appeals, Second Circuit.\n   </court><br><otherdate id=\"b179-17\">\n    Argued: Nov. 16, 1998.\n   </otherdate><br><decisiondate id=\"b179-18\">\n    Decided: July 28, 1999.\n   </decisiondate><br><attorneys id=\"b183-10\">\n<span citation-index=\"1\" class=\"star-pagination\" label=\"161\"> \n     *161\n     </span>\n    Theodore Altman, Lawrence J. Zwei-fach, Samuel L. Barkin, Gordon Altman Butowsky Weitzen Shalov\n    <em>\n     &amp;\n    </em>\n    Wein, New York, NY, Andrew L. Frey, Melanie L. Oxhorn, Mayer, Brown &amp; Platt, New York, NY, for Appellants.\n   </attorneys><br><attorneys id=\"b183-11\">\n    Rudolph F. Pierce, Leonard H. Frei-man, Martin M. Fantozzi, Goulston &amp; Storrs, P.C., Boston, MA, for Defendant-Appellee New England Development, Inc.\n   </attorneys><br><attorneys id=\"b183-12\">\n    David J. Hooker, Daniel R. Warren, Brian J. Lamb, Kittie D. Warshawsky, Thompson Hiñe\n    <em>\n     &amp;\n    </em>\n    Flory LLP, Cleveland, OH, for Defendant-Appellee The Richard E. Jacobs Group, Inc.\n   </attorneys><br><attorneys id=\"b183-14\">\n    John E. Gould, Michael R. Manley, Gould &amp; Wilkie, New York, NY, for Defendants-Appellees.\n   </attorneys><br><judges id=\"b183-15\">\n    Before: CALABRESI, SACK, and SOTOMAYOR, Circuit Judges.\n   </judges>"
+            }
+          ]
+        },
+        {
+          "citation": "496 U.S. 384",
+          "normalized_citations": [
+            "496 U.S. 384"
+          ],
+          "start_index": 70,
+          "end_index": 82,
+          "status": 200,
+          "error_message": "",
+          "clusters": [
+            {
+              "resource_uri": "https://www.courtlistener.com/api/rest/v4/clusters/112457/",
+              "id": 112457,
+              "absolute_url": "/opinion/112457/cooter-gell-v-hartmarx-corp/",
+              "panel": [],
+              "non_participating_judges": [],
+              "docket_id": 329583,
+              "docket": "https://www.courtlistener.com/api/rest/v4/dockets/329583/",
+              "sub_opinions": [
+                "https://www.courtlistener.com/api/rest/v4/opinions/112457/",
+                "https://www.courtlistener.com/api/rest/v4/opinions/9432057/",
+                "https://www.courtlistener.com/api/rest/v4/opinions/9432058/"
+              ],
+              "citations": [
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "496",
+                  "reporter": "U.S.",
+                  "page": "384",
+                  "type": 1
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "110",
+                  "reporter": "S. Ct.",
+                  "page": "2447",
+                  "type": 1
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "110",
+                  "reporter": "L. Ed. 2d",
+                  "page": "359",
+                  "type": 1
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "1990",
+                  "reporter": "U.S. LEXIS",
+                  "page": "3088",
+                  "type": 6
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "16",
+                  "reporter": "Fed. R. Serv. 3d",
+                  "page": "737",
+                  "type": 4
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "58",
+                  "reporter": "U.S.L.W.",
+                  "page": "4763",
+                  "type": 4
+                }
+              ],
+              "cluster_redirections": [],
+              "date_created": "2016-01-26T10:13:16.010306-08:00",
+              "date_modified": "2024-11-15T05:49:19.976592-08:00",
+              "judges": "O'Connor, Rehnquist, Brennan, White, Marshall, Blackmun, Scalia, Kennedy, Stevens",
+              "date_filed": "1990-06-11",
+              "date_filed_is_approximate": false,
+              "slug": "cooter-gell-v-hartmarx-corp",
+              "case_name_short": "",
+              "case_name": "Cooter & Gell v. Hartmarx Corp.",
+              "case_name_full": "COOTER & GELL v. HARTMARX CORP. Et Al.",
+              "scdb_id": "1989-107",
+              "scdb_decision_direction": 2,
+              "scdb_votes_majority": 8,
+              "scdb_votes_minority": 1,
+              "source": "LRU",
+              "procedural_history": "",
+              "attorneys": "Stephen A. Saltzburg argued the cause for petitioner. With him on the briefs were Dale A. Cooter and Donna S. Mangold., Richard J. Favretto argued the cause for respondents. With him on the brief were Kenneth S. Geller, Mark W. Ryan, Evan M. Tager, and Carey M. Stein.*",
+              "nature_of_suit": "",
+              "posture": "",
+              "syllabus": "",
+              "headnotes": "",
+              "summary": "",
+              "disposition": "",
+              "history": "",
+              "other_dates": "Argued February 20, 1990",
+              "cross_reference": "",
+              "correction": "",
+              "citation_count": 4391,
+              "precedential_status": "Published",
+              "date_blocked": null,
+              "blocked": false,
+              "filepath_json_harvard": "law.free.cap.us.496/384.12123482.json",
+              "filepath_pdf_harvard": "harvard_pdf/112457.pdf",
+              "filepath_xml_scan": null,
+              "filepath_pdf_scan": null,
+              "arguments": "",
+              "headmatter": "<parties id=\"b426-3\">\n    COOTER &amp; GELL\n    <em>\n     v.\n    </em>\n    HARTMARX CORP. et al.\n   </parties><br><docketnumber id=\"b426-5\">\n    No. 89-275.\n   </docketnumber><otherdate id=\"AIb\">\n    Argued February 20, 1990\n   </otherdate><decisiondate id=\"Aru\">\n    Decided June 11, 1990\n   </decisiondate><br><judges id=\"b429-6\">\n<span citation-index=\"1\" class=\"star-pagination\" label=\"387\"> \n     *387\n     </span>\n    O’Connor, J., delivered the opinion for a unanimous Court with respect to Parts I, II, IV, and V, and the opinion of the Court with respect to Part III, in which Rehnquist, C. J., and Brennan, White, Marshall, Blackmun, Scalia, and Kennedy, JJ., joined. Stevens, J., filed an opinion concurring in part and dissenting in part,\n    <em>\n     post,\n    </em>\n    p. 409.\n   </judges><br><attorneys id=\"b429-7\">\n<em>\n     Stephen A. Saltzburg\n    </em>\n    argued the cause for petitioner. With him on the briefs were\n    <em>\n     Dale A. Cooter\n    </em>\n    and\n    <em>\n     Donna S. Mangold.\n    </em>\n</attorneys><br><attorneys id=\"b429-8\">\n<em>\n     Richard J. Favretto\n    </em>\n    argued the cause for respondents. With him on the brief were\n    <em>\n     Kenneth S. Geller, Mark W. Ryan, Evan M. Tager,\n    </em>\n    and\n    <em>\n     Carey M. Stein.\n    </em>\n<a class=\"footnote\" href=\"#fn*\" id=\"fn*_ref\">\n<em>\n      *\n     </em>\n</a>\n</attorneys><div class=\"footnotes\"><div class=\"footnote\" id=\"fn*\" label=\"*\">\n<a class=\"footnote\" href=\"#fn*_ref\">\n     *\n    </a>\n<p id=\"b429-9\">\n<em>\n      Alan B. Morrison, Paul Alan Levy, and David C. Vladeck\n     </em>\n     filed a brief for Public Citizen as\n     <em>\n      amicus curiae\n     </em>\n     urging reversal.\n    </p>\n<p id=\"b429-10\">\n     Briefs of\n     <em>\n      amici curiae\n     </em>\n     urging affirmance were filed for the Legal Affairs Council by\n     <em>\n      Wyatt B. Durrette, Jr.,\n     </em>\n     and\n     <em>\n      Bradley B. Cavedo;\n     </em>\n     and for the Washington Legal Foundation by\n     <em>\n      Daniel J. Popeo, Paul D. Kamenar,\n     </em>\n     and\n     <em>\n      Richard A. Samp.\n     </em>\n</p>\n<p id=\"b429-11\">\n     Briefs of\n     <em>\n      amici curiae\n     </em>\n     were filed for the Association of Trial Lawyers of America by\n     <em>\n      Gregory P. Joseph, Russ M. Herman,\n     </em>\n     and\n     <em>\n      Jeffrey Robert White;\n     </em>\n     for the Chicago Council of Lawyers by\n     <em>\n      Thomas R. Meites;\n     </em>\n     and for the Plaintiff Employment Lawyers Association by\n     <em>\n      Barry D. Roseman.\n     </em>\n</p>\n</div></div>"
+            }
+          ]
+        },
+        {
+          "citation": "501 U.S. 32",
+          "normalized_citations": [
+            "501 U.S. 32"
+          ],
+          "start_index": 84,
+          "end_index": 95,
+          "status": 200,
+          "error_message": "",
+          "clusters": [
+            {
+              "resource_uri": "https://www.courtlistener.com/api/rest/v4/clusters/112616/",
+              "id": 112616,
+              "absolute_url": "/opinion/112616/chambers-v-nasco-inc/",
+              "panel": [],
+              "non_participating_judges": [],
+              "docket_id": 358130,
+              "docket": "https://www.courtlistener.com/api/rest/v4/dockets/358130/",
+              "sub_opinions": [
+                "https://www.courtlistener.com/api/rest/v4/opinions/9432324/",
+                "https://www.courtlistener.com/api/rest/v4/opinions/9432322/",
+                "https://www.courtlistener.com/api/rest/v4/opinions/9432323/",
+                "https://www.courtlistener.com/api/rest/v4/opinions/112616/"
+              ],
+              "citations": [
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "501",
+                  "reporter": "U.S.",
+                  "page": "32",
+                  "type": 1
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "111",
+                  "reporter": "S. Ct.",
+                  "page": "2123",
+                  "type": 1
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "115",
+                  "reporter": "L. Ed. 2d",
+                  "page": "27",
+                  "type": 1
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "1991",
+                  "reporter": "U.S. LEXIS",
+                  "page": "3318",
+                  "type": 6
+                }
+              ],
+              "cluster_redirections": [],
+              "date_created": "2016-01-19T17:46:49.639925-08:00",
+              "date_modified": "2024-11-15T06:09:25.840352-08:00",
+              "judges": "White, Scalia, Kennedy",
+              "date_filed": "1991-08-02",
+              "date_filed_is_approximate": false,
+              "slug": "chambers-v-nasco-inc",
+              "case_name_short": "Chambers",
+              "case_name": "Chambers v. Nasco, Inc.",
+              "case_name_full": "Chambers v. Nasco, Inc.",
+              "scdb_id": "1990-097",
+              "scdb_decision_direction": 2,
+              "scdb_votes_majority": 5,
+              "scdb_votes_minority": 4,
+              "source": "LRU",
+              "procedural_history": "",
+              "attorneys": "Mack E. Barham argued the cause for petitioner. With him on the briefs were Robert E. Arceneaux and Russell T. Tritico., Joel I. Klein argued the cause for respondent. With him on the brief were Christopher D. Cerf, David A. Bono, Aubrey B. Harwell, Jr., Jon D. Ross, John B. Scofield, and David L. Hoskins.",
+              "nature_of_suit": "",
+              "posture": "",
+              "syllabus": "",
+              "headnotes": "",
+              "summary": "",
+              "disposition": "",
+              "history": "",
+              "other_dates": "Argued February 27, 1991",
+              "cross_reference": "",
+              "correction": "",
+              "citation_count": 6351,
+              "precedential_status": "Published",
+              "date_blocked": null,
+              "blocked": false,
+              "filepath_json_harvard": "law.free.cap.us.501/32.1107845.json",
+              "filepath_pdf_harvard": "harvard_pdf/112616.pdf",
+              "filepath_xml_scan": null,
+              "filepath_pdf_scan": null,
+              "arguments": "",
+              "headmatter": "<parties id=\"b102-4\">\n    CHAMBERS\n    <em>\n     v.\n    </em>\n    NASCO, INC.\n   </parties><br><docketnumber id=\"b102-6\">\n    No. 90-256.\n   </docketnumber><otherdate id=\"AXs\">\n    Argued February 27, 1991\n   </otherdate><decisiondate id=\"Af4\">\n    Decided June 6, 1991\n   </decisiondate><br><attorneys id=\"b105-9\">\n<span citation-index=\"1\" class=\"star-pagination\" label=\"35\"> \n     *35\n     </span>\n<em>\n     Mack E. Barham\n    </em>\n    argued the cause for petitioner. With him on the briefs were\n    <em>\n     Robert E. Arceneaux\n    </em>\n    and\n    <em>\n     Russell T. Tritico.\n    </em>\n</attorneys><br><attorneys id=\"b105-10\">\n<em>\n     Joel I. Klein\n    </em>\n    argued the cause for respondent. With him on the brief were\n    <em>\n     Christopher D. Cerf, David A. Bono, Aubrey B. Harwell, Jr., Jon D. Ross, John B. Scofield,\n    </em>\n    and\n    <em>\n     David L. Hoskins.\n    </em>\n</attorneys>"
+            }
+          ]
+        },
+        {
+          "citation": "479 F.3d 179",
+          "normalized_citations": [
+            "479 F.3d 179"
+          ],
+          "start_index": 97,
+          "end_index": 109,
+          "status": 200,
+          "error_message": "",
+          "clusters": [
+            {
+              "resource_uri": "https://www.courtlistener.com/api/rest/v4/clusters/797051/",
+              "id": 797051,
+              "absolute_url": "/opinion/797051/united-states-v-perry-reich/",
+              "panel": [],
+              "non_participating_judges": [],
+              "docket_id": 778589,
+              "docket": "https://www.courtlistener.com/api/rest/v4/dockets/778589/",
+              "sub_opinions": [
+                "https://www.courtlistener.com/api/rest/v4/opinions/797051/"
+              ],
+              "citations": [
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "479",
+                  "reporter": "F.3d",
+                  "page": "179",
+                  "type": 1
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "2007",
+                  "reporter": "U.S. App. LEXIS",
+                  "page": "4800",
+                  "type": 6
+                },
+                {
+                  "date_created": "2025-09-25T21:50:34.120042-07:00",
+                  "date_modified": "2025-09-25T21:50:34.139566-07:00",
+                  "volume": "2007",
+                  "reporter": "WL",
+                  "page": "625210",
+                  "type": 7
+                }
+              ],
+              "cluster_redirections": [],
+              "date_created": "2015-10-13T16:48:08.255300-07:00",
+              "date_modified": "2024-11-04T18:53:41.883356-08:00",
+              "judges": "Kearse, Sotomayor, Koeltl",
+              "date_filed": "2007-03-02",
+              "date_filed_is_approximate": false,
+              "slug": "united-states-v-perry-reich",
+              "case_name_short": "",
+              "case_name": "United States v. Perry Reich",
+              "case_name_full": "UNITED STATES of America, Appellee, v. Perry REICH, Defendant-Appellant",
+              "scdb_id": "",
+              "scdb_decision_direction": null,
+              "scdb_votes_majority": null,
+              "scdb_votes_minority": null,
+              "source": "RU",
+              "procedural_history": "",
+              "attorneys": "Amy Busa, Assistant United States Attorney (Roslynn R. Mauskopf, United States Attorney, Eastern District of New York, David C. James, Assistant United States Attorney, on the brief), Brooklyn, NY, for appellee., Mark M. Baker (Benjamin Brafman, Karen A. Newirth, on the brief), Brafman & Associates, P.C., New York, NY, for defendant-appellant.",
+              "nature_of_suit": "",
+              "posture": "",
+              "syllabus": "",
+              "headnotes": "",
+              "summary": "",
+              "disposition": "",
+              "history": "",
+              "other_dates": "Argued: Jan. 26, 2007.",
+              "cross_reference": "",
+              "correction": "",
+              "citation_count": 50,
+              "precedential_status": "Published",
+              "date_blocked": null,
+              "blocked": false,
+              "filepath_json_harvard": "law.free.cap.f3d.479/179.3841488.json",
+              "filepath_pdf_harvard": "harvard_pdf/797051.pdf",
+              "filepath_xml_scan": null,
+              "filepath_pdf_scan": null,
+              "arguments": "",
+              "headmatter": "<parties id=\"b169-9\">\n    UNITED STATES of America, Appellee, v. Perry REICH, Defendant-Appellant.\n   </parties><br><docketnumber id=\"b169-12\">\n    Docket No. 06-1445-cr.\n   </docketnumber><br><court id=\"b169-13\">\n    United States Court of Appeals, Second Circuit.\n   </court><br><otherdate id=\"b169-14\">\n    Argued: Jan. 26, 2007.\n   </otherdate><br><decisiondate id=\"b169-15\">\n    Decided: March 2, 2007.\n   </decisiondate><br><attorneys id=\"b171-5\">\n<span citation-index=\"1\" class=\"star-pagination\" label=\"181\"> \n     *181\n     </span>\n    Amy Busa, Assistant United States Attorney (Roslynn R. Mauskopf, United States Attorney, Eastern District of New York, David C. James, Assistant United States Attorney, on the brief), Brooklyn, NY, for appellee.\n   </attorneys><br><attorneys id=\"b171-6\">\n    Mark M. Baker (Benjamin Brafman, Karen A. Newirth, on the brief), Brafman &amp; Associates, P.C., New York, NY, for defendant-appellant.\n   </attorneys><br><judges id=\"b171-7\">\n    Before KEARSE and SOTOMAYOR, Circuit Judges, and KOELTL, District Judge.\n    <a class=\"footnote\" href=\"#fn*\" id=\"fn*_ref\">\n     *\n    </a>\n</judges><div class=\"footnotes\"><div class=\"footnote\" id=\"fn*\" label=\"*\">\n<a class=\"footnote\" href=\"#fn*_ref\">\n     *\n    </a>\n<p id=\"Aq3\">\n     The Honorable John G. Koeltl, United States District Judge for the Southern District of New York, sitting by designation.\n    </p>\n</div></div>"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
