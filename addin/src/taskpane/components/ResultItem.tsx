@@ -16,7 +16,8 @@ import {
   Warning16Filled,
 } from "@fluentui/react-icons";
 import type { CitationResult, Verdict } from "../../api/types";
-import { NOT_ANCHORED, VERDICT_LABEL, displayReason } from "../../logic/results";
+import { NOT_ANCHORED, VERDICT_LABEL, displayReason, quoteProblems } from "../../logic/results";
+import QuoteDiff from "./QuoteDiff";
 
 export type AnchorState = "pending" | "anchored" | "missing";
 
@@ -77,6 +78,7 @@ const ResultItem: React.FC<ResultItemProps> = ({
 }) => {
   const styles = useStyles();
   const badge = BADGE[result.verdict];
+  const quotes = quoteProblems(result);
   const activate = (): void => onSelect(result.id);
   const onKeyDown = (e: React.KeyboardEvent): void => {
     if (e.key === "Enter" || e.key === " ") {
@@ -105,7 +107,10 @@ const ResultItem: React.FC<ResultItemProps> = ({
       <Text>{displayReason(result)}</Text>
       {reference && <Caption1 className={styles.muted}>{reference}</Caption1>}
       {anchor === "missing" && <Caption1 className={styles.missing}>{NOT_ANCHORED}</Caption1>}
-      {result.resolved?.url && (
+      {quotes.map((f, i) => (
+        <QuoteDiff key={i} finding={f} />
+      ))}
+      {result.resolved?.url && quotes.length === 0 && (
         <Caption1>
           <Link
             href={result.resolved.url}

@@ -106,3 +106,75 @@ describe("ResultsList", () => {
     expect(render(webDarkTheme, new Map())).toContain("Problems (1)");
   });
 });
+
+describe("ResultsList quote diff (M3)", () => {
+  const quote: Finding = {
+    check: "quote",
+    status: "fail",
+    summary: "Quote not found in opinion.",
+    evidence: {
+      snippet: "incorrect legal statements are not sanctionable",
+      source_url: "https://www.courtlistener.com/opinion/783938/storey/",
+      verified: true,
+    },
+    stage: "deterministic",
+    confidence: 0.7,
+    quote: {
+      brief_text: "Incorrect legal statements are sanctionable",
+      opinion_text: "incorrect legal statements are not sanctionable",
+      opinion_type: "combined",
+      opinion_author: "Sotomayor",
+      notes: [],
+      diff: [
+        {
+          op: "equal",
+          brief: "Incorrect legal statements are ",
+          opinion: "incorrect legal statements are ",
+        },
+        { op: "insert", brief: "", opinion: "not " },
+        { op: "equal", brief: "sanctionable", opinion: "sanctionable" },
+      ],
+    },
+  };
+  const withQuote: CheckResponse = {
+    ...response,
+    citations: [
+      cite(
+        "c5",
+        "problem",
+        [f("pass", "Found on CourtListener: Storey."), quote],
+        "Storey, 347 F.3d 370"
+      ),
+    ],
+  };
+
+  function renderQuote(theme: typeof webLightTheme): string {
+    return renderToStaticMarkup(
+      <RendererProvider renderer={createDOMRenderer()}>
+        <FluentProvider theme={theme}>
+          <ResultsList
+            response={withQuote}
+            anchors={new Map()}
+            selectedId={null}
+            onSelect={() => undefined}
+          />
+        </FluentProvider>
+      </RendererProvider>
+    );
+  }
+
+  it("shows the brief's quote, the opinion text with the changed words marked, and a link", () => {
+    const html = renderQuote(webLightTheme);
+    expect(html).toContain("Quote not found in opinion.");
+    expect(html).toContain("In your brief");
+    expect(html).toContain("Closest text in the opinion");
+    expect(html).toMatch(/<ins[^>]*>not<\/ins> sanctionable/);
+    expect(html).toContain("Struck-through words are in your brief but not the opinion");
+    expect(html).toContain('href="https://www.courtlistener.com/opinion/783938/storey/"');
+    expect(html).toContain("Open opinion on CourtListener");
+  });
+
+  it("renders the quote diff in the dark theme too", () => {
+    expect(renderQuote(webDarkTheme)).toContain("In your brief");
+  });
+});

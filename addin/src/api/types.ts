@@ -9,6 +9,9 @@ export type Verdict = "verified" | "warning" | "problem" | "unverifiable" | "not
 export type CheckName = "existence" | "metadata" | "quote" | "proposition" | "pinpoint";
 export type FindingStatus = "pass" | "fail" | "unknown";
 export type Stage = "deterministic" | "nli" | "llm";
+// DECISIONS D16: word-level diff between the brief's quote and the opinion. "gap" marks an
+// ellipsis or bracketed insertion in the brief, where the opinion text in between is skipped.
+export type DiffOp = "equal" | "insert" | "delete" | "replace" | "gap";
 
 export const MAX_REQUEST_CHARS = 200_000;
 
@@ -41,6 +44,24 @@ export interface Evidence {
   verified: boolean;
 }
 
+/** One run of words (D16). equal: same; replace: changed; delete: only in the brief;
+ * insert: only in the opinion. Each part keeps the spacing after its words. */
+export interface DiffPart {
+  op: DiffOp;
+  brief: string;
+  opinion: string;
+}
+
+/** C3 details (D16). `brief_text` is document text: shown, never logged or stored. */
+export interface QuoteDetail {
+  brief_text: string;
+  opinion_text: string;
+  opinion_type: string; // "lead", "combined", "dissent", "concurrence", ...
+  opinion_author: string;
+  notes: string[];
+  diff: DiffPart[];
+}
+
 export interface Finding {
   check: CheckName;
   status: FindingStatus;
@@ -48,6 +69,7 @@ export interface Finding {
   evidence: Evidence | null;
   stage: Stage;
   confidence: number;
+  quote?: QuoteDetail | null; // C3 only (D16)
 }
 
 export interface ResolvedCase {
@@ -89,6 +111,8 @@ export interface CheckSummary {
   unverifiable: number;
   not_checked: number;
   footnotes_checked: boolean;
+  // D13: quotes not checked because the per-check opinion-fetch cap or the budget ran out.
+  quotes_over_limit?: number;
 }
 
 export interface ErrorEvent {

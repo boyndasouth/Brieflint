@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { CitationResult, Finding, Verdict } from "../api/types";
 import {
+  diffSide,
   displayReason,
   groupResults,
   NOT_CHECKED_REASON,
+  opinionHeading,
+  quoteProblems,
   reasonText,
   referenceText,
   summaryLine,
@@ -146,4 +149,77 @@ it("summaryLine counts every verdict", () => {
       footnotes_checked: false,
     })
   ).toBe("1 citation · 1 verified · 0 problems · 0 warnings · 0 couldn't check · 0 not checked");
+});
+
+describe("C3 quote findings (M3)", () => {
+  const quoteFinding = (status: Finding["status"], summary: string): Finding => ({
+    ...finding(status, summary),
+    check: "quote",
+    quote: {
+      brief_text: "a court must always sanction",
+      opinion_text: "a court may sanction",
+      opinion_type: "lead",
+      opinion_author: "",
+      notes: [],
+      diff: [
+        { op: "equal", brief: "a court ", opinion: "a court " },
+        { op: "replace", brief: "must always ", opinion: "may " },
+        { op: "equal", brief: "sanction", opinion: "sanction" },
+      ],
+    },
+  });
+
+  it("doesn't give a neutral quote note as the reason for a verified cite", () => {
+    const r = cite("c1", "verified", [
+      finding("pass", "Found on CourtListener: A v. B."),
+      { ...finding("unknown", "Quote too short to check reliably."), check: "quote" },
+    ]);
+    expect(reasonText(r)).toBe("Found on CourtListener: A v. B.");
+    const limited = cite("c2", "unverifiable", [
+      finding("pass", "Found on CourtListener: A v. B."),
+      { ...finding("unknown", "Checking limit reached. Try again later."), check: "quote" },
+    ]);
+    expect(displayReason(limited)).toBe("Couldn't check: checking limit reached. Try again later.");
+  });
+
+  it("lists failing quotes and splits the diff into the two sides", () => {
+    const r = cite("c1", "problem", [
+      finding("pass", "Found."),
+      quoteFinding("fail", "Quote not found in opinion."),
+    ]);
+    const [q] = quoteProblems(r);
+    expect(diffSide(q.quote!.diff, "brief")).toEqual([
+      { text: "a court ", changed: false },
+      { text: "must always ", changed: true },
+      { text: "sanction", changed: false },
+    ]);
+    expect(diffSide(q.quote!.diff, "opinion").filter((s) => s.changed)).toEqual([
+      { text: "may ", changed: true },
+    ]);
+    expect(diffSide([{ op: "gap", brief: " … ", opinion: " … " }], "brief")).toEqual([
+      { text: " … ", changed: false },
+    ]);
+  });
+
+  it("names the opinion the text comes from", () => {
+    expect(opinionHeading("lead", "O'Connor", false)).toBe("In the opinion");
+    expect(opinionHeading("combined", "", true)).toBe("Closest text in the opinion");
+    expect(opinionHeading("dissent", "Jacobs", false)).toBe("In the dissent (Jacobs)");
+  });
+
+  it("adds the over-limit count to the summary line", () => {
+    const s = {
+      citations: 3,
+      verified: 1,
+      problems: 0,
+      warnings: 0,
+      unverifiable: 2,
+      not_checked: 0,
+      footnotes_checked: false,
+    };
+    expect(summaryLine({ ...s, quotes_over_limit: 2 })).toBe(
+      "3 citations · 1 verified · 0 problems · 0 warnings · 2 couldn't check · 0 not checked · 2 quotes not checked (checking limit)"
+    );
+    expect(summaryLine(s)).not.toContain("checking limit");
+  });
 });
