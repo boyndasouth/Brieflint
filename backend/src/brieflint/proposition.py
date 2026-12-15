@@ -28,6 +28,7 @@ from brieflint.evidence import (
     quote_fragments,
     verify_absent,
 )
+from brieflint.legal_terms import GENERIC, LEGAL_PHRASES, LEGAL_WORDS
 from brieflint.llm import Complete, JudgeResult, JudgeStats, judge, providers
 from brieflint.models import Evidence, Finding, KeyTermHits, PropositionDetail, Stage
 from brieflint.nli import NLI, NLIScore
@@ -64,137 +65,10 @@ NOT_CONFIGURED = "Opinion text isn't available on this server; proposition not c
 
 # --- D22 item 2: key terms ---------------------------------------------------------------------
 
-# Fixed list. bm25s's 33 English stopwords plus modal verbs and common function words: a modal
-# verb or "whenever" is not a legal term. (The modals were added after "court must" in fixture 3's
-# claim matched "the district court must 'include …'" in Fishoff; see D22.)
-KEY_TERM_STOPWORDS = frozenset(
-    [
-        "a",
-        "an",
-        "and",
-        "are",
-        "as",
-        "at",
-        "be",
-        "but",
-        "by",
-        "for",
-        "if",
-        "in",
-        "into",
-        "is",
-        "it",
-        "no",
-        "not",
-        "of",
-        "on",
-        "or",
-        "such",
-        "that",
-        "the",
-        "their",
-        "then",
-        "there",
-        "these",
-        "they",
-        "this",
-        "to",
-        "was",
-        "will",
-        "with",
-        "must",
-        "may",
-        "shall",
-        "should",
-        "can",
-        "cannot",
-        "could",
-        "would",
-        "might",
-        "whenever",
-        "when",
-        "where",
-        "which",
-        "who",
-        "whom",
-        "whose",
-        "what",
-        "any",
-        "all",
-        "each",
-        "every",
-        "only",
-        "also",
-        "so",
-        "than",
-        "its",
-        "his",
-        "her",
-        "our",
-        "we",
-        "he",
-        "she",
-        "has",
-        "have",
-        "had",
-        "been",
-        "being",
-        "do",
-        "does",
-        "did",
-        "from",
-        "up",
-        "out",
-        "over",
-        "under",
-        "about",
-        "after",
-        "before",
-        "because",
-        "while",
-        "here",
-        "more",
-        "most",
-        "some",
-        "very",
-        "same",
-        "other",
-        "upon",
-    ]
-)
-# A key term made only of these words is too generic to show that the opinion skips the topic.
-GENERIC_LEGAL = frozenset(
-    [
-        "court",
-        "courts",
-        "district",
-        "circuit",
-        "appeal",
-        "appeals",
-        "supreme",
-        "case",
-        "cases",
-        "law",
-        "laws",
-        "rule",
-        "rules",
-        "federal",
-        "state",
-        "states",
-        "united",
-        "plaintiff",
-        "plaintiffs",
-        "defendant",
-        "defendants",
-        "party",
-        "parties",
-        "claim",
-        "claims",
-        "judge",
-        "judges",
-    ]
-)
+# Key terms come from the fixed lists in legal_terms.py (legal phrases and distinctive legal
+# words), matched after folding plurals and possessives. See D22.
 _TOKEN = re.compile(r"[a-z][a-z'’]*|\d+|[^\sa-z\d]")
+_BREAK = frozenset(".;:!?")  # sentence punctuation ends a phrase match
 
 
 def _norm_word(w: str) -> str:
@@ -209,40 +83,61 @@ def _norm_word(w: str) -> str:
     return w
 
 
-def _content_runs(text: str) -> list[list[str]]:
-    """Runs of adjacent content words. A stopword, digit or punctuation ends a run."""
-    runs: list[list[str]] = [[]]
+def _tokens(text: str) -> list[str | None]:
+    """Normalized words; None marks sentence punctuation. Other punctuation is skipped, so
+    "self-incrimination" and "fees, to the party" read as plain word sequences."""
+    out: list[str | None] = []
     for tok in _TOKEN.findall(text.lower()):
-        word = _norm_word(tok) if tok[0].isalpha() else ""
-        if not word or word in KEY_TERM_STOPWORDS:
-            if runs[-1]:
-                runs.append([])
-            continue
-        runs[-1].append(word)
-    return [r for r in runs if r]
+        if tok[0].isalpha():
+            out.append(_norm_word(tok))
+        elif tok in _BREAK:
+            out.append(None)
+    return out
+
+
+def _norm_entry(entry: str) -> tuple[str, ...]:
+    return tuple(_norm_word(w) for w in entry.split())
+
+
+_PHRASES = sorted(
+    ((_norm_entry(p), p) for p in LEGAL_PHRASES), key=lambda x: -len(x[0])
+)  # longest first, so "fiduciary duty" isn't also counted as "fiduciary"
+_WORDS = {_norm_word(w): w for w in LEGAL_WORDS if _norm_word(w) not in GENERIC}
+
+
+def _find(tokens: list[str | None], seq: tuple[str, ...]) -> list[int]:
+    n = len(seq)
+    return [i for i in range(len(tokens) - n + 1) if tuple(tokens[i : i + n]) == seq]
 
 
 def key_terms(claim: str) -> list[str]:
-    """D22: pairs of adjacent content words in the claim, unless both words are generic."""
+    """D22 (tightened): the claim's legal phrases and distinctive legal words, from the fixed
+    lists in legal_terms.py, in base form. Generic words never count on their own."""
+    toks = _tokens(claim)
+    covered: set[int] = set()
+    found: list[tuple[int, str]] = []
+    for seq, display in _PHRASES:
+        for i in _find(toks, seq):
+            span = set(range(i, i + len(seq)))
+            if not span & covered:
+                covered |= span
+                found.append((i, display))
+    for i, t in enumerate(toks):
+        if t is not None and i not in covered and t in _WORDS:
+            covered.add(i)
+            found.append((i, _WORDS[t]))
     out: list[str] = []
-    for run in _content_runs(claim):
-        for a, b in zip(run, run[1:], strict=False):
-            term = f"{a} {b}"
-            if not (a in GENERIC_LEGAL and b in GENERIC_LEGAL) and term not in out:
-                out.append(term)
+    for _, display in sorted(found):
+        if display not in out:
+            out.append(display)
     return out
 
 
 def key_term_hits(terms: list[str], opinion_text: str) -> list[KeyTermHits]:
-    """Occurrences of each term in the opinion, after the same normalization (stopwords removed,
-    so "fees to the prevailing party" counts for "fee prevailing" too: more hits, never fewer)."""
-    counts = {t: 0 for t in terms}
-    for run in _content_runs(opinion_text):
-        for a, b in zip(run, run[1:], strict=False):
-            term = f"{a} {b}"
-            if term in counts:
-                counts[term] += 1
-    return [KeyTermHits(term=t, hits=n) for t, n in counts.items()]
+    """Occurrences of each term in the opinion, after the same normalization ("attorneys'
+    fees" counts for "attorney fee"). evidence.verify_absent checks absence again, more loosely."""
+    toks = _tokens(opinion_text)
+    return [KeyTermHits(term=t, hits=len(_find(toks, _norm_entry(t)))) for t in terms]
 
 
 def not_addressed_problem_enabled() -> bool:

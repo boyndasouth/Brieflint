@@ -134,7 +134,7 @@ async def test_not_addressed_with_zero_key_term_hits_is_a_problem(opinions, groq
     assert (o.signal, o.finding.status) == ("prop_not_addressed_confirmed", "fail")
     assert decide("full", [o]) == "problem"
     terms = {t.term: t.hits for t in o.finding.proposition.key_terms}
-    assert terms == {"award attorney": 0, "attorney fee": 0, "prevailing party": 0, "claim fail": 0}
+    assert terms == {"attorney fee": 0, "prevailing party": 0}
     # The evidence is the verified absence of the key terms; no opinion passage is quoted.
     assert o.finding.evidence.verified and "None found" in o.finding.evidence.snippet
     assert o.finding.proposition.passage_text == ""
@@ -142,9 +142,9 @@ async def test_not_addressed_with_zero_key_term_hits_is_a_problem(opinions, groq
 
 async def test_not_addressed_stays_a_warning_otherwise(opinions, groq, monkeypatch):
     na = answer("not_addressed", "none", "")
-    # A key term occurs in the opinion ("legal theory").
+    # One key term occurs in the opinion ("sanction").
     o = await check_claim(
-        claim("A long-shot legal theory is sanctionable whenever the claim fails."),
+        claim("A prevailing party may recover attorney's fees as a sanction."),
         "F",
         opinions,
         URL,
@@ -204,20 +204,26 @@ def test_contrary_and_no_claim_are_not_checked_and_reference_gets_nothing():
 
 
 def test_key_terms_rule():
-    assert key_terms(MISATTRIBUTED) == [
-        "award attorney",
-        "attorney fee",
-        "prevailing party",
-        "claim fail",
-    ]
-    # Possessives and plurals fold together; both-generic pairs and split words are not terms.
-    assert key_terms("The district court's rulings on attorneys' fees") == [
-        "court ruling",
-        "attorney fee",
-    ]
-    assert key_terms("The Supreme Court held") == ["court held"]
-    assert key_terms("Under Rule 11, a court may sanction an attorney.") == []
-    assert key_terms("It is so.") == []
+    # Fishoff (fixture 3): only real legal terms; "claim fail" and "award attorney" are gone.
+    assert key_terms(MISATTRIBUTED) == ["attorney fee", "prevailing party"]
+    # Possessives and plurals fold together.
+    assert key_terms("The district court's rulings on attorneys' fees") == ["attorney fee"]
+    assert key_terms("An attorney's fee award") == ["attorney fee"]
+    # Longest phrase wins; a distinctive single word counts; generic words never do.
+    assert key_terms("A breach of fiduciary duty claim fails.") == ["fiduciary duty"]
+    assert key_terms("Under Rule 11, a court may sanction an attorney.") == ["sanction"]
+    assert key_terms("The Supreme Court held that the claim fails.") == []
+    assert key_terms("The party's fees and costs.") == []
+    # Sentence punctuation ends a phrase.
+    assert key_terms("He was the prevailing. Party lines held.") == []
+
+
+def test_generic_words_are_never_single_key_terms():
+    from brieflint.legal_terms import GENERIC, LEGAL_WORDS
+
+    assert not GENERIC & set(LEGAL_WORDS)
+    for w in ("claim", "court", "fail", "party", "fee", "attorney", "award", "merit"):
+        assert key_terms(f"The {w} matters.") == []
 
 
 def test_key_term_hits_count_in_the_opinion_after_the_same_normalization():

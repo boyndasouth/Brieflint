@@ -67,10 +67,8 @@ async def test_fixture3_misattributed_proposition_is_a_problem_with_verified_evi
     assert (f.status, f.stage, f.proposition.label) == ("fail", "llm", "not_addressed")
     assert f.evidence is not None and f.evidence.verified
     assert {t.term: t.hits for t in f.proposition.key_terms} == {
-        "award attorney": 0,
         "attorney fee": 0,
         "prevailing party": 0,
-        "claim fail": 0,
     }
     # The altered quote is a C3 problem, and C4 agrees, with the opinion's passage verified.
     (storey,) = c4(cites["347 F.3d 370"])

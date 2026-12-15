@@ -41,13 +41,13 @@ Every finding comes with evidence from the source opinion.
 - **Signals:** "Cf.", "See generally" and "Compare" are background cites: at most a warning. "But see", "But cf." and "Contra" are contrary authority and aren't checked. A case cited only inside "(quoting …)" isn't checked either (D21).
 - **Couldn't check:** if the AI review is unavailable (free-tier limits), its answer can't be verified, or the checking limit is reached, the citation reads "Couldn't check". The checking limit (10 cases per check, shared with quote checking) says so, and since fetched cases are saved, running the check again checks more citations (D19).
 - **Depth:** `fast` checks existence, metadata and quotes (C1–C3); `full` (the default) adds propositions.
-- **Limits:** a judgement call, not proof. A paraphrased claim can be missed or wrongly flagged; an AI quote that shortens the opinion with "…" can't be verified and reads "Couldn't check". Check every warning yourself.
+- **Limits:** a judgement call, not proof. A paraphrased claim can be missed or wrongly flagged; the AI is asked to quote one continuous span; a quote it shortens with "…" counts only if every piece has at least 6 words and all of them appear in order in the same passage (D26), and opinion text with OCR errors can't be verified, so those read "Couldn't check". Check every warning yourself.
 
 ### Data handling
 
 - **Your document:** paragraphs are sent to the backend for one check and are never stored or logged. The server logs only counts, IDs, timings and verdicts. The cache holds only public CourtListener data (case records and opinion text).
 - **AI review (Groq):** receives one claim sentence plus 5 opinion passages per call, never the whole brief. Groq's [data terms](https://console.groq.com/docs/your-data) (read 2026-12-15) say it does not retain inference data by default, but may log inputs and outputs for up to 30 days to troubleshoot errors or investigate abuse. Zero Data Retention can be turned on in Groq's Data Controls; turn it on for any deployment.
-- **Gemini fallback: off by default** (`GEMINI_FALLBACK=false`). On Google's free tier, prompts may be used to improve Google's products, and claims are client text. With it off, if Groq fails the proposition reads "Couldn't check". The fallback isn't verified live yet (DECISIONS D25).
+- **Gemini fallback: off by default** (`GEMINI_FALLBACK=false`). On Google's free tier, prompts may be used to improve Google's products, and claims are client text. With it off, if Groq fails the proposition reads "Couldn't check". **The Gemini fallback is untested:** no live Gemini call has succeeded (DECISIONS D25), so don't turn it on in a deployment.
 - **Privacy mode** (API option `privacy_mode`, CLI `--privacy-mode`; the pane switch comes in M6): no AI calls at all, enforced on the server. Propositions the automated comparison can't decide read "Couldn't check".
 
 ### Stretch goals (not in v1)

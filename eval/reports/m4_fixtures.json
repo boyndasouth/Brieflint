@@ -215,24 +215,8 @@
       "evidence_verified": false,
       "key_terms": [
        {
-        "term": "nonetheless imposed",
-        "hits": 0
-       },
-       {
-        "term": "imposed sanction",
-        "hits": 1
-       },
-       {
-        "term": "existing law",
-        "hits": 0
-       },
-       {
-        "term": "law plainly",
-        "hits": 0
-       },
-       {
-        "term": "plainly foreclosed",
-        "hits": 0
+        "term": "sanction",
+        "hits": 59
        }
       ]
      }
@@ -335,9 +319,7 @@
    "nli_calls": 8,
    "llm_calls_replayed": 4,
    "llm_failures": {},
-   "llm_downgrades": {
-    "evidence_unverified": 1
-   },
+   "llm_downgrades": {},
    "stripped_by_last_guard": 0,
    "unverified_text_shown": 0,
    "problems_fast": [
@@ -355,11 +337,6 @@
      "cite": "634 F.3d 647",
      "fast": "verified",
      "full": "problem"
-    },
-    {
-     "cite": "supra, at 188",
-     "fast": "verified",
-     "full": "unverifiable"
     }
    ],
    "citations": [
@@ -452,19 +429,11 @@
       "evidence_verified": true,
       "key_terms": [
        {
-        "term": "award attorney",
-        "hits": 0
-       },
-       {
         "term": "attorney fee",
         "hits": 0
        },
        {
         "term": "prevailing party",
-        "hits": 0
-       },
-       {
-        "term": "claim fail",
         "hits": 0
        }
       ]
@@ -488,18 +457,18 @@
      "id": "c9",
      "cite": "supra, at 188",
      "kind": "supra",
-     "verdict": "unverifiable",
+     "verdict": "verified",
      "c4": {
-      "status": "unknown",
+      "status": "pass",
       "stage": "llm",
-      "label": "",
-      "summary": "Couldn't verify the opinion text behind this result, so it isn't shown.",
-      "evidence_verified": false,
+      "label": "supports",
+      "summary": "The opinion supports this statement.",
+      "evidence_verified": true,
       "key_terms": []
      }
     }
    ]
   }
  },
- "seconds": 64.3
+ "seconds": 80.3
 }

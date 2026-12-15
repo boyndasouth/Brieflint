@@ -98,10 +98,7 @@ def test_fixture3_prints_the_proposition_block(capsys, monkeypatch):
         "The opinion doesn't address this statement. None of its key terms appear anywhere" in out
     )
     assert "  Claim:   \"A district court must award attorney's fees" in out
-    assert (
-        "  Searched the opinion for: award attorney (0), attorney fee (0), prevailing party (0), "
-        "claim fail (0)" in out
-    )
+    assert "  Searched the opinion for: attorney fee (0), prevailing party (0)" in out
     assert "  Decided by: AI review" in out
     assert "  Link:    https://www.courtlistener.com/opinion/205969/" in out
     assert "· 2 problems ·" in out
