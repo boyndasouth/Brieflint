@@ -11,7 +11,7 @@ Every finding comes with evidence from the source opinion.
 
 > **Not legal advice. Not a citator.** Brieflint helps you review citations. It does not tell you whether a case is still good law, and it can be wrong. Always read the cases you cite.
 
-**Status:** early development. M1 (backend core and `brieflint check` CLI) is done; the Word add-in starts at M2. See [SPEC.md](SPEC.md) for the plan and [DECISIONS.md](DECISIONS.md) for departures from it.
+**Status:** early development. Done: M1 (case lookup and metadata, `brieflint check` CLI), M2 (Word add-in) and M3 (quote checking). Proposition support is M4. See [SPEC.md](SPEC.md) for the plan and [DECISIONS.md](DECISIONS.md) for departures from it.
 
 ## What it does not do
 
@@ -24,9 +24,19 @@ Every finding comes with evidence from the source opinion.
 - **Westlaw and Lexis numbers** (e.g. `2019 WL 4639462`) can't be confirmed. CourtListener doesn't index them, so these citations are marked "unverifiable" and you should check them in Westlaw or Lexis.
 - **Coverage gaps:** "not found on CourtListener" counts as a problem only in U.S. Reports and the federal reporters (F., F.2d–F.4th, F. Supp.–F. Supp. 3d). Elsewhere (state, regional and specialty reporters) it is only a warning, because CourtListener's coverage there is incomplete.
 
+### Quote checking: how it works and its limits (M3)
+
+- **Which quotes are checked:** a quotation (two or more words in quotation marks) belongs to the citation that follows it in the same sentence, or to the citation sentence right after it. A quote in a citation's parenthetical belongs to that citation. A short cite, *Id.* or *supra* checks its own quotes against the case it refers to. If the citation that would own a quote has a "See", "Cf." or "But see" signal, the pane says "Couldn't tell which case this quote is from" instead of guessing.
+- **What passes:** the quote's words appear in the opinion, in order. Ellipses and bracketed changes (`[T]he`, `[appellate]`) are allowed, and so are differences in capitalization, punctuation, quotation marks, footnote markers and an omitted internal citation. Those pass with a note. A changed, added or removed word is a warning ("Quote differs from the opinion") and shows a word-by-word comparison. A quote of 8 or more words that can't be matched at all is a problem ("Quote not found in opinion"). Language found only in a dissent or concurrence is a warning.
+- **Short quotes:** a quote under 8 words that doesn't match exactly isn't judged either way ("Quote too short to check reliably"). Below that length, unrelated text matches too often to tell (DECISIONS D14).
+- **Cost:** each quoted case costs one CourtListener request the first time; the opinion text is then cached for good. At most 10 cases are fetched per check (`CL_MAX_OPINION_FETCHES_PER_CHECK`). Quotes past that limit, or past CourtListener's limits, read "Checking limit reached. Try again later." The summary line counts them.
+- **Not detected:** block quotes set off by indentation, without quotation marks.
+- **Where the words are:** the whole opinion is searched, so a quote from the wrong page still passes (pin cites aren't checked). When CourtListener has only a single "combined" text for a case, a quote from its dissent can't be told apart from the majority.
+
 ### Stretch goals (not in v1)
 
 - Pin-cite checking (C5).
+- Block quotes without quotation marks (indented paragraphs).
 - A case-name search fallback for Westlaw/Lexis citations. It would spend the scarce CourtListener request budget, so it isn't built yet.
 
 ## Repository layout
@@ -101,6 +111,8 @@ Optional environment variables for the add-in build:
 
 Fixture documents for a manual run are in `fixtures/word/`. See its README for the matching CLI commands.
 
+Add-in checks: `npm test`, `npm run lint`, `npx tsc --noEmit`, `npm run build`. **On Windows, run `npm test` from a path with an upper-case drive letter** (`C:\...`, as PowerShell gives you). If the working directory is spelled `c:\...` (some editor terminals do this), vitest loads twice and every suite fails with "Cannot read properties of undefined (reading 'config')".
+
 ### Add-in behaviour and known limits (M2)
 
 - **Check document** reads every body paragraph, including table cells, and sends them to the backend. The pane lists results by verdict, problems first. A citation Brieflint couldn't check reads "Couldn't check: <reason>". That isn't a finding against the citation.
@@ -108,7 +120,8 @@ Fixture documents for a manual run are in `fixtures/word/`. See its README for t
 - **Clear highlights** removes Brieflint's content controls (keeping the text) and puts back the highlight each citation had before. Two exceptions:
   - After the pane is reloaded, it can only remove Brieflint's red or yellow highlight. It leaves other highlighting alone.
   - A citation that had several highlight colours gets none.
-- **Not in M2:** footnotes and Word comments (M6). The pane uses WordApi 1.1 only, and its footer shows which requirement sets the host supports. Track Changes behaviour is being checked (see `fixtures/word/MANUAL_CHECK.md`).
+- **Quotes (M3):** a quote that differs or isn't found shows under its citation. You see your brief's text with the words that aren't in the opinion struck through, the opinion's text with the words that aren't in your brief underlined, and a link to the opinion on CourtListener.
+- **Not in M2/M3:** footnotes and Word comments (M6). The pane uses WordApi 1.1 only, and its footer shows which requirement sets the host supports. Track Changes behaviour is being checked (see `fixtures/word/MANUAL_CHECK.md`).
 
 ## License
 

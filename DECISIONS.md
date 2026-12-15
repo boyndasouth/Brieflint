@@ -301,19 +301,29 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   - "The `sub_opinions` field provides a list of the opinions that are linked to each cluster."
   - "In general, the best field for the text of a decision is `html_with_citations`". The other HTML/XML fields are "not usually recommended", and `plain_text` is filled in for opinions that came as PDF or Word files.
   - Clients should "use Field Selection to omit unnecessary fields".
-  - A filter on `/opinions/` by cluster is **not documented**. Only `cluster__docket__court` and `cluster__docket__docket_number` are.
+  - The help pages show only `cluster__docket__court` and `cluster__docket__docket_number` as `/opinions/` filters. They say to list the filters with an `OPTIONS` request, which shows `cluster` too (item 1).
 - **Decision:**
   1. **Path.** `OPTIONS /opinions/` (1 request, 2026-12-15) lists `cluster` as a filter (`RelatedFilter`). The docs say to discover filters this way. So one `GET /opinions/?cluster=<id>&fields=…` request returns **every opinion of the case**, with its `type` and author: **1 request per case**, whatever the number of opinions. Citation Lookup supplies the cluster ID, so finding the case costs nothing extra. If a case has more opinions than fit on one page, only the first page is used and the case is logged (count only).
   2. **Order.** All opinions of the case come in that one request. Quotes are matched against the majority types first: `010combined`, `015unamimous` (CourtListener's spelling), `020lead`, `025plurality`, then `050addendum` to `100trialcourt`. After that, concurrences (`030concurrence`, `035concurrenceinpart`) and dissents (`040dissent`). The `type` choices come from the same OPTIONS response.
   3. **Text field preference:** `html_with_citations`, `html_columbia`, `html_lawbox`, `xml_harvard`, `html_anon_2020`, `html`, `plain_text`.
-     - Cleanup strips tags, star-page markers and footnote markers.
-     - Every character of the cleaned text keeps its position in the source, so evidence snippets are real opinion text.
+     - Cleanup strips tags, star-page markers (`<span class="star-pagination">`, `<page-number>`) and footnote markers (`<footnotemark>`, `<sup>`, `<a class="footnote">`). It keeps footnote text, and maps Windows-1252 control characters (e.g. `\x97` for an em dash in Cooter & Gell's lawbox text) to the characters they stand for.
+     - The cleaned text is the opinion text that evidence is verified against. Snippets are spans of it, so they are the opinion's own words, without markup.
   4. **What gets fetched.** Only cases with at least one quote attached (directly, or through a short cite, `Id.` or `supra`). Each case is fetched once per document. Opinion text is cached **forever by cluster ID** (`opinion` table, public data only).
   5. **Budget.** `Budget.acquire_request()` spends one request in each `user` window (minute, hour, day). C1/C2 run first for every cite. If fetching an opinion would go past the budget, that cite's C3 is `unknown` and its verdict `unverifiable`, with "Checking limit reached. Try again later." `budget_degraded` is set.
   6. **Per-check cap.** At most `CL_MAX_OPINION_FETCHES_PER_CHECK` requests (default 10) per check, spent on cases in document order. Cases past the cap get the same budget message. The summary line counts them: "N quotes not checked (checking limit)".
   7. **Old cache rows.** With the cluster filter, fetching opinions needs only the cluster ID, which every cached row has. `sub_opinions` is therefore **not needed**, and no refresh request is needed. (The batched refresh you approved stays unbuilt, because nothing needs it.) `slim_cluster` still drops `sub_opinions`.
   8. **Which opinion matched.** The opinion's `type` and author go into the C3 `quote` block (D16). If a quote is found **only** in a concurrence or dissent, C3 is a `warning`: "This language is from the dissent (Judge X), not the majority opinion."
-- **Measured:** filled in after recording.
+- **Measured (2026-12-15).** 7 live requests in M3, all `user` scope, 0 × 429, 0 retries:
+
+  | Request | Count | Result |
+  |---|---|---|
+  | `OPTIONS /opinions/` | 1 | `cluster` filter present; the `type` choices listed |
+  | `GET /opinions/?cluster=` for fixture 2's quoted cases | 5 | 1 request per case. Cooter & Gell's 3 opinions (lead, concurrence in part, combined) came in one response |
+  | Citation Lookup for fixture 3 | 1 | 6 cites, all 200 |
+
+  - **Per check:** fixture 2 needs 5 opinion requests (8 quotes in 5 cases) and fixture 3 needs 4 (8 quotes in 4 cases), which is **1 request per quoted case**. With a warm cache it is 0.
+  - **Size:** recorded responses are 30–334 KB per case.
+  - **Text field:** `html_with_citations` was filled in for all 7 opinions.
 - **Status:** Approved (2026-12-15)
 
 ## D14: When a quote passes, warns or fails (overrides SPEC §5 C3 "≥95 = pass, 80–95 = warning")
