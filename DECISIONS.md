@@ -133,7 +133,7 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   - The stack is **FastAPI** + uvicorn + Pydantic v2 + httpx, and tests use pytest + pytest-asyncio + respx.
   - **ruff** does both lint and format (line length 100; rules E, F, W, I, UP, B, SIM, ANN).
   - The CLI uses `argparse`, so it adds no dependency.
-  - Dependencies are added in the milestone that needs them (eyecite at M1, rapidfuzz at M3, bm25s and transformers at M4). Each new dependency must install from a wheel on Windows / Python 3.12 without a compiler. If one doesn't, flag it and pick an alternative before adding it.
+  - Dependencies are added in the milestone that needs them (eyecite, rapidfuzz and libsql at M1, bm25s and transformers at M4). rapidfuzz moved from M3 to M1 because C2's case-name similarity needs it; libsql is Turso's official client. Both install from cp312 wheels on Windows and manylinux (checked in `uv.lock`). Each new dependency must install from a wheel on Windows / Python 3.12 without a compiler. If one doesn't, flag it and pick an alternative before adding it.
 - **Note:** FastAPI's `TestClient` prints a Starlette deprecation warning recommending `httpx2`. Ignored for now; revisit when Starlette drops httpx.
 - **Status:** Approved (2026-12-14)
 
@@ -169,3 +169,36 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   6. These checks run before Citation Lookup, so fake series never use up CourtListener budget.
 - **Risk:** false positives from unusual but real abbreviations (regional or specialty reporters, typos). The fixture-2 "zero problems" check plus the 50-item LePhantomCite sample measure this. If it fires on real cites, I'll narrow the regex and report back.
 - **Status:** Approved (2026-12-14), with the false-positive guards and the 1-year grace period above.
+
+### D7 amendment A1: date-range check off by default (measured)
+
+- **Context:** this was measured offline on all of LePhantomCite `aux_train` (910 rows; D3 allows it for tuning) on 2026-12-14, with no API calls. Labelled clean cites: 2,399. Labelled non-existent cites: 126.
+
+  | D7 part | fake cites caught | clean cites flagged |
+  |---|---|---|
+  | Shape pass ("No such reporter") | 119 / 126 | 0 / 2,399 |
+  | Date check as approved (eyecite year, both bounds) | 0 | 15 |
+  | Date check, year from the cite's own parenthetical, both bounds | 0 | 14 |
+  | Date check, year from the parenthetical, start bound only | 0 | 5 |
+
+- **Why the date check misfires:**
+  - **reporters-db's dates are wrong for some series.** `F. Supp.` is listed as ending in 1988 (it ran to 1998), `F. Supp. 2d` as starting in 1988, `F.R.D.` as starting in 2001 and `Mass.` as starting in 1867.
+  - **eyecite can attach a neighbouring cite's year** in string cites. For example, it attached 1821 to `134 U.S. 1 (1890)`.
+  - **U.S. Reports volumes 1–90** (1790–1874) are dated from 1875 in reporters-db.
+- **Decision (proposed):**
+  1. The date check is **off by default** (`existence.DATE_CHECK_ENABLED = False`). The code, the approved wording and the 1-year grace period stay, along with tests that run with it switched on.
+  2. When on, it skips U.S. volumes ≤ 90.
+  3. Independently of the date check, a cite's year now comes from the parenthetical right after it when there is one. C2's year comparison uses it too.
+  4. Real-series fakes (e.g. `9999 F.3d 12`) are left to Citation Lookup, which reports them as not found (`problem`).
+- **Alternative if you want the date check:** a small, hand-checked table of start years for modern series only (F.3d 1993, F.4th 2021, F. Supp. 3d 2014, …), each with a source. That's not worth it on this evidence: it caught 0 fakes.
+- **Status:** Review
+
+## D8: What "verified evidence" means for C1/C2 (interpreting SPEC §5 and CLAUDE.md "evidence-or-nothing")
+
+- **Context:** CLAUDE.md says never return `verified`/`pass` unless `evidence.py` has string-verified a snippet against the fetched opinion text. C1 (existence) and C2 (metadata) don't fetch opinion text; `depth=fast` is C1+C2 only (SPEC §6), and SPEC §5 still allows `verified` when "C1 found, C2 ok".
+- **Decision:**
+  1. For C1/C2, the evidence is the **CourtListener record we fetched**: the cluster's case name and filing date, with its URL. `evidence.make_evidence` string-verifies the snippet against that record. A C1/C2 `pass` without verified evidence becomes `unknown`.
+  2. `verdict.py` returns `verified` only if the existence evidence is verified.
+  3. Opinion-text evidence starts at M3 (C3) and M4 (C4).
+- **Status:** Review
+
