@@ -1,0 +1,146 @@
+from pathlib import Path
+
+import pytest
+from eyecite import get_citations
+
+from brieflint.extract import _shape_pass, extract, paragraphs_from_text
+from brieflint.models import Paragraph
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def _extract(text: str):
+    return extract(paragraphs_from_text(text))
+
+
+# --- What eyecite itself does with fake reporters (DECISIONS D7 context) -------------
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "See Smith v. Jones, 982 N.E.4th 701 (Ill. 2019).",
+        "See Smith v. Jones, 475 F.6th 972 (9th Cir. 2019).",
+    ],
+)
+def test_eyecite_drops_nonexistent_reporter_series(text):
+    # This is why D7 exists: eyecite returns nothing, so the cite would silently vanish.
+    assert get_citations(text) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "cite"),
+    [
+        ("See Smith v. Jones, 9999 F.3d 12 (9th Cir. 2019).", "9999 F.3d 12"),
+        ("See Smith v. Jones, 925 F.4th 1339 (11th Cir. 2015).", "925 F.4th 1339"),
+    ],
+)
+def test_eyecite_keeps_real_series_with_impossible_volume_or_year(text, cite):
+    cites = get_citations(text)
+    assert [c.matched_text() for c in cites] == [cite]
+
+
+# --- extraction --------------------------------------------------------------------
+
+
+def test_kinds_resolution_and_paragraphs():
+    text = (
+        "Varghese v. China Southern Airlines Co., 925 F.3d 1339 (11th Cir. 2019). Id. at 1345.\n\n"
+        "Miller v. United Airlines, Inc., 174 F.3d 366, 371-72 (2d Cir. 1999). "
+        "See 28 U.S.C. § 1927; 100 Harv. L. Rev. 12 (1990). Varghese, supra. "
+        "Miller, 174 F.3d at 368."
+    )
+    cites = {c.matched_text: c for c in _extract(text)}
+    full = cites["925 F.3d 1339"]
+    assert (full.kind, full.paragraph_id, full.lookup_key) == ("full", "p1", "925 F.3d 1339")
+    assert full.case_name == "Varghese v. China Southern Airlines Co."
+    assert (full.year, full.court) == (2019, "ca11")
+    assert cites["Id. at 1345"].kind == "id"
+    assert cites["Id. at 1345"].resolves_to == full.id
+    assert cites["174 F.3d at 368"].kind == "short"
+    assert cites["174 F.3d at 368"].resolves_to == cites["174 F.3d 366"].id
+    assert cites["174 F.3d 366"].paragraph_id == "p2"
+    supra = next(c for c in cites.values() if c.kind == "supra")
+    assert supra.resolves_to == full.id
+    assert cites["28 U.S.C. § 1927"].kind == "statute"
+    assert cites["100 Harv. L. Rev. 12"].kind == "other"
+    ids = [c.id for c in _extract(text)]
+    assert ids == [f"c{i}" for i in range(1, len(ids) + 1)]
+
+
+def test_year_comes_from_the_cites_own_parenthetical():
+    # eyecite attaches 1821 to "134 U.S. 1" here; the parenthetical right after it says 1890.
+    text = (
+        "See Cohens v. Virginia, 19 U.S. (6 Wheat.) 264 (1821), "
+        "Hans v. State of Louisiana, 134 U.S. 1 (1890)."
+    )
+    hans = next(c for c in _extract(text) if c.matched_text == "134 U.S. 1")
+    assert hans.year == 1890
+
+
+def test_paragraph_ids_follow_blank_lines():
+    paras = paragraphs_from_text("One.\n\n\nTwo.\r\n\r\nThree.")
+    assert [(p.id, p.text) for p in paras] == [("p1", "One."), ("p2", "Two."), ("p3", "Three.")]
+
+
+def test_explicit_paragraph_ids_are_kept():
+    paras = [
+        Paragraph(id="a", text="Intro."),
+        Paragraph(id="b", text="Ashcroft v. Iqbal, 556 U.S. 662 (2009)."),
+    ]
+    (c,) = extract(paras)
+    assert (c.paragraph_id, c.matched_text) == ("b", "556 U.S. 662")
+
+
+# --- D7 shape pass --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "reporter"),
+    [
+        ("See Smith v. Jones, 982 N.E.4th 701 (Ill. 2019).", "N.E.4th"),
+        ("Doe v. Roe, 475 F.6th 972, 980 (9th Cir. 2021).", "F.6th"),
+        ("The court agreed. 671 F. Supp. 4th 395, 411 (Tex. Ct. App. 1982).", "F. Supp. 4th"),
+        ("In re Smith, 88 Mass. App. 4th 260 (2004).", "Mass. App. 4th"),
+    ],
+)
+def test_shape_pass_catches_nonexistent_series(text, reporter):
+    (c,) = [c for c in _extract(text) if c.unknown_series]
+    assert c.kind == "full"
+    assert c.reporter == reporter
+    assert c.lookup_key is None  # never sent to CourtListener
+
+
+def test_shape_pass_keeps_case_name_and_year():
+    (c,) = _extract("See Smith v. Jones, 982 N.E.4th 701 (Ill. 2019).")
+    assert c.case_name == "Smith v. Jones"
+    assert c.year == 2019
+    assert c.full_text == "Smith v. Jones, 982 N.E.4th 701"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "See 42 U.S.C. § 1983; 28 C.F.R. 35.130 (2020).",
+        "Pub. L. No. 111-148, 124 Stat. 119 (2010).",
+        "Martinez v. Delta Airlines, Inc., 2019 WL 4639462 (Tex. App. Sept. 25, 2019).",
+        "United States v. Baker, 2012 U.S. Dist. LEXIS 17409 (W.D. Mich. 2012).",
+        "Smith, Note, 100 Harv. L. Rev. 12 (1990); 75 Fed. Reg. 1234 (2010).",
+        "Cal. Civ. Proc. Code 425.16 (2019); 12 Cal. Code Regs. 300 (2021).",
+        "In 2019 the parties met 12 times. The plan cost 5 million. (2019).",
+        "Shaboon v. Egyptair, 2013 IL App (1st) 111279-U (Ill. App. Ct. 2013).",
+    ],
+)
+def test_shape_pass_skips_non_case_shapes(text):
+    assert not [c for c in _extract(text) if c.unknown_series]
+
+
+def test_shape_pass_skips_spans_eyecite_already_found():
+    text = "Ashcroft v. Iqbal, 556 U.S. 662 (2009)."
+    taken = [c.span() for c in get_citations(text)]
+    assert _shape_pass(text, taken) == []
+
+
+def test_shape_pass_has_zero_hits_on_clean_fixture():
+    text = (FIXTURES / "clean_excerpt.txt").read_text(encoding="utf-8")
+    assert [c.matched_text for c in _extract(text) if c.unknown_series] == []

@@ -1,1 +1,285 @@
-"""Citation extraction with eyecite: clean_text -> get_citations -> resolve_citations. (M1)"""
+"""Citation extraction (SPEC §4/§5, DECISIONS D7).
+
+eyecite: clean_text -> get_citations -> resolve_citations, then a D7 "shape" pass that finds
+volume-reporter-page case cites whose reporter series doesn't exist (eyecite drops those).
+
+Paragraphs are cleaned one by one and joined with a blank line, so every offset maps back to a
+paragraph id. Nothing here logs or stores document text.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from datetime import datetime
+from functools import cache
+
+from eyecite import clean_text, get_citations, resolve_citations
+from eyecite.models import (
+    CitationBase,
+    FullCaseCitation,
+    FullJournalCitation,
+    FullLawCitation,
+    IdCitation,
+    ShortCaseCitation,
+    SupraCitation,
+)
+from reporters_db import EDITIONS, JOURNALS, LAWS, REPORTERS, VARIATIONS_ONLY
+
+from brieflint.models import CitationKind, Paragraph
+
+PARAGRAPH_SEPARATOR = "\n\n"
+
+
+@dataclass(frozen=True)
+class EditionRange:
+    """A reporter edition's publication dates (reporters-db); end None = still publishing."""
+
+    short_name: str
+    start: datetime | None
+    end: datetime | None
+
+
+@dataclass
+class ExtractedCitation:
+    id: str
+    paragraph_id: str
+    matched_text: str
+    full_text: str
+    kind: CitationKind
+    start: int  # offset in the joined, cleaned text (internal only)
+    resolves_to: str | None = None
+    # Full case citations only:
+    lookup_key: str | None = None  # normalized "925 F.3d 1339", sent to Citation Lookup
+    reporter: str | None = None
+    volume: str | None = None
+    case_name: str | None = None
+    year: int | None = None
+    court: str | None = None  # eyecite court id, e.g. "ca11"
+    editions: list[EditionRange] = field(default_factory=list)
+    # D7: True when the reporter series is not in reporters-db at all.
+    unknown_series: bool = False
+
+
+# --- helpers -----------------------------------------------------------------------
+
+
+def _squash(s: str) -> str:
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def _norm_abbrev(s: str) -> str:
+    """Compare reporter abbreviations ignoring whitespace and case."""
+    return re.sub(r"\s+", "", s).lower()
+
+
+@cache
+def _known_abbreviations() -> tuple[frozenset[str], frozenset[str]]:
+    """(case reporters incl. editions and variations, laws + journals incl. variations)."""
+    reporters: set[str] = set(EDITIONS) | set(VARIATIONS_ONLY)
+    for key, entries in REPORTERS.items():
+        reporters.add(key)
+        for entry in entries:
+            reporters.update(entry.get("editions", {}))
+            reporters.update(entry.get("variations", {}))
+    other: set[str] = set()
+    for db in (LAWS, JOURNALS):
+        for key, entries in db.items():
+            other.add(key)
+            for entry in entries:
+                other.update(entry.get("variations", []))
+    return (
+        frozenset(_norm_abbrev(r) for r in reporters),
+        frozenset(_norm_abbrev(o) for o in other),
+    )
+
+
+def _kind(c: CitationBase) -> CitationKind | None:
+    if isinstance(c, FullCaseCitation):
+        return "full"
+    if isinstance(c, ShortCaseCitation):
+        return "short"
+    if isinstance(c, IdCitation):
+        return "id"
+    if isinstance(c, SupraCitation):
+        return "supra"
+    if isinstance(c, FullLawCitation):
+        return "statute"
+    if isinstance(c, FullJournalCitation):
+        return "other"
+    # ReferenceCitation (bare case-name mentions) and UnknownCitation: not citations to check.
+    return None
+
+
+def _year(value: str | None) -> int | None:
+    if value and value.isdigit():
+        return int(value)
+    return None
+
+
+def _case_name(plaintiff: str | None, defendant: str | None) -> str | None:
+    if plaintiff and defendant:
+        return f"{_squash(plaintiff)} v. {_squash(defendant)}"
+    return _squash(plaintiff or defendant or "") or None
+
+
+# --- D7 shape pass ------------------------------------------------------------------
+
+# volume, then 1-5 abbreviation words that end in a period (optionally an edition like 4th),
+# then a page. Words without periods ("WL", "LEXIS", "IL App") never match.
+_SHAPE = re.compile(
+    r"(?<![\w.§])(?P<volume>\d{1,4})\s+"
+    r"(?P<reporter>(?:[A-Z][A-Za-z']{0,9}\.\s?){1,5}(?:\d{1,2}(?:st|nd|rd|th|d)\b)?)"
+    r"\s*(?P<page>\d{1,5})\b(?!\s*§)"
+)
+# Statutes, regulations, session laws and similar that are never case reporters.
+_NON_CASE_TOKENS = re.compile(
+    r"U\.S\.C|C\.F\.R|Stat\.|Pub\.|Fed\.\s?Reg|Rev\.|L\.J\.|Code|Ann\.|Admin\.|Reg\.|Sess\.|Laws",
+)
+_CASE_NAME_BEFORE = re.compile(r"(?:\sv\.?\s|\bIn re\b|\bEx parte\b)")
+_YEAR_PAREN_AFTER = re.compile(r"^(?:,\s*[\d\-–—, n.]+)?\s*\([^()]{0,80}?\b(1[6-9]\d\d|20\d\d)\)")
+
+
+def _shape_pass(
+    text: str, taken: list[tuple[int, int]]
+) -> list[tuple[int, int, str, str, int | None]]:
+    """Find case-shaped cites with a reporter series that exists nowhere (D7).
+
+    Returns (start, end, normalized cite, reporter, year) tuples.
+    """
+    reporters, non_case = _known_abbreviations()
+    hits = []
+    for m in _SHAPE.finditer(text):
+        start, end = m.span()
+        if any(s < end and start < e for s, e in taken):
+            continue  # eyecite already classified this span (any citation class)
+        reporter = _squash(m.group("reporter"))
+        norm = _norm_abbrev(reporter)
+        if norm in reporters or norm in non_case or _NON_CASE_TOKENS.search(reporter):
+            continue
+        before = text[max(0, start - 200) : start]
+        # Only the current citation clause: cut at the last sentence/citation boundary.
+        before = re.split(r";|\.\s+(?=[A-Z][a-z]+\s)", before)[-1]
+        after = _YEAR_PAREN_AFTER.match(text[end : end + 120])
+        if not (_CASE_NAME_BEFORE.search(" " + before) or after):
+            continue  # not a case-citation shape
+        year = int(after.group(1)) if after else None
+        cite = f"{m.group('volume')} {reporter} {m.group('page')}"
+        hits.append((start, end, cite, reporter, year))
+    return hits
+
+
+def _case_name_before(text: str, start: int) -> str | None:
+    """Best-effort case name ("X v. Y") right before a shape-pass hit."""
+    before = re.split(r";|\.\s+(?=[A-Z][a-z]+\s)", text[max(0, start - 200) : start])[-1]
+    m = re.search(r"([A-Z][^;()]*?\sv\.?\s[^;()]*?),?\s*$", before)
+    if not m:
+        return None
+    name = re.sub(r"^(?:See also|See, e\.g\.,|See|Cf\.|But see|E\.g\.,)\s+", "", m.group(1))
+    return _squash(name.rstrip(","))
+
+
+# --- main entry point -----------------------------------------------------------------
+
+
+def extract(paragraphs: list[Paragraph]) -> list[ExtractedCitation]:
+    """Extract citations from paragraphs, in document order."""
+    cleaned = [clean_text(p.text, ["all_whitespace"]) for p in paragraphs]
+    starts: list[int] = []
+    pos = 0
+    for t in cleaned:
+        starts.append(pos)
+        pos += len(t) + len(PARAGRAPH_SEPARATOR)
+    text = PARAGRAPH_SEPARATOR.join(cleaned)
+
+    def para_index(offset: int) -> int:
+        idx = 0
+        for i, s in enumerate(starts):
+            if s <= offset:
+                idx = i
+        return idx
+
+    def clip(a: int, b: int, pi: int) -> str:
+        lo = starts[pi]
+        hi = lo + len(cleaned[pi])
+        return text[max(a, lo) : min(b, hi)]
+
+    citations = get_citations(text)
+    resolutions = resolve_citations(citations)
+    owner: dict[int, CitationBase] = {}  # id(citation) -> the full citation it resolves to
+    for resource, cites in resolutions.items():
+        full = getattr(resource, "citation", None)
+        for c in cites:
+            if full is not None:
+                owner[id(c)] = full
+
+    found: list[tuple[int, CitationBase | None, ExtractedCitation]] = []
+    taken: list[tuple[int, int]] = []
+    for c in citations:
+        taken.append(c.span())
+        kind = _kind(c)
+        if kind is None:
+            continue
+        s, e = c.span()
+        pi = para_index(s)
+        fs, fe = c.full_span() if hasattr(c, "full_span") else (s, e)
+        ex = ExtractedCitation(
+            id="",
+            paragraph_id=paragraphs[pi].id,
+            matched_text=clip(s, e, pi),
+            full_text=_squash(clip(fs, fe, pi)),
+            kind=kind,
+            start=s,
+        )
+        if isinstance(c, FullCaseCitation):
+            meta = c.metadata
+            ex.lookup_key = c.corrected_citation()
+            ex.reporter = c.corrected_reporter()
+            ex.volume = c.groups.get("volume")
+            ex.case_name = _case_name(meta.plaintiff, meta.defendant)
+            # Prefer the year in the parenthetical right after this cite: in string cites eyecite
+            # can attach a neighbouring cite's year (seen in LePhantomCite aux_train).
+            paren = _YEAR_PAREN_AFTER.match(text[e : e + 120])
+            ex.year = int(paren.group(1)) if paren else _year(meta.year)
+            ex.court = meta.court
+            ex.editions = [
+                EditionRange(ed.short_name, ed.start, ed.end) for ed in (c.all_editions or [])
+            ]
+        found.append((s, c, ex))
+
+    for s, e, cite, reporter, year in _shape_pass(text, taken):
+        pi = para_index(s)
+        name = _case_name_before(text, s)
+        ex = ExtractedCitation(
+            id="",
+            paragraph_id=paragraphs[pi].id,
+            matched_text=clip(s, e, pi),
+            full_text=_squash(f"{name}, {cite}" if name else cite),
+            kind="full",
+            start=s,
+            reporter=reporter,
+            volume=cite.split(" ", 1)[0],
+            case_name=name,
+            year=year,
+            unknown_series=True,
+        )
+        found.append((s, None, ex))
+
+    found.sort(key=lambda t: t[0])
+    ids: dict[int, str] = {}
+    for n, (_, c, ex) in enumerate(found, start=1):
+        ex.id = f"c{n}"
+        if c is not None:
+            ids[id(c)] = ex.id
+    for _, c, ex in found:
+        if c is None or ex.kind not in ("short", "id", "supra"):
+            continue
+        full = owner.get(id(c))
+        ex.resolves_to = ids.get(id(full)) if full is not None else None
+    return [ex for _, _, ex in found]
+
+
+def paragraphs_from_text(text: str) -> list[Paragraph]:
+    """Split plain text on blank lines into paragraphs p1..pn (CLI input)."""
+    blocks = [b for b in re.split(r"\n\s*\n", text.replace("\r\n", "\n")) if b.strip()]
+    return [Paragraph(id=f"p{i}", text=b) for i, b in enumerate(blocks, start=1)]
