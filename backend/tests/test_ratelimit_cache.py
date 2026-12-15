@@ -1,7 +1,7 @@
 import pytest
 
 from brieflint.cache import NEGATIVE_TTL_S, SQLiteCache
-from brieflint.ratelimit import Budget, BudgetExhausted, LimitConfig, TokenBucket
+from brieflint.ratelimit import Budget, BudgetExhausted, LimitConfig, SlidingWindow
 
 
 class FakeClock:
@@ -20,17 +20,36 @@ class FakeClock:
 # --- token buckets ---------------------------------------------------------------------
 
 
-def test_bucket_refills_continuously():
+def test_window_frees_units_when_they_expire():
     clock = FakeClock()
-    b = TokenBucket(60, 60, clock)
-    b.take(60)
-    assert b.wait_time(30) == pytest.approx(30)
-    clock.t += 30
-    assert b.wait_time(30) == 0
+    w = SlidingWindow(60, 60, clock)
+    w.take(40)
+    clock.t += 20
+    w.take(20)
+    assert w.wait_time(30) == pytest.approx(40)  # the first 40 expire at t+60
+    clock.t += 40
+    assert w.wait_time(30) == 0
 
 
-def test_bucket_rejects_more_than_capacity():
-    assert TokenBucket(5, 60, FakeClock()).wait_time(6) == float("inf")
+def test_window_rejects_more_than_limit():
+    assert SlidingWindow(5, 60, FakeClock()).wait_time(6) == float("inf")
+
+
+async def test_budget_never_exceeds_any_rolling_window():
+    # Regression: continuously refilling token buckets allowed 9 requests in a rolling minute
+    # (limit 5) and 60 in an hour (limit 50); CourtListener enforces rolling windows.
+    clock = FakeClock()
+    budget = Budget(LimitConfig(), clock=clock, sleep=clock.sleep, max_wait_s=4000)
+    times: list[float] = []
+    for _ in range(60):
+        await budget.acquire_lookup(3)
+        times.append(clock.t)
+
+    def most_in(window: float) -> int:
+        return max(sum(1 for u in times if t <= u < t + window) for t in times)
+
+    assert most_in(60) <= 5
+    assert most_in(3600) <= 50
 
 
 def test_limits_come_from_env(monkeypatch):
@@ -79,7 +98,7 @@ def test_sync_from_usage_rows():
         ]
     )
     assert budget.remaining_requests() == 3
-    assert budget.citations.tokens == 10
+    assert budget.citations.remaining() == 10
 
 
 def test_block_after_429():

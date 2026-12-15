@@ -96,7 +96,9 @@ class CourtListener:
         self.sleep = sleep
         self.rand = rand
         self.now = now
-        self.requests_made = 0
+        self.requests_made = 0  # every HTTP attempt, including retries
+        self.throttled = 0  # 429 responses
+        self.retries = 0  # attempts after the first, for any reason
 
     async def aclose(self) -> None:
         await self.client.aclose()
@@ -107,6 +109,7 @@ class CourtListener:
         for attempt in range(1, self.max_attempts + 1):
             await self.budget.acquire_lookup(n_citations)
             self.requests_made += 1
+            self.retries += attempt > 1
             try:
                 resp = await self.client.post(url, data={"text": text}, headers=headers)
             except httpx.TransportError as exc:
@@ -121,6 +124,7 @@ class CourtListener:
                     raise CourtListenerError("Unexpected response from CourtListener.")
                 return data
             if resp.status_code == 429:
+                self.throttled += 1
                 wait = _wait_seconds(resp, self.now())
                 log.info("citation-lookup 429, wait %.0fs (attempt %d)", wait or -1, attempt)
                 if wait is None:

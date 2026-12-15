@@ -1,6 +1,6 @@
-"""Token buckets mirroring the CourtListener limits from env (SPEC §8, DECISIONS D2).
+"""Rolling-window limits mirroring the CourtListener limits from env (SPEC §8, DECISIONS D2).
 
-Buckets: `user` per minute / hour / day (requests) and `citations` per minute (citations).
+Windows: `user` per minute / hour / day (requests) and `citations` per minute (citations).
 A Citation Lookup request costs 1 `user` token in every window plus 1 `citations` token per
 citation. Short waits (per-minute refill) are allowed; if the wait would exceed `max_wait_s`,
 `BudgetExhausted` is raised and callers degrade to `unverifiable`.
@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import os
 import time
+from collections import deque
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 
@@ -22,46 +23,54 @@ class BudgetExhausted(Exception):
 
 
 @dataclass
-class TokenBucket:
-    """Continuously refilling bucket: `capacity` tokens per `window_s` seconds."""
+class SlidingWindow:
+    """Exact rolling window, as CourtListener enforces: at most `limit` units in any `window_s`.
 
-    capacity: float
+    (Token buckets that refill continuously were tried first and let 9 requests through in a
+    rolling minute against a limit of 5; see DECISIONS D2.)
+    """
+
+    limit: float
     window_s: float
     clock: Callable[[], float] = time.monotonic
-    tokens: float = field(init=False)
-    _last: float = field(init=False)
+    _events: deque[tuple[float, float]] = field(init=False, default_factory=deque)
     _blocked_until: float = field(init=False, default=0.0)
 
-    def __post_init__(self) -> None:
-        self.tokens = float(self.capacity)
-        self._last = self.clock()
+    def _prune(self, now: float) -> None:
+        while self._events and self._events[0][0] <= now - self.window_s:
+            self._events.popleft()
 
-    def _refill(self) -> None:
-        now = self.clock()
-        if now > self._last:
-            rate = self.capacity / self.window_s
-            self.tokens = min(self.capacity, self.tokens + (now - self._last) * rate)
-            self._last = now
+    def used(self) -> float:
+        self._prune(self.clock())
+        return sum(n for _, n in self._events)
+
+    def remaining(self) -> float:
+        return max(0.0, self.limit - self.used())
 
     def wait_time(self, n: float) -> float:
-        """Seconds until `n` tokens are available (inf if n exceeds capacity)."""
-        if n > self.capacity:
+        """Seconds until `n` more units fit in the window (inf if n exceeds the limit)."""
+        if n > self.limit:
             return float("inf")
-        self._refill()
         now = self.clock()
+        self._prune(now)
         blocked = max(0.0, self._blocked_until - now)
-        missing = n - self.tokens
-        refill = 0.0 if missing <= 0 else missing * self.window_s / self.capacity
-        return max(blocked, refill)
+        excess = self.used() + n - self.limit
+        wait = 0.0
+        for t, amount in self._events:  # oldest first: wait until enough of them expire
+            if excess <= 0:
+                break
+            excess -= amount
+            wait = t + self.window_s - now
+        return max(blocked, wait)
 
     def take(self, n: float) -> None:
-        self._refill()
-        self.tokens -= n
+        self._events.append((self.clock(), n))
 
     def set_remaining(self, remaining: float) -> None:
-        """Sync with the server's view (API Usage endpoint)."""
-        self._refill()
-        self.tokens = max(0.0, min(self.capacity, remaining))
+        """Sync with the server's view (API Usage endpoint): record the extra usage as of now."""
+        extra = (self.limit - remaining) - self.used()
+        if extra > 0:
+            self.take(extra)
 
     def block_until(self, monotonic_deadline: float) -> None:
         """After a 429: nothing is available before the deadline the server gave."""
@@ -108,11 +117,11 @@ class Budget:
         self.sleep = sleep
         self.max_wait_s = max_wait_s
         self.user = {
-            "minute": TokenBucket(config.per_minute, 60, clock),
-            "hour": TokenBucket(config.per_hour, 3600, clock),
-            "day": TokenBucket(config.per_day, 86400, clock),
+            "minute": SlidingWindow(config.per_minute, 60, clock),
+            "hour": SlidingWindow(config.per_hour, 3600, clock),
+            "day": SlidingWindow(config.per_day, 86400, clock),
         }
-        self.citations = TokenBucket(config.citations_per_minute, 60, clock)
+        self.citations = SlidingWindow(config.citations_per_minute, 60, clock)
         self.lock = asyncio.Lock()
 
     @property
@@ -120,10 +129,8 @@ class Budget:
         return max(1, min(self.config.citation_batch_max, self.config.citations_per_minute))
 
     def remaining_requests(self) -> int:
-        """Requests available right now (smallest user bucket), for the `budget` event."""
-        for b in self.user.values():
-            b._refill()
-        return int(min(b.tokens for b in self.user.values()))
+        """Requests available right now (smallest user window), for the `budget` event."""
+        return int(min(b.remaining() for b in self.user.values()))
 
     def _wait_for(self, citations: int) -> float:
         waits = [b.wait_time(1) for b in self.user.values()]

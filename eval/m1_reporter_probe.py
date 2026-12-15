@@ -31,7 +31,7 @@ from dotenv import load_dotenv
 from brieflint.cache import open_cache
 from brieflint.courtlistener import DEFAULT_BASE_URL, CourtListener
 from brieflint.models import Paragraph
-from brieflint.pipeline import run_check
+from brieflint.pipeline import run_checks
 from brieflint.ratelimit import Budget, LimitConfig
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -73,36 +73,36 @@ async def main_async(args: argparse.Namespace) -> int:
     cl = CourtListener(token, budget, base_url=base_url)
     cache = open_cache()
     per_cite: list[dict] = []
+    documents = [[Paragraph(id="p1", text=row["text"])] for row in picked]
     try:
-        for i, row in enumerate(picked):
-            run = await run_check([Paragraph(id="p1", text=row["text"])], cl=cl, cache=cache)
-            by_core: dict[str, tuple] = {}
-            for ex, res in zip(run.extracted, run.results, strict=True):
-                by_core.setdefault(core(ex.matched_text), (ex, res))
-            labels = row["list_hallucination_types"]
-            for cite in row["citations_in_segment"]:
-                types = labels.get(cite, [])
-                if "optional" in types:
-                    continue
-                hit = by_core.get(core(cite))
-                ex, res = hit if hit else (None, None)
-                per_cite.append(
-                    {
-                        "row": i,
-                        "label": types[0] if types else "clean",
-                        "extracted_by": (
-                            "missed"
-                            if ex is None
-                            else ("d7_shape" if ex.unknown_series else "eyecite")
-                        ),
-                        "kind": ex.kind if ex else None,
-                        "signals": run.signals.get(ex.id, []) if ex else [],
-                        "verdict": res.verdict if res else None,
-                    }
-                )
+        # One batched lookup for all rows' unique cache misses (not one request per row).
+        runs = await run_checks(documents, cl=cl, cache=cache)
     finally:
         await cl.aclose()
         await cache.close()
+    for i, (row, run) in enumerate(zip(picked, runs, strict=True)):
+        by_core: dict[str, tuple] = {}
+        for ex, res in zip(run.extracted, run.results, strict=True):
+            by_core.setdefault(core(ex.matched_text), (ex, res))
+        labels = row["list_hallucination_types"]
+        for cite in row["citations_in_segment"]:
+            types = labels.get(cite, [])
+            if "optional" in types:
+                continue
+            hit = by_core.get(core(cite))
+            ex, res = hit if hit else (None, None)
+            per_cite.append(
+                {
+                    "row": i,
+                    "label": types[0] if types else "clean",
+                    "extracted_by": (
+                        "missed" if ex is None else ("d7_shape" if ex.unknown_series else "eyecite")
+                    ),
+                    "kind": ex.kind if ex else None,
+                    "signals": run.signals.get(ex.id, []) if ex else [],
+                    "verdict": res.verdict if res else None,
+                }
+            )
 
     fake = [c for c in per_cite if c["label"] == "non_existent_citation"]
     clean = [c for c in per_cite if c["label"] == "clean"]
@@ -113,6 +113,8 @@ async def main_async(args: argparse.Namespace) -> int:
         "seed": SEED,
         "rows": len(picked),
         "courtlistener_requests": cl.requests_made,
+        "courtlistener_429s": cl.throttled,
+        "courtlistener_retries": cl.retries,
         "fake_citations": {
             "total": len(fake),
             "extracted_by": dict(Counter(c["extracted_by"] for c in fake)),

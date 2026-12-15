@@ -88,8 +88,8 @@ async def test_chunks_to_citation_throttle_and_waits_between_chunks():
     sizes = [len(parse_qs(c.request.content.decode())["text"][0].split("; ")) for c in route.calls]
     assert sizes == [60, 60, 10]
     assert len(out) == 130
-    # 2nd chunk waits 60 s for the citation bucket to refill; 3rd needs 10 tokens: 10 s.
-    assert clock.slept == [pytest.approx(60), pytest.approx(10)]
+    # Rolling 60-citation window: each later chunk waits for the previous chunk to expire.
+    assert clock.slept == [pytest.approx(60), pytest.approx(60)]
 
 
 @respx.mock
