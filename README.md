@@ -83,11 +83,11 @@ Check it with `http://localhost:8000/v1/health`, which should show `{"status":"o
 
 **Terminal 2: add-in.**
 
-- **Word desktop.** From `addin\`, run `npm start`. It starts the dev server, sideloads `manifest.xml`, and opens Word. Open a document, then **Home → Brieflint**. When you're done, run `npm stop` to stop the dev server and remove the sideloaded add-in.
+- **Word desktop.** From `addin\`, run `npm start`. It starts the dev server, sideloads `manifest.xml`, and opens Word. Open a document, then **Home → Check citations** (in the Brieflint group). When you're done, run `npm stop` to stop the dev server and remove the sideloaded add-in.
 - **Word on the web.** From `addin\`, run `npm run dev-server`, then open `https://localhost:3000/taskpane.html` once in the same browser. It should load without a certificate warning. Then:
   1. Open a document on word.cloud.microsoft (or office.com).
   2. Go to **Home → Add-ins → More Add-ins → My Add-ins → Upload My Add-in** (older layouts: **Insert → Add-ins**), and choose `addin\manifest.xml`.
-  3. Then **Home → Brieflint**.
+  3. Then **Home → Check citations** (in the Brieflint group).
   - The upload lasts for that browser session. Upload it again in a new session.
   - If the browser asks whether the site may reach devices on your local network, allow it. The pane comes from `localhost`.
 
