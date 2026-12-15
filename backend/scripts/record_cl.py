@@ -77,6 +77,7 @@ async def record(fixture: Path, token: str, base_url: str) -> Path:
     statuses = sorted({(r.outcome, r.status) for r in results.values()}, key=str)
     print(f"{fixture.name}: {len(keys)} cites, {cl.requests_made} request(s) -> {out}")
     print(f"  outcomes/statuses: {statuses}")
+    print(f"  {cl.stats_line()}")
     return out
 
 

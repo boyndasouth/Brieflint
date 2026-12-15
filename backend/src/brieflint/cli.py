@@ -112,6 +112,7 @@ async def _check(text: str, *, offline: bool, use_cache: bool) -> CheckRun:
     finally:
         await cache.close()
         if cl is not None:
+            print(cl.stats_line(), file=sys.stderr)
             await cl.aclose()
 
 

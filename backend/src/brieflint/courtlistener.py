@@ -100,6 +100,13 @@ class CourtListener:
         self.throttled = 0  # 429 responses
         self.retries = 0  # attempts after the first, for any reason
 
+    def stats_line(self) -> str:
+        """One line for every live run: requests, 429s and retries (never document text)."""
+        return (
+            f"CourtListener: {self.requests_made} request(s), {self.throttled} rate-limit "
+            f"(429) response(s), {self.retries} retry(ies)"
+        )
+
     async def aclose(self) -> None:
         await self.client.aclose()
 
@@ -109,7 +116,9 @@ class CourtListener:
         for attempt in range(1, self.max_attempts + 1):
             await self.budget.acquire_lookup(n_citations)
             self.requests_made += 1
-            self.retries += attempt > 1
+            if attempt > 1:
+                self.retries += 1
+                log.warning("citation-lookup retry (attempt %d)", attempt)
             try:
                 resp = await self.client.post(url, data={"text": text}, headers=headers)
             except httpx.TransportError as exc:
@@ -126,7 +135,7 @@ class CourtListener:
             if resp.status_code == 429:
                 self.throttled += 1
                 wait = _wait_seconds(resp, self.now())
-                log.info("citation-lookup 429, wait %.0fs (attempt %d)", wait or -1, attempt)
+                log.warning("citation-lookup 429, wait %.0fs (attempt %d)", wait or -1, attempt)
                 if wait is None:
                     wait = self._backoff(attempt)
                 self.budget.block(wait)
