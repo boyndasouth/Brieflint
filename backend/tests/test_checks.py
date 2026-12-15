@@ -1,0 +1,236 @@
+"""C1 existence + D7, C2 metadata and verdict rules."""
+
+from datetime import datetime
+
+import pytest
+
+from brieflint import existence, metadata
+from brieflint.courtlistener import LookupResult
+from brieflint.extract import EditionRange, ExtractedCitation
+from brieflint.models import Finding
+from brieflint.outcome import CheckOutcome
+from brieflint.ratelimit import BUDGET_MESSAGE
+from brieflint.verdict import decide
+
+CLUSTER = {
+    "id": 1,
+    "absolute_url": "/opinion/1/ashcroft-v-iqbal/",
+    "case_name": "Ashcroft v. Iqbal",
+    "case_name_full": "Ashcroft, Former Attorney General, et al. v. Iqbal et al.",
+    "date_filed": "2009-05-18",
+}
+
+
+def cite(**kw) -> ExtractedCitation:
+    base = dict(
+        id="c1",
+        paragraph_id="p1",
+        matched_text="556 U.S. 662",
+        full_text="Ashcroft v. Iqbal, 556 U.S. 662 (2009)",
+        kind="full",
+        start=0,
+        lookup_key="556 U.S. 662",
+        reporter="U.S.",
+        volume="556",
+        case_name="Ashcroft v. Iqbal",
+        year=2009,
+    )
+    base.update(kw)
+    return ExtractedCitation(**base)
+
+
+def ed(name: str, start: int, end: int | None) -> EditionRange:
+    return EditionRange(name, datetime(start, 1, 1), datetime(end, 12, 31) if end else None)
+
+
+# --- D7 local checks ------------------------------------------------------------------
+
+
+def test_no_such_reporter_is_a_problem():
+    o = existence.local_check(cite(unknown_series=True, reporter="N.E.4th", lookup_key=None))
+    assert o is not None and o.signal == "no_such_reporter"
+    assert o.finding.summary == "No such reporter: N.E.4th."
+    assert decide("full", [o]) == "problem"
+
+
+def test_date_check_is_off_by_default():
+    c = cite(reporter="F.4th", year=2015, editions=[ed("F.4th", 2021, None)])
+    assert existence.local_check(c) is None
+
+
+def test_date_check_wording_before_start():
+    c = cite(reporter="F.4th", year=2015, editions=[ed("F.4th", 2021, None)])
+    o = existence.local_check(c, date_check=True)
+    assert o is not None and o.signal == "reporter_out_of_range"
+    assert o.finding.summary == (
+        "This reporter series began in 2021, so a 2015 case can't appear in it."
+    )
+
+
+def test_date_check_wording_after_end():
+    c = cite(reporter="F.", year=1950, editions=[ed("F.", 1880, 1924)])
+    o = existence.local_check(c, date_check=True)
+    assert o is not None
+    assert o.finding.summary == (
+        "This reporter series ended in 1924, so a 1950 case can't appear in it."
+    )
+
+
+@pytest.mark.parametrize("year", [2020, 2021, 2026])
+def test_date_check_grace_year_at_start(year):
+    c = cite(reporter="F.4th", year=year, editions=[ed("F.4th", 2021, None)])
+    assert existence.local_check(c, date_check=True) is None
+
+
+def test_date_check_grace_year_at_end():
+    c = cite(reporter="F.", year=1925, editions=[ed("F.", 1880, 1924)])
+    assert existence.local_check(c, date_check=True) is None
+
+
+def test_date_check_skips_early_us_reports():
+    c = cite(volume="40", year=1841, editions=[ed("U.S.", 1875, None)])
+    assert existence.local_check(c, date_check=True) is None
+
+
+# --- C1 from Citation Lookup --------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("result", "signal", "status", "verdict"),
+    [
+        (LookupResult("k", "ok", 200, [CLUSTER]), "found", "pass", "verified"),
+        (LookupResult("k", "ok", 404), "not_found", "fail", "problem"),
+        (LookupResult("k", "ok", 300, [CLUSTER, CLUSTER]), "ambiguous", "unknown", "warning"),
+        (LookupResult("k", "ok", 400), "unknown_reporter", "unknown", "unverifiable"),
+        (LookupResult("k", "unparsed"), "unknown_reporter", "unknown", "unverifiable"),
+        (LookupResult("k", "budget"), "budget_exhausted", "unknown", "unverifiable"),
+        (LookupResult("k", "error"), "lookup_error", "unknown", "unverifiable"),
+    ],
+)
+def test_from_lookup(result, signal, status, verdict):
+    o = existence.from_lookup(cite(), result)
+    assert (o.signal, o.finding.status) == (signal, status)
+    assert decide("full", [o]) == verdict
+
+
+def test_found_carries_verified_record_evidence():
+    o = existence.from_lookup(cite(), LookupResult("k", "ok", 200, [CLUSTER]))
+    assert o.finding.evidence is not None
+    assert o.finding.evidence.verified is True
+    assert o.finding.evidence.source_url == (
+        "https://www.courtlistener.com/opinion/1/ashcroft-v-iqbal/"
+    )
+
+
+def test_budget_message_is_plain_english():
+    o = existence.from_lookup(cite(), LookupResult("k", "budget"))
+    assert o.finding.summary == BUDGET_MESSAGE == "Checking limit reached. Try again later."
+
+
+def test_not_found_names_the_cite():
+    o = existence.from_lookup(cite(lookup_key="925 F.3d 1339"), LookupResult("k", "ok", 404))
+    assert o.finding.summary == "No case found at 925 F.3d 1339."
+
+
+# --- C2 metadata ------------------------------------------------------------------------
+
+
+def found():
+    return existence.from_lookup(cite(), LookupResult("k", "ok", 200, [CLUSTER]))
+
+
+def signals(outcomes):
+    return [o.signal for o in outcomes]
+
+
+def test_metadata_all_match():
+    out = metadata.check(cite(), CLUSTER)
+    assert signals(out) == ["name_ok", "year_ok"]
+    assert all(o.finding.evidence and o.finding.evidence.verified for o in out)
+
+
+def test_metadata_wrong_case_at_real_cite():
+    c = cite(case_name="Petersen v. Iran Air", year=2012)
+    record = {**CLUSTER, "case_name": "United States v. ISS Marine Services, Inc."}
+    record.pop("case_name_full")
+    out = metadata.check(c, record)
+    assert "name_mismatch" in signals(out)
+    assert decide("full", [found(), *out]) == "problem"
+
+
+def test_metadata_partial_name_and_year_off_are_warnings():
+    c = cite(case_name="Ashcroft v. Javaid Iqbal Holdings Group", year=2008)
+    out = metadata.check(c, CLUSTER)
+    assert set(signals(out)) <= {"name_partial", "name_ok", "year_mismatch"}
+    assert "year_mismatch" in signals(out)
+    assert decide("full", [found(), *out]) == "warning"
+
+
+@pytest.mark.parametrize(
+    ("brief", "record"),
+    [
+        ("Cooter & Gell v. Hartmarx Corp.", "Cooter & Gell v. Hartmarx Corp."),
+        ("Begier v. I.R.S.", "Begier v. Internal Revenue Service"),
+        ("Muhammad v. Walmart Stores East, L.P.", "Muhammad v. Walmart Stores East, L.P."),
+        (
+            "Star Mark Mgmt., Inc. v. Koon Chun Hing Kee Soy & Sauce Factory, Ltd.",
+            "Star Mark Management, Inc. v. Koon Chun Hing Kee Soy & Sauce Factory, Ltd.",
+        ),
+        ("United States v. Reich", "United States v. Reich"),
+        ("Hans v. State of Louisiana", "Hans v. Louisiana"),
+    ],
+)
+def test_name_similarity_tolerates_abbreviations(brief, record):
+    assert metadata.name_similarity(brief, [record]) >= metadata.NAME_MISMATCH_BELOW
+
+
+@pytest.mark.parametrize(
+    ("brief", "record"),
+    [
+        ("Varghese v. China Southern Airlines Co.", "J.D. v. Azar"),
+        ("Miller v. United Airlines, Inc.", "Greenleaf v. Garlock, Inc."),
+        ("Holliday v. Atl. Capital Corp.", "Gibbs v. Maxwell House"),
+    ],
+)
+def test_name_similarity_flags_different_cases(brief, record):
+    assert metadata.name_similarity(brief, [record]) < metadata.NAME_MISMATCH_BELOW
+
+
+def test_court_compared_only_when_record_has_one():
+    c = cite(court="ca2")
+    assert "court_mismatch" not in signals(metadata.check(c, CLUSTER))
+    out = metadata.check(c, {**CLUSTER, "court_id": "ca9"})
+    assert "court_mismatch" in signals(out)
+    out = metadata.check(c, {**CLUSTER, "court": "https://x/api/rest/v4/courts/ca2/"})
+    assert "court_ok" in signals(out)
+
+
+# --- verdict rules ----------------------------------------------------------------------
+
+
+def outcome(signal, status="unknown", verified=False):
+    from brieflint.models import Evidence
+
+    ev = Evidence(snippet="x", source_url="u", verified=verified)
+    return CheckOutcome(
+        signal, Finding(check="existence", status=status, summary=signal, evidence=ev)
+    )
+
+
+def test_statutes_and_others_are_not_checked():
+    assert decide("statute", []) == "not_checked"
+    assert decide("other", [outcome("not_found")]) == "not_checked"
+
+
+def test_problem_beats_everything():
+    assert decide("full", [outcome("not_found"), outcome("budget_exhausted")]) == "problem"
+
+
+def test_unverifiable_beats_warning():
+    assert decide("full", [outcome("ambiguous"), outcome("lookup_error")]) == "unverifiable"
+
+
+def test_verified_requires_verified_evidence():
+    assert decide("full", [outcome("found", "pass", verified=True)]) == "verified"
+    assert decide("full", [outcome("found", "unknown", verified=False)]) == "unverifiable"
+    assert decide("full", []) == "unverifiable"

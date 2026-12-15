@@ -1,1 +1,27 @@
-"""Verifies every evidence snippet appears in the fetched source text. (M3/M4)"""
+"""Verifies that every evidence snippet appears in the fetched source text (SPEC §5).
+
+Only this module sets `Evidence.verified = True`. M1 uses it for C1/C2, where the source is the
+CourtListener record we fetched; M3/M4 use it against opinion text.
+"""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+
+from brieflint.models import Evidence
+
+_QUOTES = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"'})
+_DASHES = re.compile(r"[‐-―−]")
+
+
+def normalize(text: str) -> str:
+    text = unicodedata.normalize("NFKC", text).translate(_QUOTES)
+    text = _DASHES.sub("-", text)
+    return re.sub(r"\s+", " ", text).strip().lower()
+
+
+def make_evidence(snippet: str, source_text: str, source_url: str) -> Evidence:
+    """Build Evidence; `verified` is True only if the snippet occurs in the source text."""
+    ok = bool(snippet.strip()) and normalize(snippet) in normalize(source_text)
+    return Evidence(snippet=snippet, source_url=source_url, verified=ok)
