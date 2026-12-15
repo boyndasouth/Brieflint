@@ -70,3 +70,38 @@ def test_summary_line_counts_quotes_over_the_limit():
         " · 3 quotes not checked (checking limit)"
     )
     assert "checking limit" not in summary_line([])
+
+
+def test_fixture3_prints_the_proposition_block(capsys, monkeypatch):
+    """M4 exit check, CLI side: Fishoff is a problem, with the claim, the key terms searched,
+    the reason and which stage decided; replayed CourtListener and Groq responses."""
+    from conftest import mock_recorded_lookup, mock_recorded_opinions, recorded_llm
+
+    import brieflint.pipeline as pipeline
+
+    monkeypatch.setenv("COURTLISTENER_TOKEN", "test-token")
+    monkeypatch.setenv("GROQ_API_KEY", "replay")
+    complete = recorded_llm("altered_excerpt")
+    real = pipeline.run_checks
+
+    async def with_replay(*args, **kwargs):
+        return await real(*args, **{**kwargs, "llm_complete": complete})
+
+    monkeypatch.setattr(pipeline, "run_checks", with_replay)
+    with respx.mock(assert_all_called=False) as router:
+        mock_recorded_lookup(router, "altered_excerpt")
+        mock_recorded_opinions(router)
+        code = main(["check", str(FIXTURES / "altered_excerpt.txt"), "--no-cache"])
+    out = capsys.readouterr().out
+    assert code == 1
+    assert (
+        "The opinion doesn't address this statement. None of its key terms appear anywhere" in out
+    )
+    assert "  Claim:   \"A district court must award attorney's fees" in out
+    assert (
+        "  Searched the opinion for: award attorney (0), attorney fee (0), prevailing party (0), "
+        "claim fail (0)" in out
+    )
+    assert "  Decided by: AI review" in out
+    assert "  Link:    https://www.courtlistener.com/opinion/205969/" in out
+    assert "· 2 problems ·" in out

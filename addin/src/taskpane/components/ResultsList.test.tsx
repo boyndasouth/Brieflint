@@ -199,3 +199,72 @@ describe("ResultsList quote diff (M3)", () => {
     expect(renderQuote(webDarkTheme)).toContain("In your brief");
   });
 });
+
+describe("ResultsList proposition details (M4)", () => {
+  const prop = (verified: boolean): Finding => ({
+    check: "proposition",
+    status: "fail",
+    summary: "The case doesn't address this point, and its key terms appear nowhere in it.",
+    evidence: {
+      snippet: verified ? "Searched the whole opinion for: prevailing party. None found." : "",
+      source_url: "https://www.courtlistener.com/opinion/2/fishoff/",
+      verified,
+    },
+    stage: "llm",
+    confidence: 0.7,
+    proposition: {
+      claim: "A prevailing party may recover fees.",
+      passage_text: "",
+      rationale: "The opinion concerns a jury instruction.",
+      label: "not_addressed",
+      opinion_type: "lead",
+      opinion_author: "",
+      key_terms: [{ term: "prevailing party", hits: 0 }],
+    },
+  });
+
+  function renderProp(theme: typeof webLightTheme, finding: Finding): string {
+    return renderToStaticMarkup(
+      <RendererProvider renderer={createDOMRenderer()}>
+        <FluentProvider theme={theme}>
+          <ResultsList
+            response={{
+              ...response,
+              citations: [
+                cite("c7", "problem", [f("pass", "Found."), finding], "Fishoff, 1 F.3d 1"),
+              ],
+            }}
+            anchors={new Map()}
+            selectedId={null}
+            onSelect={() => undefined}
+          />
+        </FluentProvider>
+      </RendererProvider>
+    );
+  }
+
+  it("shows the claim, the terms searched, why, the stage and a link", () => {
+    const html = renderProp(webLightTheme, prop(true));
+    expect(html).toContain("Your brief says");
+    expect(html).toContain("A prevailing party may recover fees.");
+    expect(html).toContain("Searched the whole opinion for: prevailing party (0)");
+    expect(html).toContain("Why: The opinion concerns a jury instruction.");
+    expect(html).toContain("Decided by: AI review");
+    expect(html).toContain('href="https://www.courtlistener.com/opinion/2/fishoff/"');
+  });
+
+  it("shows a verified supporting passage, and never an unverified one", () => {
+    const withPassage = (verified: boolean): Finding => {
+      const p = prop(verified);
+      return {
+        ...p,
+        evidence: { ...p.evidence!, snippet: "fees are not recoverable here" },
+        proposition: { ...p.proposition!, passage_text: "fees are not recoverable here" },
+      };
+    };
+    expect(renderProp(webLightTheme, withPassage(true))).toContain("fees are not recoverable here");
+    expect(renderProp(webDarkTheme, withPassage(false))).not.toContain(
+      "fees are not recoverable here"
+    );
+  });
+});

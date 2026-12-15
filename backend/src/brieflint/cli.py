@@ -83,7 +83,11 @@ def _reason(r: CitationResult) -> str:
         for f in r.findings:
             # A quote note that didn't change the verdict ("too short", unclear owner) isn't the
             # reason for it; quote unknowns are the reason only when the cite is unverifiable.
-            if status == "unknown" and f.check == "quote" and r.verdict != "unverifiable":
+            if (
+                status == "unknown"
+                and f.check in ("quote", "proposition")
+                and r.verdict not in ("unverifiable", "warning")
+            ):
                 continue
             if f.status == status:
                 prefix = f"Refers to {r.resolves_to}. " if r.resolves_to else ""
@@ -134,6 +138,38 @@ def quote_details(r: CitationResult, indent: str = "      ") -> list[str]:
     return lines
 
 
+STAGE_LABEL = {
+    "deterministic": "Exact text",
+    "nli": "Automated comparison",
+    "llm": "AI review",
+}
+
+
+def proposition_details(r: CitationResult, indent: str = "      ") -> list[str]:
+    """The C4 block under a cite whose proposition check failed or warned (D25 item 6). Shows
+    only verified opinion text."""
+    lines: list[str] = []
+    if r.verdict not in ("problem", "warning"):
+        return lines
+    for f in r.findings:
+        p = f.proposition
+        if f.check != "proposition" or p is None or not p.label or f.status == "pass":
+            continue
+        lines.append(f'{indent}  Claim:   "{p.claim}"')
+        verified = f.evidence is not None and f.evidence.verified
+        if verified and p.passage_text:
+            lines.append(f'{indent}  Opinion: "{f.evidence.snippet}"')
+        if p.key_terms:
+            terms = ", ".join(f"{t.term} ({t.hits})" for t in p.key_terms)
+            lines.append(f"{indent}  Searched the opinion for: {terms}")
+        if p.rationale:
+            lines.append(f"{indent}  Why:     {p.rationale}")
+        lines.append(f"{indent}  Decided by: {STAGE_LABEL[f.stage]}")
+        if f.evidence and f.evidence.source_url:
+            lines.append(f"{indent}  Link:    {f.evidence.source_url}")
+    return lines
+
+
 def render_table(results: list[CitationResult]) -> str:
     rows = sorted(results, key=lambda r: (_ORDER[r.verdict], int(r.id[1:])))
     cite_w = min(34, max([len("Citation")] + [len(r.matched_text) for r in rows]))
@@ -146,6 +182,7 @@ def render_table(results: list[CitationResult]) -> str:
             f"{_VERDICT_LABEL[r.verdict]:<13} {_reason(r)}"
         )
         lines.extend(quote_details(r))
+        lines.extend(proposition_details(r))
     if any(quote_details(r) for r in rows):
         lines += ["", DIFF_LEGEND]
     return "\n".join(lines)

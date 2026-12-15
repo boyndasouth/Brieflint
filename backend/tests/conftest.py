@@ -53,6 +53,10 @@ def _no_live_env(monkeypatch, tmp_path):
     ):
         monkeypatch.setenv(name, "")
     monkeypatch.setenv("BRIEFLINT_CACHE_DIR", str(tmp_path / "cache"))
+    # Replayed responses: no reason to wait on the real per-minute limit (it made the CLI and API
+    # fixture tests sleep for a minute). Rate-limit tests build their own LimitConfig.
+    for name in ("CL_LIMIT_PER_MINUTE", "CL_LIMIT_PER_HOUR", "CL_LIMIT_PER_DAY"):
+        monkeypatch.setenv(name, "10000")
     monkeypatch.setenv(
         "BRIEFLINT_NLI", "off"
     )  # CI never loads the model (D24); tests inject a stub

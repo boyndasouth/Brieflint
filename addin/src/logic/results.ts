@@ -1,4 +1,4 @@
-import type { CheckSummary, CitationResult, DiffPart, Finding, Verdict } from "../api/types";
+import type { CheckSummary, CitationResult, DiffPart, Finding, Stage, Verdict } from "../api/types";
 
 export interface VerdictGroup {
   verdict: Verdict;
@@ -57,9 +57,15 @@ export function reasonText(r: CitationResult): string {
     const finding = r.findings.find(
       (f) =>
         f.status === status &&
-        // A quote note that didn't change the verdict ("too short", unclear owner) isn't the
-        // reason for it; quote unknowns are the reason only when the cite is unverifiable.
-        !(status === "unknown" && f.check === "quote" && r.verdict !== "unverifiable")
+        // A quote or proposition note that didn't change the verdict ("too short", unclear
+        // owner) isn't the reason for it; those unknowns are the reason only when the cite is
+        // unverifiable or a warning (same rule as cli._reason).
+        !(
+          status === "unknown" &&
+          (f.check === "quote" || f.check === "proposition") &&
+          r.verdict !== "unverifiable" &&
+          r.verdict !== "warning"
+        )
     );
     if (finding) return finding.summary;
   }
@@ -90,7 +96,8 @@ function plural(n: number, one: string, many: string): string {
 }
 
 /** "16 citations · 0 verified · 12 problems · 1 warning · 3 couldn't check · 0 not checked",
- * plus "· 2 quotes not checked (checking limit)" when the opinion-fetch limit was reached. */
+ * plus "· 2 quotes not checked (checking limit)" and "· 1 proposition not checked (checking
+ * limit)" when the opinion-fetch limit was reached (D13, D19). */
 export function summaryLine(s: CheckSummary): string {
   const parts = [
     plural(s.citations, "citation", "citations"),
@@ -103,7 +110,38 @@ export function summaryLine(s: CheckSummary): string {
   if (s.quotes_over_limit) {
     parts.push(`${plural(s.quotes_over_limit, "quote", "quotes")} not checked (checking limit)`);
   }
+  if (s.propositions_over_limit) {
+    parts.push(
+      `${plural(s.propositions_over_limit, "proposition", "propositions")} not checked (checking limit)`
+    );
+  }
   return parts.join(" · ");
+}
+
+/** Plain-English name of the stage that decided a finding (same as cli.STAGE_LABEL). */
+export const STAGE_LABEL: Record<Stage, string> = {
+  deterministic: "Exact text",
+  nli: "Automated comparison",
+  llm: "AI review",
+};
+
+/** C4 findings to show with their details (D25): only on problem or warning cites, only
+ * findings with a judged label that didn't pass (same rule as cli.proposition_details). */
+export function propositionProblems(r: CitationResult): Finding[] {
+  if (r.verdict !== "problem" && r.verdict !== "warning") return [];
+  return r.findings.filter(
+    (f) => f.check === "proposition" && f.status !== "pass" && !!f.proposition?.label
+  );
+}
+
+/** The opinion text to show for a C4 finding: only text evidence.py verified, else "". */
+export function verifiedPassage(f: Finding): string {
+  return f.evidence?.verified && f.proposition?.passage_text ? f.evidence.snippet : "";
+}
+
+/** "attorney fee (0), prevailing party (0)": the key terms searched in the whole opinion. */
+export function keyTermsText(f: Finding): string {
+  return (f.proposition?.key_terms ?? []).map((t) => `${t.term} (${t.hits})`).join(", ");
 }
 
 /** C3 findings to show with their diff: quotes that differ, weren't found, or come from a

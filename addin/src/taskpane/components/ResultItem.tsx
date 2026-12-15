@@ -16,7 +16,14 @@ import {
   Warning16Filled,
 } from "@fluentui/react-icons";
 import type { CitationResult, Verdict } from "../../api/types";
-import { NOT_ANCHORED, VERDICT_LABEL, displayReason, quoteProblems } from "../../logic/results";
+import {
+  NOT_ANCHORED,
+  VERDICT_LABEL,
+  displayReason,
+  propositionProblems,
+  quoteProblems,
+} from "../../logic/results";
+import PropositionDetailView from "./PropositionDetail";
 import QuoteDiff from "./QuoteDiff";
 
 export type AnchorState = "pending" | "anchored" | "missing";
@@ -79,6 +86,7 @@ const ResultItem: React.FC<ResultItemProps> = ({
   const styles = useStyles();
   const badge = BADGE[result.verdict];
   const quotes = quoteProblems(result);
+  const propositions = propositionProblems(result);
   const activate = (): void => onSelect(result.id);
   const onKeyDown = (e: React.KeyboardEvent): void => {
     if (e.key === "Enter" || e.key === " ") {
@@ -110,7 +118,10 @@ const ResultItem: React.FC<ResultItemProps> = ({
       {quotes.map((f, i) => (
         <QuoteDiff key={i} finding={f} />
       ))}
-      {result.resolved?.url && quotes.length === 0 && (
+      {propositions.map((f, i) => (
+        <PropositionDetailView key={`p${i}`} finding={f} />
+      ))}
+      {result.resolved?.url && quotes.length === 0 && propositions.length === 0 && (
         <Caption1>
           <Link
             href={result.resolved.url}

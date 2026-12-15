@@ -4,12 +4,16 @@ import {
   diffSide,
   displayReason,
   groupResults,
+  keyTermsText,
   NOT_CHECKED_REASON,
   opinionHeading,
+  propositionProblems,
   quoteProblems,
   reasonText,
   referenceText,
+  STAGE_LABEL,
   summaryLine,
+  verifiedPassage,
 } from "./results";
 
 function finding(status: Finding["status"], summary: string): Finding {
@@ -221,5 +225,83 @@ describe("C3 quote findings (M3)", () => {
       "3 citations · 1 verified · 0 problems · 0 warnings · 2 couldn't check · 0 not checked · 2 quotes not checked (checking limit)"
     );
     expect(summaryLine(s)).not.toContain("checking limit");
+  });
+});
+
+describe("C4 proposition findings (M4)", () => {
+  const prop = (
+    status: Finding["status"],
+    verified: boolean,
+    extra: Partial<NonNullable<Finding["proposition"]>> = {}
+  ): Finding => ({
+    check: "proposition",
+    status,
+    summary: "The case doesn't address this point.",
+    evidence: {
+      snippet: "the court held the fee claim fails",
+      source_url: "https://www.courtlistener.com/opinion/1/a-v-b/",
+      verified,
+    },
+    stage: "llm",
+    confidence: 0.6,
+    proposition: {
+      claim: "A prevailing party may recover fees.",
+      passage_text: "the court held the fee claim fails",
+      rationale: "The opinion is about something else.",
+      label: "not_addressed",
+      opinion_type: "lead",
+      opinion_author: "",
+      key_terms: [
+        { term: "prevailing party", hits: 0 },
+        { term: "attorney fee", hits: 0 },
+      ],
+      ...extra,
+    },
+  });
+
+  it("shows details only on problem or warning cites, and only for unpassed judged findings", () => {
+    expect(propositionProblems(cite("c1", "problem", [prop("fail", true)]))).toHaveLength(1);
+    expect(propositionProblems(cite("c1", "warning", [prop("unknown", true)]))).toHaveLength(1);
+    expect(propositionProblems(cite("c1", "verified", [prop("pass", true)]))).toHaveLength(0);
+    expect(propositionProblems(cite("c1", "unverifiable", [prop("unknown", true)]))).toHaveLength(
+      0
+    );
+    expect(
+      propositionProblems(cite("c1", "problem", [prop("fail", true, { label: "" })]))
+    ).toHaveLength(0);
+  });
+
+  it("never shows opinion text that wasn't verified", () => {
+    expect(verifiedPassage(prop("fail", true))).toBe("the court held the fee claim fails");
+    expect(verifiedPassage(prop("fail", false))).toBe("");
+    expect(verifiedPassage(prop("fail", true, { passage_text: "" }))).toBe("");
+  });
+
+  it("lists the key terms searched with their hits, and names the stage plainly", () => {
+    expect(keyTermsText(prop("fail", true))).toBe("prevailing party (0), attorney fee (0)");
+    expect(STAGE_LABEL.llm).toBe("AI review");
+    expect(STAGE_LABEL.nli).toBe("Automated comparison");
+  });
+
+  it("gives a proposition warning as the reason, but not a neutral proposition note", () => {
+    const warn = cite("c1", "warning", [finding("pass", "Found."), prop("unknown", true)]);
+    expect(reasonText(warn)).toBe("The case doesn't address this point.");
+    const ok = cite("c2", "verified", [finding("pass", "Found."), prop("unknown", true)]);
+    expect(reasonText(ok)).toBe("Found.");
+  });
+
+  it("adds the proposition over-limit count to the summary line", () => {
+    const s = {
+      citations: 2,
+      verified: 1,
+      problems: 0,
+      warnings: 0,
+      unverifiable: 1,
+      not_checked: 0,
+      footnotes_checked: false,
+    };
+    expect(summaryLine({ ...s, propositions_over_limit: 1 })).toBe(
+      "2 citations · 1 verified · 0 problems · 0 warnings · 1 couldn't check · 0 not checked · 1 proposition not checked (checking limit)"
+    );
   });
 });
