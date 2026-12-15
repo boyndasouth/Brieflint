@@ -1,0 +1,124 @@
+import * as React from "react";
+import {
+  Badge,
+  Caption1,
+  Link,
+  Text,
+  makeStyles,
+  mergeClasses,
+  tokens,
+} from "@fluentui/react-components";
+import {
+  CheckmarkCircle16Filled,
+  ErrorCircle16Filled,
+  Info16Regular,
+  QuestionCircle16Regular,
+  Warning16Filled,
+} from "@fluentui/react-icons";
+import type { CitationResult, Verdict } from "../../api/types";
+import { NOT_ANCHORED, VERDICT_LABEL, displayReason } from "../../logic/results";
+
+export type AnchorState = "pending" | "anchored" | "missing";
+
+export interface ResultItemProps {
+  result: CitationResult;
+  reference: string | null;
+  anchor: AnchorState;
+  selected: boolean;
+  onSelect: (id: string) => void;
+}
+
+const useStyles = makeStyles({
+  item: {
+    display: "flex",
+    flexDirection: "column",
+    gap: tokens.spacingVerticalXXS,
+    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalM}`,
+    borderLeft: `${tokens.strokeWidthThickest} solid transparent`,
+    borderRadius: tokens.borderRadiusMedium,
+    backgroundColor: tokens.colorNeutralBackground1,
+    cursor: "pointer",
+    ":hover": { backgroundColor: tokens.colorNeutralBackground1Hover },
+    ":focus-visible": {
+      outline: `${tokens.strokeWidthThick} solid ${tokens.colorStrokeFocus2}`,
+      outlineOffset: "1px",
+    },
+  },
+  selected: { backgroundColor: tokens.colorNeutralBackground1Selected },
+  problem: { borderLeftColor: tokens.colorPaletteRedBorderActive },
+  warning: { borderLeftColor: tokens.colorPaletteMarigoldBorderActive },
+  // "Couldn't check" must not look like a problem: neutral and dashed.
+  unverifiable: { borderLeftColor: tokens.colorNeutralStroke1, borderLeftStyle: "dashed" },
+  verified: { borderLeftColor: tokens.colorPaletteGreenBorderActive },
+  not_checked: { borderLeftColor: tokens.colorNeutralStroke2 },
+  head: { display: "flex", alignItems: "center", gap: tokens.spacingHorizontalS, minWidth: 0 },
+  cite: { overflowWrap: "anywhere" },
+  muted: { color: tokens.colorNeutralForeground3 },
+  missing: { color: tokens.colorPaletteMarigoldForeground2 },
+});
+
+const BADGE: Record<
+  Verdict,
+  { color: "danger" | "warning" | "informative" | "success" | "subtle"; icon: JSX.Element }
+> = {
+  problem: { color: "danger", icon: <ErrorCircle16Filled /> },
+  warning: { color: "warning", icon: <Warning16Filled /> },
+  unverifiable: { color: "informative", icon: <QuestionCircle16Regular /> },
+  verified: { color: "success", icon: <CheckmarkCircle16Filled /> },
+  not_checked: { color: "subtle", icon: <Info16Regular /> },
+};
+
+const ResultItem: React.FC<ResultItemProps> = ({
+  result,
+  reference,
+  anchor,
+  selected,
+  onSelect,
+}) => {
+  const styles = useStyles();
+  const badge = BADGE[result.verdict];
+  const activate = (): void => onSelect(result.id);
+  const onKeyDown = (e: React.KeyboardEvent): void => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      activate();
+    }
+  };
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      aria-current={selected || undefined}
+      aria-label={`${VERDICT_LABEL[result.verdict]}: ${result.full_text || result.matched_text}. Select in document.`}
+      className={mergeClasses(styles.item, styles[result.verdict], selected && styles.selected)}
+      onClick={activate}
+      onKeyDown={onKeyDown}
+    >
+      <div className={styles.head}>
+        <Badge appearance="tint" color={badge.color} icon={badge.icon} size="small">
+          {VERDICT_LABEL[result.verdict]}
+        </Badge>
+      </div>
+      <Text weight="semibold" className={styles.cite}>
+        {result.full_text || result.matched_text}
+      </Text>
+      <Text>{displayReason(result)}</Text>
+      {reference && <Caption1 className={styles.muted}>{reference}</Caption1>}
+      {anchor === "missing" && <Caption1 className={styles.missing}>{NOT_ANCHORED}</Caption1>}
+      {result.resolved?.url && (
+        <Caption1>
+          <Link
+            href={result.resolved.url}
+            target="_blank"
+            rel="noreferrer"
+            onClick={(e) => e.stopPropagation()}
+          >
+            Open on CourtListener
+          </Link>
+        </Caption1>
+      )}
+    </div>
+  );
+};
+
+export default ResultItem;
