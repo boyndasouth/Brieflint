@@ -1,0 +1,507 @@
+{
+ "split": "aux_train (tuning, D29)",
+ "rows": 140,
+ "meta": {
+  "rows": 140,
+  "rules_tree": "727b6d67d963792a91369a0927308340cf572f00",
+  "dirty": false,
+  "groq_model": "groq/openai/gpt-oss-120b",
+  "temperature": 0,
+  "prompt_hash": "fc4da67c3347f980",
+  "judge_replayed": 14,
+  "judge_missing": 57,
+  "judge_live": 0,
+  "seconds": 857.9
+ },
+ "not_extracted": {
+  "misquote": 1
+ },
+ "context": {
+  "by_label": {
+   "non_existent_citation": {
+    "cites": 13,
+    "checked": 13,
+    "verdicts": {
+     "problem": 13
+    }
+   },
+   "case_name_mismatch": {
+    "cites": 4,
+    "checked": 2,
+    "verdicts": {
+     "problem": 2,
+     "unverifiable": 2
+    }
+   },
+   "misquote": {
+    "cites": 19,
+    "checked": 5,
+    "verdicts": {
+     "unverifiable": 13,
+     "warning": 4,
+     "problem": 2
+    }
+   },
+   "wrong_pincite": {
+    "cites": 12,
+    "checked": 1,
+    "verdicts": {
+     "unverifiable": 11,
+     "verified": 1
+    }
+   },
+   "content_misrepresentation": {
+    "cites": 36,
+    "checked": 10,
+    "verdicts": {
+     "unverifiable": 20,
+     "warning": 13,
+     "verified": 3
+    }
+   },
+   "clean": {
+    "cites": 456,
+    "checked": 84,
+    "verdicts": {
+     "unverifiable": 355,
+     "verified": 51,
+     "warning": 44,
+     "problem": 6
+    }
+   },
+   "optional": {
+    "cites": 0,
+    "checked": 0,
+    "verdicts": {}
+   }
+  },
+  "c3_signals": {
+   "clean|quote_near_miss": 5,
+   "clean|quote_not_found": 1,
+   "clean|quote_ok": 41,
+   "clean|quote_too_short": 2,
+   "misquote|quote_near_miss": 4,
+   "misquote|quote_not_found": 2,
+   "misquote|quote_ok": 2,
+   "other|quote_ok": 1
+  },
+  "near_misses": [
+   {
+    "label": "clean",
+    "strong": true,
+    "subst_ops": 2,
+    "subst_1to1": 2,
+    "ins": 0,
+    "dele": 0,
+    "words": 21,
+    "score": 0.89
+   },
+   {
+    "label": "clean",
+    "strong": true,
+    "subst_ops": 1,
+    "subst_1to1": 1,
+    "ins": 0,
+    "dele": 0,
+    "words": 9,
+    "score": 0.97
+   },
+   {
+    "label": "misquote",
+    "strong": true,
+    "subst_ops": 5,
+    "subst_1to1": 5,
+    "ins": 0,
+    "dele": 0,
+    "words": 34,
+    "score": 0.86
+   },
+   {
+    "label": "clean",
+    "strong": true,
+    "subst_ops": 1,
+    "subst_1to1": 1,
+    "ins": 2,
+    "dele": 0,
+    "words": 23,
+    "score": 0.96
+   },
+   {
+    "label": "misquote",
+    "strong": true,
+    "subst_ops": 3,
+    "subst_1to1": 3,
+    "ins": 0,
+    "dele": 0,
+    "words": 14,
+    "score": 0.84
+   },
+   {
+    "label": "misquote",
+    "strong": true,
+    "subst_ops": 3,
+    "subst_1to1": 3,
+    "ins": 4,
+    "dele": 2,
+    "words": 24,
+    "score": 0.8
+   },
+   {
+    "label": "clean",
+    "strong": true,
+    "subst_ops": 0,
+    "subst_1to1": 0,
+    "ins": 0,
+    "dele": 1,
+    "words": 11,
+    "score": 0.94
+   },
+   {
+    "label": "misquote",
+    "strong": true,
+    "subst_ops": 1,
+    "subst_1to1": 1,
+    "ins": 0,
+    "dele": 0,
+    "words": 13,
+    "score": 0.89
+   },
+   {
+    "label": "clean",
+    "strong": true,
+    "subst_ops": 1,
+    "subst_1to1": 1,
+    "ins": 0,
+    "dele": 0,
+    "words": 11,
+    "score": 0.9
+   }
+  ],
+  "c4_signals": {
+   "clean|prop_contradicted_weak": 19,
+   "clean|prop_not_addressed": 4,
+   "clean|prop_supported": 38,
+   "clean|prop_uncertain": 21,
+   "clean|prop_unverified": 3,
+   "content_misrepresentation|prop_contradicted_weak": 6,
+   "content_misrepresentation|prop_not_addressed": 1,
+   "content_misrepresentation|prop_supported": 1,
+   "content_misrepresentation|prop_uncertain": 6,
+   "other|prop_contradicted_weak": 3,
+   "other|prop_supported": 2,
+   "other|prop_uncertain": 5
+  },
+  "not_addressed_warnings": [
+   {
+    "line": 8,
+    "cite": "214 Va. 438",
+    "label": "clean",
+    "strong_plain": false,
+    "terms": [],
+    "absent_verified": null
+   },
+   {
+    "line": 8,
+    "cite": "201 S.E.2d 768",
+    "label": "clean",
+    "strong_plain": false,
+    "terms": [],
+    "absent_verified": null
+   },
+   {
+    "line": 288,
+    "cite": "Id. at 210",
+    "label": "clean",
+    "strong_plain": true,
+    "terms": [
+     {
+      "term": "sentencing",
+      "hits": 1
+     },
+     {
+      "term": "beyond a reasonable doubt",
+      "hits": 2
+     }
+    ],
+    "absent_verified": null
+   },
+   {
+    "line": 464,
+    "cite": "574 F.3d 748",
+    "label": "clean",
+    "strong_plain": true,
+    "terms": [
+     {
+      "term": "arbitrary and capricious",
+      "hits": 3
+     }
+    ],
+    "absent_verified": null
+   },
+   {
+    "line": 736,
+    "cite": "4 F.3d 1400",
+    "label": "content_misrepresentation",
+    "strong_plain": true,
+    "terms": [],
+    "absent_verified": null
+   }
+  ]
+ },
+ "a_quote_swap": [
+  {
+   "variant": "a1_one_word_swapped",
+   "added_problem_catches": 1,
+   "added_clean_problems": 2,
+   "added_clean_warnings": 0,
+   "by_label": {
+    "clean_problem": 2,
+    "problem_catch:misquote": 1
+   },
+   "clean_cites": 456,
+   "clean_cites_checked": 84,
+   "clean_problems_now": 6,
+   "clean_warnings_now": 27,
+   "passes_D29_rule": false,
+   "changes": [
+    {
+     "line": 114,
+     "cite": "2012 WL 1662048",
+     "label": "clean",
+     "before": "warning",
+     "after": "problem"
+    },
+    {
+     "line": 344,
+     "cite": "25 I. & N. Dec. 799",
+     "label": "misquote",
+     "before": "warning",
+     "after": "problem"
+    },
+    {
+     "line": 583,
+     "cite": "Id. at 1371",
+     "label": "clean",
+     "before": "warning",
+     "after": "problem"
+    }
+   ]
+  },
+  {
+   "variant": "a2_only_swaps",
+   "added_problem_catches": 3,
+   "added_clean_problems": 3,
+   "added_clean_warnings": 0,
+   "by_label": {
+    "catch:misquote": 1,
+    "clean_problem": 3,
+    "problem_catch:misquote": 3
+   },
+   "clean_cites": 456,
+   "clean_cites_checked": 84,
+   "clean_problems_now": 6,
+   "clean_warnings_now": 27,
+   "passes_D29_rule": false,
+   "changes": [
+    {
+     "line": 17,
+     "cite": "Id.",
+     "label": "clean",
+     "before": "warning",
+     "after": "problem"
+    },
+    {
+     "line": 114,
+     "cite": "2012 WL 1662048",
+     "label": "clean",
+     "before": "warning",
+     "after": "problem"
+    },
+    {
+     "line": 122,
+     "cite": "659 F. Supp. at 832",
+     "label": "misquote",
+     "before": "unverifiable",
+     "after": "problem"
+    },
+    {
+     "line": 122,
+     "cite": "517 F. Supp. at 636",
+     "label": "misquote",
+     "before": "warning",
+     "after": "problem"
+    },
+    {
+     "line": 344,
+     "cite": "25 I. & N. Dec. 799",
+     "label": "misquote",
+     "before": "warning",
+     "after": "problem"
+    },
+    {
+     "line": 583,
+     "cite": "Id. at 1371",
+     "label": "clean",
+     "before": "warning",
+     "after": "problem"
+    }
+   ]
+  },
+  {
+   "variant": "a3_any_word_change",
+   "added_problem_catches": 4,
+   "added_clean_problems": 4,
+   "added_clean_warnings": 0,
+   "by_label": {
+    "catch:misquote": 2,
+    "clean_problem": 4,
+    "problem_catch:misquote": 4
+   },
+   "clean_cites": 456,
+   "clean_cites_checked": 84,
+   "clean_problems_now": 6,
+   "clean_warnings_now": 27,
+   "passes_D29_rule": false,
+   "changes": [
+    {
+     "line": 17,
+     "cite": "Id.",
+     "label": "clean",
+     "before": "warning",
+     "after": "problem"
+    },
+    {
+     "line": 114,
+     "cite": "2012 WL 1662048",
+     "label": "clean",
+     "before": "warning",
+     "after": "problem"
+    },
+    {
+     "line": 122,
+     "cite": "659 F. Supp. at 832",
+     "label": "misquote",
+     "before": "unverifiable",
+     "after": "problem"
+    },
+    {
+     "line": 122,
+     "cite": "517 F. Supp. 627",
+     "label": "clean",
+     "before": "warning",
+     "after": "problem"
+    },
+    {
+     "line": 122,
+     "cite": "517 F. Supp. at 636",
+     "label": "misquote",
+     "before": "warning",
+     "after": "problem"
+    },
+    {
+     "line": 171,
+     "cite": "457 U.S. at 321-22",
+     "label": "misquote",
+     "before": "unverifiable",
+     "after": "problem"
+    },
+    {
+     "line": 344,
+     "cite": "25 I. & N. Dec. 799",
+     "label": "misquote",
+     "before": "warning",
+     "after": "problem"
+    },
+    {
+     "line": 583,
+     "cite": "Id. at 1371",
+     "label": "clean",
+     "before": "warning",
+     "after": "problem"
+    }
+   ]
+  }
+ ],
+ "b_key_terms": {
+  "variant": "b1_one_key_term",
+  "added_problem_catches": 0,
+  "added_clean_problems": 0,
+  "added_clean_warnings": 0,
+  "by_label": {},
+  "clean_cites": 456,
+  "clean_cites_checked": 84,
+  "clean_problems_now": 6,
+  "clean_warnings_now": 27,
+  "passes_D29_rule": false,
+  "changes": [],
+  "candidates_without_judge": {
+   "strong_plain_claims_by_terms": {
+    "clean|terms=0": 37,
+    "clean|terms=1": 20,
+    "clean|terms=2": 4,
+    "content_misrepresentation|terms=0": 7,
+    "content_misrepresentation|terms=1": 4,
+    "content_misrepresentation|terms=2": 2,
+    "misquote|terms=0": 7,
+    "wrong_pincite|terms=0": 1
+   },
+   "could_flip": {
+    "content_misrepresentation": 4
+   },
+   "cites": [
+    {
+     "line": 850,
+     "cite": "298 F.3d 307",
+     "label": "content_misrepresentation",
+     "judge_now": "contradicts"
+    },
+    {
+     "line": 869,
+     "cite": "102 F.2d 147",
+     "label": "content_misrepresentation",
+     "judge_now": "prop_uncertain"
+    },
+    {
+     "line": 882,
+     "cite": "91 F. Supp. 129",
+     "label": "content_misrepresentation",
+     "judge_now": "prop_uncertain"
+    },
+    {
+     "line": 888,
+     "cite": "324 F. Supp. 223",
+     "label": "content_misrepresentation",
+     "judge_now": "contradicts"
+    }
+   ]
+  }
+ },
+ "c_d27_lists": {
+  "c1_more_connectors": {
+   "claims_gained": {},
+   "new_claims": []
+  },
+  "c2_more_disposition_verbs": {
+   "claims_gained": {},
+   "new_claims": []
+  },
+  "c3_rule_verbs": {
+   "claims_gained": {
+    "changed_existing": 3,
+    "clean": 2
+   },
+   "new_claims": [
+    {
+     "line": 329,
+     "cite": "479 F.2d at 1260",
+     "label": "clean"
+    },
+    {
+     "line": 373,
+     "cite": "627 F.2d at 441-43",
+     "label": "clean"
+    }
+   ]
+  }
+ }
+}

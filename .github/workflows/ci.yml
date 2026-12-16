@@ -32,6 +32,8 @@ jobs:
         run: uv run ruff format --check . ../eval ../fixtures
       - name: Pytest
         run: uv run pytest -q
+      - name: Results table is reproducible from eval/reports (no network)
+        run: uv run python ../eval/report.py --check
 
   addin:
     runs-on: ubuntu-latest

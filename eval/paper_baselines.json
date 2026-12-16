@@ -1,0 +1,34 @@
+{
+ "source": "Liu, Stammbach, Henderson, \"Who Checks the Citations? Benchmarking Legal Hallucination Detection\", arXiv 2606.21155v3 (CC BY 4.0)",
+ "verified": "2026-12-16: transcribed from the arXiv v3 PDF text (48 pages) and checked against two independent reads of the HTML version (Table 2 verbatim; Table A6 = HTML Table 8)",
+ "unit": "hallucinated segment (paper p. 8, §4.1 Metrics): recall = TP/|G| over ground-truth hallucinated segments; a prediction matches if one string is a substring of the other. Unflagged segments, including ones the agent never verified, are misses (§4.3).",
+ "split": "eval (test) split, 390 excerpts (paper §4.1)",
+ "plus_minus": "the paper doesn't say what the ± values are",
+ "overall": {
+  "table": "Table 2, p. 9",
+  "columns": ["Precision (%)", "Recall (%)", "F1 (%)"],
+  "setting": "Agentic (max_steps=30)",
+  "rows": {
+   "Gemini 2.5 Flash": ["16.9±2.4", "66.9±5.1", "27.0±3.3"],
+   "GPT-5": ["40.8±4.3", "84.4±4.2", "55.0±4.2"],
+   "GPT-OSS 120B": ["21.1±3.2", "55.1±5.8", "30.5±4.0"],
+   "Qwen3-8B": ["12.0±2.2", "41.1±6.0", "18.6±3.1"],
+   "Qwen3.6-27B": ["28.9±4.1", "65.0±5.1", "40.0±4.4"],
+   "Claude Code with Opus 4.8 †": ["76.1±5.6", "62.8±5.6", "68.8±4.6"]
+  },
+  "note": "† uses its own native agent harness (Table 2 caption)"
+ },
+ "recall_by_type": {
+  "table": "Table A6, p. 29 (Table 8 in the HTML version)",
+  "setting": "Agentic",
+  "columns": ["Gemini 2.5 Flash", "GPT-5", "GPT-OSS 120B", "Qwen3-8B", "Qwen3.6-27B", "Claude Code with Opus 4.8 †"],
+  "rows": {
+   "non_existent_citation": ["100.0±0.0", "100.0±0.0", "83.9±14.7", "58.1±18.5", "100.0±0.0", "93.5±8.6"],
+   "case_name_mismatch": ["100.0±0.0", "100.0±0.0", "84.2±10.0", "49.1±15.2", "96.5±4.7", "83.8±9.9"],
+   "wrong_pincite": ["18.9±10.2", "52.8±16.1", "26.4±12.5", "18.9±9.8", "50.9±13.7", "3.6±14.0"],
+   "misquote": ["78.6±12.8", "95.2±6.1", "42.9±15.8", "31.0±14.3", "64.3±14.8", "71.7±7.9"],
+   "content_misrepresentation": ["60.3±8.6", "83.2±6.4", "51.1±8.4", "45.8±9.0", "48.9±8.7", "66.4±4.5"]
+  }
+ },
+ "clean_cite_fpr": "not reported for clean citations in general; the paper's only false-positive rate (Table 10 / HTML) covers 132 correct citations CourtListener can't find, a different population: left blank"
+}

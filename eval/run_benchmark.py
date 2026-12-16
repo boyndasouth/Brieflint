@@ -1,24 +1,542 @@
-"""Run Brieflint on LePhantomCite (SPEC §9). Implemented in M5.
+"""Run Brieflint on LePhantomCite (SPEC §9, DECISIONS D29-D32).
 
-Resumable: per-item results are appended to JSONL, and items already done are skipped.
-Data lives in eval/data/ (gitignored).
+Subcommands:
+  select    Offline. Writes the tuning row list (aux_train rows fully in the cache) and the
+            stratified held-out row list with its seeded run order (D30).
+  tune      Offline by default: the full pipeline on the tuning rows from the cache, real NLI,
+            judge answers from the answer store. --max-llm N allows N live Groq calls for
+            prompts not in the store. Writes eval/data/m5/tune_records.jsonl.
+  prefetch  Held-out lookups and opinions into the cache, before the freeze. Prints request
+            counts only: no verdicts, no coverage, nothing joined to labels (D30).
+  run       The held-out run: resumable, pinned (D29 item 4), daily caps, row-atomic (D30).
+  collect   Offline: copy the held-out records, ablation records and run summary into
+            eval/reports/ (no text), for report.py.
+  replay    Offline: rebuild held-out records from the cache and stored answers, plus the
+            privacy-mode (NLI-only) records for ablation level 4 (D31).
+
+    uv run --project backend --extra nli python eval/run_benchmark.py select
+    uv run --project backend --extra nli python eval/run_benchmark.py tune
 """
 
-import argparse
-import sys
-from pathlib import Path
+from __future__ import annotations
 
-DATA_DIR = Path(__file__).parent / "data"
-REPORTS_DIR = Path(__file__).parent / "reports"
+import argparse
+import asyncio
+import json
+import logging
+import os
+import sys
+import time
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+from dotenv import load_dotenv
+
+from brieflint import llm
+from brieflint.cache import open_cache
+from brieflint.courtlistener import DEFAULT_BASE_URL, CourtListener
+from brieflint.extract import extract_document
+from brieflint.nli import get_nli
+from brieflint.pipeline import run_checks
+from brieflint.ratelimit import Budget, LimitConfig
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "backend" / "scripts"))
+import m5_common as m5
+from m3_c3_sample_run import CappedBudget
+from m4_c4_sample_run import plan_run, usage_room
+
+TUNE_RECORDS = m5.WORK / "tune_records.jsonl"
+RUN_DIR = m5.WORK / "heldout"
+RUN_ROWS = RUN_DIR / "rows.jsonl"
+RUN_DISCARDS = RUN_DIR / "discards.jsonl"
+RUN_PRIVACY = RUN_DIR / "privacy_rows.jsonl"
+PREFETCH_LOG = m5.REPORTS / "m5_prefetch.json"
+LOOKUP_BATCH = 60
+
+
+def setup_env() -> None:
+    load_dotenv(m5.ROOT / ".env", override=False)
+    load_dotenv(m5.ROOT / "backend" / ".env", override=False)
+    os.environ["GEMINI_FALLBACK"] = "false"  # not approved for eval runs (D25)
+    os.environ["GEMINI_API_KEY"] = ""
+    logging.getLogger("eyecite.helpers").setLevel(logging.ERROR)
+
+
+def judge_model() -> str:
+    return dict(llm.providers()).get("groq", llm.DEFAULT_GROQ_MODEL)
+
+
+def write_json(path: Path, data: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def read_jsonl(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
+
+
+def append_jsonl(path: Path, item: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(item, ensure_ascii=False) + "\n")
+
+
+# --- select ----------------------------------------------------------------------------------
+
+
+async def cmd_select(_: argparse.Namespace) -> int:
+    ev = m5.load_rows("eval")
+    order, picked = m5.select_heldout(ev)
+    labelled: Counter = Counter()
+    for i in order:
+        for v in m5.row_types(ev[i]).values():
+            labelled.update(x for x in v if x in m5.CATEGORIES or x == m5.OPTIONAL)
+    write_json(
+        m5.HELDOUT_ROWS,
+        {
+            "split": "eval",
+            "seed": m5.SEED,
+            "allocation": m5.HELDOUT_ALLOC,
+            "stratum_sizes": dict(Counter(m5.stratum(r) for r in ev)),
+            "rows_by_stratum": picked,
+            "order": order,
+            "labelled_cites": dict(sorted(labelled.items())),
+        },
+    )
+    aux = m5.load_rows("aux_train")
+    cache = open_cache()
+    try:
+        free = []
+        for i, d in enumerate(m5.documents(aux)):
+            p = await plan_run([d], cache, LOOKUP_BATCH)
+            if p["requests_needed"] == 0:
+                free.append(i)
+    finally:
+        await cache.close()
+    write_json(
+        m5.TUNING_ROWS,
+        {
+            "split": "aux_train",
+            "rule": "rows whose lookups and opinions are all in the cache (0 requests), D29",
+            "rows": free,
+            "rows_by_stratum": dict(Counter(m5.stratum(aux[i]) for i in free)),
+        },
+    )
+    print(f"held-out: {len(order)} rows -> {m5.HELDOUT_ROWS}")
+    print(f"tuning: {len(free)} rows -> {m5.TUNING_ROWS}")
+    return 0
+
+
+# --- tune ------------------------------------------------------------------------------------
+
+
+async def cmd_tune(args: argparse.Namespace) -> int:
+    rows_all = m5.load_rows("aux_train")
+    ids = json.loads(m5.TUNING_ROWS.read_text(encoding="utf-8"))["rows"]
+    rows = [rows_all[i] for i in ids]
+    docs = m5.documents(rows)
+    if not os.environ.get("GROQ_API_KEY", "").strip():
+        if args.max_llm:
+            print("GROQ_API_KEY must be set for --max-llm > 0.", file=sys.stderr)
+            return 1
+        os.environ["GROQ_API_KEY"] = "replay-only"  # providers() needs a key; no call is made
+    nli = get_nli()
+    if nli is None:
+        print("NLI model not available (uv sync --extra nli).", file=sys.stderr)
+        return 1
+    model = judge_model()
+    judge = m5.Judge(
+        m5.AnswerStore(), model=model, live=args.max_llm > 0, cap=args.max_llm, reserve=5
+    )
+    cache = open_cache()
+    t0 = time.perf_counter()
+    try:
+        runs = await run_checks(
+            docs, cl=None, cache=cache, max_opinion_fetches=10_000, nli=nli, llm_complete=judge
+        )
+        memo: dict[int, str] = {}
+        out: list[dict] = []
+        missed: list[dict] = []
+        for line, row, d, run in zip(ids, rows, docs, runs, strict=True):
+            recs, miss = await m5.build_records(line, row, extract_document(d), run, cache, memo)
+            out += recs
+            missed += miss
+    finally:
+        await cache.close()
+    TUNE_RECORDS.parent.mkdir(parents=True, exist_ok=True)
+    with TUNE_RECORDS.open("w", encoding="utf-8") as fh:
+        fh.write(
+            json.dumps(
+                {
+                    "meta": {
+                        "rows": len(ids),
+                        "rules_tree": m5.git("rev-parse", "HEAD:backend/src/brieflint"),
+                        "dirty": bool(m5.git("status", "--porcelain", "--", "backend/src")),
+                        **m5.judge_pins(model),
+                        "judge_replayed": judge.replayed,
+                        "judge_missing": judge.missing,
+                        "judge_live": judge.calls,
+                        "seconds": round(time.perf_counter() - t0, 1),
+                    },
+                    "not_extracted": missed,
+                }
+            )
+            + "\n"
+        )
+        for r in out:
+            fh.write(json.dumps(r, ensure_ascii=False) + "\n")
+    print(
+        f"tune: {len(ids)} rows, {len(out)} citations; judge answers replayed {judge.replayed}, "
+        f"missing {judge.missing}, live {judge.calls} -> {TUNE_RECORDS}"
+    )
+    return 0
+
+
+# --- held-out: prefetch, run, replay ---------------------------------------------------------
+
+
+def heldout() -> tuple[list[int], list[dict]]:
+    plan = json.loads(m5.HELDOUT_ROWS.read_text(encoding="utf-8"))
+    rows = m5.load_rows("eval")
+    return plan["order"], rows
+
+
+def preflight_usage(token: str, needed: int, config: LimitConfig) -> tuple[bool, dict]:
+    sys.path.insert(0, str(m5.ROOT / "backend" / "scripts"))
+    from cl_usage import fetch_usage
+
+    usage = fetch_usage(token)
+    ok, lines = usage_room(usage, needed, config)
+    for line in lines:
+        print("  " + line)
+    return ok, usage
+
+
+class TimedBudget(CappedBudget):
+    """The capped limiter, timing the waits (excluded from latency, D32 item 8)."""
+
+    def __init__(self, config: LimitConfig, cap: int, **kw: float) -> None:
+        super().__init__(config, cap, **kw)
+        self.wait_s = 0.0
+
+    async def acquire_lookup(self, citations: int) -> Any:
+        t = time.perf_counter()
+        try:
+            return await super().acquire_lookup(citations)
+        finally:
+            self.wait_s += time.perf_counter() - t
+
+    async def acquire_request(self) -> Any:
+        t = time.perf_counter()
+        try:
+            return await super().acquire_request()
+        finally:
+            self.wait_s += time.perf_counter() - t
+
+
+def client(token: str, budget: Budget) -> CourtListener:
+    base_url = os.environ.get("COURTLISTENER_BASE_URL", "").strip() or DEFAULT_BASE_URL
+    return CourtListener(token, budget, base_url=base_url)
+
+
+async def cmd_prefetch(args: argparse.Namespace) -> int:
+    """Lookups and opinions for the held-out rows into the cache. Counts only (D30)."""
+    order, rows = heldout()
+    docs = m5.documents([rows[i] for i in order])
+    cache = open_cache()
+    try:
+        pre = await plan_run(docs, cache, LOOKUP_BATCH)
+    finally:
+        await cache.close()
+    print(
+        f"Preflight: {pre['requests_needed']} requests at most "
+        f"({pre['lookup_requests']} lookup, {pre['opinion_requests_known']} known opinions, "
+        f"<= {pre['opinion_requests_for_unlooked_cites_max']} for cites not looked up yet)"
+    )
+    if args.offline:
+        return 0
+    token = os.environ.get("COURTLISTENER_TOKEN", "").strip()
+    if not token:
+        print("COURTLISTENER_TOKEN must be set.", file=sys.stderr)
+        return 1
+    config = LimitConfig.from_env()
+    ok, usage = preflight_usage(token, min(pre["requests_needed"], args.max_requests), config)
+    if args.dry_run:
+        return 0
+    if not ok:
+        print("Refusing to start: not enough CourtListener quota.", file=sys.stderr)
+        return 2
+    budget = TimedBudget(config, args.max_requests, max_wait_s=3700.0)
+    budget.sync_from_usage(usage.get("current_usage", []))
+    cl = client(token, budget)
+    cache = open_cache()
+    try:
+        # Existence first (batched lookups), then C3/C4 fetch the opinions. No NLI, no LLM:
+        # privacy mode with no NLI makes C4 skip, so opinions for C4 come from the fast pass
+        # only for quoted cases; the rest are fetched by a C4 pass with a stub that decides
+        # nothing (results discarded, never printed).
+        await run_checks(docs, cl=cl, cache=cache, depth="existence", max_opinion_fetches=0)
+        runs = await run_checks(
+            docs,
+            cl=cl,
+            cache=cache,
+            depth="full",
+            max_opinion_fetches=10_000,
+            privacy_mode=True,
+            nli=_NoDecisionNLI(),
+        )
+        opinion_requests = sum(r.opinion_requests for r in runs)
+    finally:
+        print(cl.stats_line())
+        await cl.aclose()
+        await cache.close()
+    log = json.loads(PREFETCH_LOG.read_text(encoding="utf-8")) if PREFETCH_LOG.exists() else []
+    log.append(
+        {
+            "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+            "requests": cl.requests_made,
+            "throttled_429": cl.throttled,
+            "opinion_requests": opinion_requests,
+            "cap": args.max_requests,
+            "cap_reached": budget.used >= args.max_requests,
+        }
+    )
+    write_json(PREFETCH_LOG, log)
+    print(f"prefetch: {cl.requests_made} requests ({opinion_requests} opinions), counts only")
+    return 0
+
+
+class _NoDecisionNLI:
+    """Makes C4 load each case's opinions without deciding anything (prefetch only)."""
+
+    def scores(self, claim: str, passages: list[str]) -> list[Any]:
+        from brieflint.nli import NLIScore
+
+        return [NLIScore(entailment=0.0, neutral=1.0, contradiction=0.0) for _ in passages]
+
+
+def frozen_pins() -> dict:
+    if not m5.FROZEN.exists():
+        raise SystemExit("No eval/reports/m5_frozen.json: the rules aren't frozen yet (D29).")
+    return json.loads(m5.FROZEN.read_text(encoding="utf-8"))
+
+
+def check_pins(frozen: dict, model: str) -> dict:
+    now = {"rules_tree": m5.rules_tree(), **m5.judge_pins(model)}
+    diff = {k: (frozen.get(k), v) for k, v in now.items() if frozen.get(k) != v}
+    if diff:
+        raise SystemExit(f"Refusing: pinned values differ from the freeze (D29 item 4): {diff}")
+    return now
+
+
+async def cmd_run(args: argparse.Namespace) -> int:
+    frozen = frozen_pins()
+    model = judge_model()
+    pins = check_pins(frozen, model)
+    order, rows = heldout()
+    done = {r["line"] for r in read_jsonl(RUN_ROWS)}
+    discards = read_jsonl(RUN_DISCARDS)
+    # D30 item 4: always resume at the first unfinished row of the seeded order.
+    pending = [i for i in order if i not in done]
+    print(f"held-out: {len(done)}/{len(order)} rows done, {len(discards)} discards so far")
+    if not pending:
+        return 0
+    cache = open_cache()
+    try:
+        pre = await plan_run(m5.documents([rows[i] for i in pending]), cache, LOOKUP_BATCH)
+    finally:
+        await cache.close()
+    print(f"Preflight: up to {pre['requests_needed']} requests, {pre['groq_calls_max']} Groq calls")
+    if args.offline:
+        return 0
+    token = os.environ.get("COURTLISTENER_TOKEN", "").strip()
+    if not token or not os.environ.get("GROQ_API_KEY", "").strip():
+        print("COURTLISTENER_TOKEN and GROQ_API_KEY must be set.", file=sys.stderr)
+        return 1
+    config = LimitConfig.from_env()
+    ok, usage = preflight_usage(token, min(pre["requests_needed"], args.max_requests), config)
+    if args.dry_run:
+        return 0
+    if not ok and pre["requests_needed"] > 0:
+        print("Refusing to start: not enough CourtListener quota.", file=sys.stderr)
+        return 2
+    nli = get_nli()
+    if nli is None:
+        print("NLI model not available (uv sync --extra nli).", file=sys.stderr)
+        return 1
+    budget = TimedBudget(config, args.max_requests, max_wait_s=3700.0)
+    budget.sync_from_usage(usage.get("current_usage", []))
+    cl = client(token, budget)
+    judge = m5.Judge(
+        m5.AnswerStore(),
+        model=model,
+        live=True,
+        cap=args.max_llm,
+        spacing_s=args.groq_spacing,
+        reserve=args.groq_reserve,
+    )
+    cache = open_cache()
+    stop = ""
+    memo: dict[int, str] = {}
+    try:
+        # Batched lookups for everything pending (one request per 60 unique misses).
+        await run_checks(
+            m5.documents([rows[i] for i in pending]),
+            cl=cl,
+            cache=cache,
+            depth="existence",
+            max_opinion_fetches=0,
+        )
+        for line in pending:
+            ev0, w0, j0 = len(judge.events), budget.wait_s, judge.seconds
+            req0 = cl.requests_made
+            d = m5.documents([rows[line]])[0]
+            t = time.perf_counter()
+            (run,) = await run_checks(
+                [d], cl=cl, cache=cache, max_opinion_fetches=10_000, nli=nli, llm_complete=judge
+            )
+            wall = time.perf_counter() - t
+            status = m5.row_status(run, judge, ev0)
+            if status != "ok":
+                tries = 1 + sum(1 for x in discards if x["line"] == line)
+                append_jsonl(RUN_DISCARDS, {"line": line, "reason": status, "try": tries})
+                discards.append({"line": line, "reason": status})
+                transient = status == "provider_error" and tries < 3
+                if status == "retired":
+                    stop = judge.retired
+                elif status == "budget" or transient:
+                    stop = f"row {line}: {status}; stopping for today (row will be retried)"
+                if stop:
+                    break
+                # A third transient failure: keep the row as the product shows it (D30 item 3).
+            recs, missed = await m5.build_records(
+                line, rows[line], extract_document(d), run, cache, memo
+            )
+            append_jsonl(
+                RUN_ROWS,
+                {
+                    "line": line,
+                    **pins,
+                    "status": status,
+                    "seconds": round(wall - (budget.wait_s - w0) - (judge.seconds - j0), 3),
+                    "requests": cl.requests_made - req0,
+                    "cases_loaded": run.opinion_requests + run.opinion_cache_hits,
+                    "stages": run.stages,
+                    "llm_calls": run.llm_calls,
+                    "llm_failures": run.llm_failures,
+                    "llm_downgrades": run.llm_downgrades,
+                    "tokens_in": run.llm_tokens_in,
+                    "tokens_out": run.llm_tokens_out,
+                    "records": recs,
+                    "not_extracted": missed,
+                },
+            )
+    finally:
+        print(cl.stats_line())
+        await cl.aclose()
+        await cache.close()
+    left = len(order) - len({r["line"] for r in read_jsonl(RUN_ROWS)})
+    print(f"Groq: {judge.calls} live calls, {judge.replayed} from the store. {left} rows left.")
+    if stop:
+        print("STOPPED: " + stop, file=sys.stderr)
+        return 3
+    return 0
+
+
+async def cmd_replay(args: argparse.Namespace) -> int:
+    """Offline: privacy-mode (NLI only) records for ablation level 4 (D31)."""
+    order, rows = heldout()
+    done = [r["line"] for r in read_jsonl(RUN_ROWS)]
+    done_set = set(done)
+    lines = [i for i in order if i in done_set]
+    nli = get_nli()
+    if nli is None:
+        print("NLI model not available (uv sync --extra nli).", file=sys.stderr)
+        return 1
+    docs = m5.documents([rows[i] for i in lines])
+    cache = open_cache()
+    memo: dict[int, str] = {}
+    try:
+        runs = await run_checks(
+            docs, cl=None, cache=cache, max_opinion_fetches=10_000, privacy_mode=True, nli=nli
+        )
+        RUN_PRIVACY.unlink(missing_ok=True)
+        for line, d, run in zip(lines, docs, runs, strict=True):
+            recs, _ = await m5.build_records(
+                line, rows[line], extract_document(d), run, cache, memo
+            )
+            append_jsonl(RUN_PRIVACY, {"line": line, "records": recs})
+    finally:
+        await cache.close()
+    print(f"replay: privacy-mode records for {len(lines)} rows -> {RUN_PRIVACY}")
+    return 0
+
+
+def cmd_collect(_: argparse.Namespace) -> int:
+    """Offline: copy the held-out records (no text) into eval/reports/ for report.py."""
+    rows = read_jsonl(RUN_ROWS)
+    order = json.loads(m5.HELDOUT_ROWS.read_text(encoding="utf-8"))["order"]
+    rank = {line: i for i, line in enumerate(order)}
+    rows.sort(key=lambda r: rank[r["line"]])
+    with (m5.REPORTS / "m5_heldout_records.jsonl").open("w", encoding="utf-8", newline="\n") as fh:
+        for r in rows:
+            fh.write(json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n")
+    privacy = {
+        f"{row['line']}:{r['id']}": r["outcomes"]
+        for row in read_jsonl(RUN_PRIVACY)
+        for r in row["records"]
+    }
+    write_json(m5.REPORTS / "m5_heldout_privacy.json", dict(sorted(privacy.items())))
+    discards = read_jsonl(RUN_DISCARDS)
+    write_json(
+        m5.REPORTS / "m5_heldout_run.json",
+        {
+            "rows_done": len(rows),
+            "rows_planned": len(order),
+            "discards": len(discards),
+            "rows_retried": len({d["line"] for d in discards}),
+            "discards_by_reason": dict(sorted(Counter(d["reason"] for d in discards).items())),
+            "kept_after_transient_failures": sum(1 for r in rows if r["status"] != "ok"),
+        },
+    )
+    print(f"collect: {len(rows)} rows, {len(discards)} discards -> eval/reports/")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--subset", type=int, default=None, help="stratified subset size")
-    parser.add_argument("--resume", action="store_true", help="skip items already done")
-    parser.parse_args(argv)
-    print("run_benchmark is not implemented yet (milestone M5).", file=sys.stderr)
-    return 2
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("select")
+    t = sub.add_parser("tune")
+    t.add_argument("--max-llm", type=int, default=0)
+    p = sub.add_parser("prefetch")
+    p.add_argument("--max-requests", type=int, default=110)
+    p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--offline", action="store_true")
+    r = sub.add_parser("run")
+    r.add_argument("--max-requests", type=int, default=110)
+    r.add_argument("--max-llm", type=int, default=90)
+    r.add_argument("--groq-spacing", type=float, default=20.0)
+    r.add_argument("--groq-reserve", type=int, default=5)
+    r.add_argument("--dry-run", action="store_true")
+    r.add_argument("--offline", action="store_true")
+    sub.add_parser("replay")
+    sub.add_parser("collect")
+    args = ap.parse_args(argv)
+    setup_env()
+    fn = {
+        "select": cmd_select,
+        "tune": cmd_tune,
+        "prefetch": cmd_prefetch,
+        "run": cmd_run,
+        "replay": cmd_replay,
+        "collect": cmd_collect,
+    }[args.cmd]
+    return asyncio.run(fn(args))
 
 
 if __name__ == "__main__":

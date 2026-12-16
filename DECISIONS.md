@@ -623,3 +623,59 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   - Fixtures 1–3: claims unchanged.
   - Item-10 sample: only row 736 changes. Re-judged: not addressed ("None of the provided passages discuss Miranda warnings, a defendant's silence, or the use of that silence for impeachment"), so it becomes a **warning**: the misattribution is caught.
 - **Status:** Approved (2026-12-16)
+
+## D29: M5 evaluation protocol: tune on aux_train, freeze, run the held-out subset once (amends D3 "Evaluation protocol")
+
+- **Context:** M3, M4, D22 and D27 left three threshold calls for M5. Tuning and reporting on the same rows would overstate every number.
+- **Decision:**
+  1. **Splits.** Tuning: `aux_train`. Reporting: `eval` (the paper's 390-row test split). The tuning set is the 140 `aux_train` rows that are fully cached (all lookups and opinions from the M1, M3 and M4 samples; 0 CourtListener requests). They were picked for checkability, so tuning numbers are for choosing thresholds only and are never reported as results. The row list is `eval/reports/m5_tuning_rows.json`.
+  2. **The three calls**, each measured on the tuning set only:
+     - (a) a one-word swap in a quote: `warning` or `problem`;
+     - (b) 1 key term with 0 hits: enough for `problem` or not (D22 `MIN_KEY_TERMS`);
+     - (c) wider D27 connector and verb lists.
+  3. **Decision rule (pre-registered).** A change is adopted only if, on the tuning set, it adds at least 2 problem-level catches (a, b) or at least 2 catches (c), adds **0** clean-cite problems, **and** adds at most 1 clean-cite warning. Each result is shown with its clean-cite denominators before anything changes. If several variants of one call pass, the one with the most added catches is taken; ties go to the narrower variant. Anything outside the rule goes to the user.
+  4. **Freeze.** One commit plus D33 records the rules, the numbers behind them, and the label-error exclusion rule (D32 item 4). `eval/reports/m5_frozen.json` pins:
+     - the git tree hash of `backend/src/brieflint`;
+     - the Groq model ID, the temperature and the prompt hash (SHA-256 of `llm.SYSTEM` and `llm.PROMPT_VERSION`).
+     Every held-out record carries these values. The harness refuses to start or resume if any of them differs from the frozen values, or if the rule code has uncommitted changes. If Groq retires or refuses the model mid-run, the run stops and reports it; it does not switch models.
+  5. **Held-out once.** No rule changes after seeing held-out results. If something must change, the changed run goes to a separate report and the README shows both numbers.
+- **Status:** Approved (2026-12-16)
+
+## D30: Held-out subset, budget and resumable runs (replaces SPEC §9 "e.g., 200 excerpts")
+
+- **Subset.** Each eval row is assigned to the rarest hallucination category it contains (order: non-existent, name mismatch, misquote, wrong pincite, content misrepresentation), or to "clean". Rows are drawn at random within each group, seed 20261216: all 29 non-existent, all 32 name-mismatch, all 28 misquote, 12 of 19 wrong-pincite, 30 of 105 content-misrepresentation and 25 of 177 clean rows, **156 rows** in all. They cover every labelled non-existent (32), name-mismatch (63) and misquote (42) cite in the split, 46 of 53 pincite and 52 of 131 misrepresentation cites, plus 461 clean cites. The row list is `eval/reports/m5_heldout_rows.json`.
+- **Budget estimate** (offline, from the M4 preflight's `plan_run`, calibrated on M4 actuals): CourtListener ~306 requests (upper bound 379); Groq ~305 calls (upper bound 462).
+- **Daily caps:** CourtListener 110 of 125 (the rest is headroom for retries and manual checks); Groq 90, and the run stops calling Groq once its `x-ratelimit-remaining-requests` header falls under what the row in progress may need.
+- **Day-1 download before the freeze:** lookups and opinions for the held-out rows go into the cache. Nothing is checked, and the script prints request counts only: no verdicts, no coverage, no stats joined to labels.
+- **Harness rules:**
+  1. A preflight runs on every invocation: the cache plan, the API Usage check and the Groq stop rule (as in the M4 runner).
+  2. Rows run in one seeded random order. Lookups are batched first (an existence-only pass over the day's pending rows), then each row runs on its own and is timed.
+  3. **A row is written only when it finished cleanly.** If any of its cites hits the run cap, the budget or a Groq failure (429, 503, timeout, quota stop), the row is discarded, its downloads stay cached, and the run stops for the day. "Checking limit reached" never becomes a recorded verdict. A row discarded twice for a transient, non-budget failure is then kept as the product would show it (C4 `unknown`), and is reported as such.
+  4. **The next invocation always restarts at the first unfinished row in the seeded order.** So the finished rows are always a prefix of one random permutation: a discarded row is retried before any later row, and no row is ever skipped. A partial run is a random subset, not one biased towards cheap rows. Discards are counted and reported.
+  5. The excerpt-level fetch cap (`CL_MAX_OPINION_FETCHES_PER_CHECK`) is lifted for the eval. The report counts rows that would have hit the product's cap of 10.
+- **Status:** Approved (2026-12-16)
+
+## D31: Ablation levels computed from one run (fills in SPEC §9 "Ablations")
+
+- **Decision:** the held-out run records each citation's outcomes per check (signal, status, stage, evidence-verified flag; no document text). The levels are computed offline from it, with no requests and no LLM calls:
+  1. **Existence:** CourtListener's lookup status plus D7's local reporter checks. A lookup with several clusters is `ambiguous` (a warning), with no D9 name matching. This is roughly "CourtListener alone".
+  2. **+ Metadata:** the recorded C1 and C2 outcomes (D9 included), through `verdict.decide`.
+  3. **+ Quotes:** C1–C3 outcomes, through `verdict.decide`.
+  4. **+ NLI:** a replay from the cache in privacy mode (the shipped NLI-only behaviour).
+  5. **+ LLM judge:** the full run.
+- The judge is never re-run for an ablation. `verdict.decide` stays the only code that turns findings into a verdict.
+- **Status:** Approved (2026-12-16)
+
+## D32: M5 metrics (fills in SPEC §9 "Metrics")
+
+1. **Unit.** The citation, as eyecite extracts it. A labelled cite that eyecite doesn't extract is "not extracted". The paper's unit is the hallucinated *segment* (§4.1; a prediction matches if one string contains the other), so per-citation numbers are not the same measurement. Every table that sets them side by side says so in its header.
+2. **Checked or not.** A cite is checked if its verdict is `verified`, `problem` or `warning`, unless its only warning is C1 `ambiguous`, which counts as unchecked ("ambiguous"). `unverifiable` cites are unchecked, with the reason taken from their signals: full cite cut from the excerpt, WL/LEXIS, unknown reporter, no opinion text, evidence not verifiable, uncertain, lookup error, budget. Ambiguous-cite warnings are still counted and listed, so they aren't hidden.
+3. **Recall per category** = caught ÷ checked, where caught means `problem` or `warning`, with a Wilson 95% interval. Coverage (checked ÷ labelled) and the unchecked reasons are shown next to it. **End-to-end recall** (caught ÷ labelled, unchecked counted as not detected) is a separate column; it is the one to read against the paper, with item 1's caveat. Each category also shows: caught by its intended check (D3 mapping), caught by another check, missed although the intended check ran, and intended check not run. Wrong pincite is marked out of scope (C5 isn't built).
+4. **Clean-cite false-positive rate**, problems and warnings as separate rates, with Wilson intervals; the denominator is checked clean cites. **The headline excludes only spans the dataset marks `optional`.** Suspected label errors are listed one by one next to it, and a second rate "excluding suspected label errors" is shown, marked as secondary. What counts as a suspected label error is frozen in D33 before the held-out run.
+5. **Excerpt-level accuracy:** an excerpt counts as flagged if any of its cites is `problem` or `warning`. It is reported raw on the subset and re-weighted to the eval split's group sizes.
+6. **Cascade share:** C4 decisions by stage (deterministic, NLI, LLM), and the stage of the finding that set each verdict.
+7. **Evidence-check downgrades** by type, per judge call.
+8. **Latency:** per excerpt and per citation (excerpt time ÷ its citations), p50 and p95. It excludes time waiting on the CourtListener limiter, the spacing between Groq calls, and the batched lookup pass. Measured on the dev laptop, not the Space.
+9. **CourtListener requests and LLM tokens per 100 citations:** the day-1 download plus the run, from a nearly cold cache (18 of 885 lookup keys and 5 opinions were cached beforehand).
+10. **Intervals:** Wilson 95% for every rate.
+- **Status:** Approved (2026-12-16)
