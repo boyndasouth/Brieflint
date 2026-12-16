@@ -40,7 +40,8 @@ log = logging.getLogger(__name__)
 
 ENTAIL_PASS = 0.8
 CONTRADICT_HINT = 0.8
-MIN_KEY_TERMS = 2
+# D33 (M5 tuning, D29 rule): one key term with 0 hits is enough (was 2 under D22).
+MIN_KEY_TERMS = 1
 
 SUPPORTED = "The opinion supports this statement."
 CONTRADICTED = "The opinion says otherwise. The cited case does not support this statement."

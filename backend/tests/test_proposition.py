@@ -164,6 +164,30 @@ async def test_not_addressed_stays_a_warning_otherwise(opinions, groq, monkeypat
     assert o.signal == "prop_not_addressed"
 
 
+async def test_one_absent_key_term_is_enough_but_none_is_not(opinions, groq):
+    """D33: MIN_KEY_TERMS = 1. A claim with no key term at all stays a warning."""
+    na = answer("not_addressed", "none", "")
+    o = await check_claim(
+        claim("The defendant is entitled to qualified immunity."),
+        "F",
+        opinions,
+        URL,
+        PropositionContext(None, False, complete=fake(na)),
+    )
+    assert [(t.term, t.hits) for t in o.finding.proposition.key_terms] == [
+        ("qualified immunity", 0)
+    ]
+    assert o.signal == "prop_not_addressed_confirmed" and decide("full", [o]) == "problem"
+    o = await check_claim(
+        claim("The court must decide the motion quickly."),
+        "F",
+        opinions,
+        URL,
+        PropositionContext(None, False, complete=fake(na)),
+    )
+    assert o.signal == "prop_not_addressed" and decide("full", [o]) == "warning"
+
+
 async def test_background_signal_not_addressed_has_no_effect(opinions, groq):
     ctx = PropositionContext(None, False, complete=fake(answer("not_addressed", "none", "")))
     o = await check_claim(claim(signal="weak"), "F", opinions, URL, ctx)
