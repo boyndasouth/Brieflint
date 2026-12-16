@@ -102,3 +102,26 @@ def test_fixture3_prints_the_proposition_block(capsys, monkeypatch):
     assert "  Decided by: AI review" in out
     assert "  Link:    https://www.courtlistener.com/opinion/205969/" in out
     assert "· 2 problems ·" in out
+
+
+def test_table_shows_the_finding_and_the_check_that_could_not_run():
+    """D35: a warning cite shows its reason and, as a note, the proposition it couldn't check."""
+    from brieflint.cli import render_table
+    from brieflint.models import CitationResult, Finding
+
+    r = CitationResult(
+        id="c1",
+        paragraph_id="p1",
+        matched_text="925 F.3d 1339",
+        full_text="Smith v. Jones, 925 F.3d 1339",
+        kind="full",
+        verdict="warning",
+        findings=[
+            Finding(check="quote", status="fail", summary="Quote differs from the opinion."),
+            Finding(check="proposition", status="unknown", summary="Undecided."),
+        ],
+        notes=["Proposition couldn't be checked: Undecided."],
+    )
+    out = render_table([r])
+    assert "Quote differs from the opinion." in out
+    assert "Note: Proposition couldn't be checked: Undecided." in out

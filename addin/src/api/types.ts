@@ -110,6 +110,8 @@ export interface CitationResult {
   resolved: ResolvedCase | null;
   verdict: Verdict;
   findings: Finding[];
+  /** D35: checks that couldn't run on a cite whose verdict another finding set. */
+  notes?: string[];
 }
 
 // SSE events (GET /checks/{id}/events)

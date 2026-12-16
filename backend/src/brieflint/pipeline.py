@@ -31,7 +31,7 @@ from brieflint.nli import NLI
 from brieflint.opinion_text import OpinionLoad, load_opinions, max_fetches_from_env
 from brieflint.outcome import CheckOutcome, Signal
 from brieflint.quote_spans import Quote, attach_quotes
-from brieflint.verdict import decide
+from brieflint.verdict import decide, notes
 
 log = logging.getLogger(__name__)
 
@@ -326,6 +326,7 @@ def _results(res: _Resolved) -> list[CitationResult]:
     for c in res.doc.citations:
         cluster = res.clusters.get(c.id)
         own = res.own(c.id)
+        verdict = decide(c.kind, own)
         results.append(
             CitationResult(
                 id=c.id,
@@ -335,8 +336,9 @@ def _results(res: _Resolved) -> list[CitationResult]:
                 kind=c.kind,
                 resolves_to=c.resolves_to,
                 resolved=_resolved(cluster) if cluster else None,
-                verdict=decide(c.kind, own),
+                verdict=verdict,
                 findings=[o.finding for o in own],
+                notes=notes(verdict, own),
             )
         )
     return results

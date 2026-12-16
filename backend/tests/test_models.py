@@ -30,7 +30,9 @@ SPEC_EXAMPLE = {
 
 def test_citation_result_round_trips_spec_example():
     result = CitationResult.model_validate(SPEC_EXAMPLE)
-    assert result.model_dump() == SPEC_EXAMPLE
+    # D35 adds `notes` (empty unless a check couldn't run on a flagged cite).
+    assert result.model_dump(exclude={"notes"}) == SPEC_EXAMPLE
+    assert result.notes == []
 
 
 def test_check_request_defaults():

@@ -134,6 +134,8 @@ class CitationResult(_Model):
     resolved: ResolvedCase | None = None
     verdict: Verdict
     findings: list[Finding] = Field(default_factory=list)
+    # D35: checks that couldn't run on a cite whose verdict another finding set.
+    notes: list[str] = Field(default_factory=list)
 
 
 # --- SSE event payloads (GET /checks/{id}/events) ---------------------------------

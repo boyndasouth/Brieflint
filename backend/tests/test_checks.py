@@ -226,8 +226,21 @@ def test_problem_beats_everything():
     assert decide("full", [outcome("not_found"), outcome("budget_exhausted")]) == "problem"
 
 
-def test_unverifiable_beats_warning():
-    assert decide("full", [outcome("ambiguous"), outcome("lookup_error")]) == "unverifiable"
+def test_a_real_finding_beats_a_check_that_could_not_run():
+    """D35: unverifiable never hides a finding; the check that couldn't run is a note."""
+    from brieflint.verdict import notes
+
+    near = outcome("quote_near_miss", "fail")
+    uncertain = CheckOutcome(
+        "prop_uncertain", Finding(check="proposition", status="unknown", summary="Undecided.")
+    )
+    assert decide("full", [outcome("found", "pass", verified=True), near, uncertain]) == "warning"
+    assert decide("full", [outcome("ambiguous"), outcome("lookup_error")]) == "warning"
+    assert decide("full", [outcome("quote_not_found", "fail"), uncertain]) == "problem"
+    assert decide("full", [outcome("found", "pass", verified=True), uncertain]) == "unverifiable"
+    assert notes("warning", [near, uncertain]) == ["Proposition couldn't be checked: Undecided."]
+    assert notes("unverifiable", [uncertain]) == []
+    assert notes("warning", [near]) == []
 
 
 def test_verified_requires_verified_evidence():

@@ -114,6 +114,11 @@ const ResultItem: React.FC<ResultItemProps> = ({
       </Text>
       <Text>{displayReason(result)}</Text>
       {reference && <Caption1 className={styles.muted}>{reference}</Caption1>}
+      {(result.notes ?? []).map((n, i) => (
+        <Caption1 key={`n${i}`} className={styles.muted}>
+          {n}
+        </Caption1>
+      ))}
       {anchor === "missing" && <Caption1 className={styles.missing}>{NOT_ANCHORED}</Caption1>}
       {quotes.map((f, i) => (
         <QuoteDiff key={i} finding={f} />

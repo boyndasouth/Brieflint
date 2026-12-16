@@ -68,15 +68,38 @@ def decide(kind: CitationKind, outcomes: Iterable[CheckOutcome]) -> Verdict:
     signals = {o.signal for o in outcomes}
     if signals & PROBLEM:
         return "problem"
-    if signals & UNVERIFIABLE:
-        return "unverifiable"
+    # D35: a real finding is never hidden by a check that couldn't run. Unverifiable only when
+    # no check produced a finding; the checks that couldn't run become notes (see notes()).
     if signals & WARNING:
         return "warning"
+    if signals & UNVERIFIABLE:
+        return "unverifiable"
     found = [o for o in outcomes if o.signal == "found"]
     # Evidence-or-nothing: "verified" needs the existence evidence to have been string-verified.
     if found and all(o.finding.evidence and o.finding.evidence.verified for o in found):
         return "verified"
     return "unverifiable"
+
+
+_NOTE_PREFIX = {
+    "existence": "Citation couldn't be looked up",
+    "quote": "A quote couldn't be checked",
+    "proposition": "Proposition couldn't be checked",
+}
+
+
+def notes(verdict: Verdict, outcomes: Iterable[CheckOutcome]) -> list[str]:
+    """D35: on a problem or warning, the checks that couldn't run, in plain words."""
+    if verdict not in ("problem", "warning"):
+        return []
+    out: list[str] = []
+    for o in outcomes:
+        if o.signal in UNVERIFIABLE:
+            prefix = _NOTE_PREFIX.get(o.finding.check, "A check couldn't run")
+            note = f"{prefix}: {o.finding.summary}"
+            if note not in out:
+                out.append(note)
+    return out
 
 
 def summarize(

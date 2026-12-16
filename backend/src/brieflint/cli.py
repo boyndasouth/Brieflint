@@ -181,6 +181,7 @@ def render_table(results: list[CitationResult]) -> str:
             f"{r.id:<5} {r.paragraph_id:<5} {cite:<{cite_w}} {r.kind:<8} "
             f"{_VERDICT_LABEL[r.verdict]:<13} {_reason(r)}"
         )
+        lines.extend(f"      Note: {n}" for n in r.notes)
         lines.extend(quote_details(r))
         lines.extend(proposition_details(r))
     if any(quote_details(r) for r in rows):

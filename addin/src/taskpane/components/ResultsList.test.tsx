@@ -102,6 +102,27 @@ describe("ResultsList", () => {
     expect(html).toContain('aria-current="true"');
   });
 
+  it("shows a warning's reason and the check that couldn't run as a note (D35)", () => {
+    const warned: CitationResult = {
+      ...cite("c9", "warning", [f("fail", "Quote differs from the opinion.")], "Smith, 925 F.3d 1339"),
+      notes: ["Proposition couldn't be checked: Undecided."],
+    };
+    const html = renderToStaticMarkup(
+      <RendererProvider renderer={createDOMRenderer()}>
+        <FluentProvider theme={webLightTheme}>
+          <ResultsList
+            response={{ ...response, citations: [warned] }}
+            anchors={new Map()}
+            selectedId={null}
+            onSelect={() => undefined}
+          />
+        </FluentProvider>
+      </RendererProvider>
+    );
+    expect(html).toContain("Quote differs from the opinion.");
+    expect(html).toContain("Proposition couldn&#x27;t be checked: Undecided.");
+  });
+
   it("renders in the dark theme too", () => {
     expect(render(webDarkTheme, new Map())).toContain("Problems (1)");
   });
