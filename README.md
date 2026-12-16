@@ -57,6 +57,11 @@ Every finding comes with evidence from the source opinion.
 - Block quotes without quotation marks (indented paragraphs).
 - A case-name search fallback for Westlaw/Lexis citations. It would spend the scarce CourtListener request budget, so it isn't built yet.
 
+### Reading the benchmark numbers
+
+- **Some flags on "clean" citations are real slips in the source briefs.** LePhantomCite labels only the errors its authors injected. A real brief's own mistakes stay labelled clean, so Brieflint's correct catches count as false alarms in the headline rate. Examples from the tuning split: the *Apple* quote reads "would [have] been lost" where the opinion says "would be lost", and the *Memco* "quotation" rewords the opinion's sentence. The headline false-alarm rate keeps them. Suspected label errors are listed one by one, with a second rate that leaves them out (DECISIONS D32, D33).
+- **Many clean citations can't be checked from an excerpt.** On the tuning split, 84 of 456 clean citations could be checked. Most of the rest (321) are short cites such as "*Id.* at 5" or "925 F.3d at 1345" whose full citation was cut off when the brief was split into excerpts. In a whole brief the full citation is usually present.
+
 <!-- m5-results:start -->
 ## Benchmark results (LePhantomCite, held-out `eval` split)
 

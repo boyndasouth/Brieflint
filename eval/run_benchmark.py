@@ -70,7 +70,9 @@ def judge_model() -> str:
 
 def write_json(path: Path, data: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    path.write_text(
+        json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n"
+    )
 
 
 def read_jsonl(path: Path) -> list[dict]:
@@ -149,8 +151,32 @@ async def cmd_tune(args: argparse.Namespace) -> int:
         print("NLI model not available (uv sync --extra nli).", file=sys.stderr)
         return 1
     model = judge_model()
+    allow = None
+    if args.live_cites:
+        from brieflint.claims import extract_claims
+
+        wanted: list[str] = []
+        for sel in args.live_cites:
+            line, _, cite = sel.partition(":")
+            doc = extract_document(m5.documents([rows_all[int(line)]])[0])
+            ks = extract_claims(doc.text, doc.citations)
+            wanted += [
+                ks[c.id].text
+                for c in doc.citations
+                if c.matched_text == cite and ks.get(c.id) and ks[c.id].text
+            ]
+        print(f"live judge calls allowed for {len(wanted)} claims of {len(args.live_cites)} cites")
+
+        def allow(user: str, wanted: list[str] = wanted) -> bool:
+            return any(f"Statement: {w}\n" in user for w in wanted)
+
     judge = m5.Judge(
-        m5.AnswerStore(), model=model, live=args.max_llm > 0, cap=args.max_llm, reserve=5
+        m5.AnswerStore(),
+        model=model,
+        live=args.max_llm > 0,
+        cap=args.max_llm,
+        reserve=5,
+        allow=allow,
     )
     cache = open_cache()
     t0 = time.perf_counter()
@@ -180,6 +206,7 @@ async def cmd_tune(args: argparse.Namespace) -> int:
                         "judge_replayed": judge.replayed,
                         "judge_missing": judge.missing,
                         "judge_live": judge.calls,
+                        "groq_rate_headers": judge.headers,
                         "seconds": round(time.perf_counter() - t0, 1),
                     },
                     "not_extracted": missed,
@@ -513,6 +540,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("select")
     t = sub.add_parser("tune")
     t.add_argument("--max-llm", type=int, default=0)
+    t.add_argument("--live-cites", nargs="*", default=[], help='"line:cite" allowed to call Groq')
     p = sub.add_parser("prefetch")
     p.add_argument("--max-requests", type=int, default=110)
     p.add_argument("--dry-run", action="store_true")

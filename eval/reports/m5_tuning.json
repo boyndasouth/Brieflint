@@ -4,14 +4,22 @@
  "meta": {
   "rows": 140,
   "rules_tree": "727b6d67d963792a91369a0927308340cf572f00",
-  "dirty": false,
+  "dirty": true,
   "groq_model": "groq/openai/gpt-oss-120b",
   "temperature": 0,
   "prompt_hash": "fc4da67c3347f980",
   "judge_replayed": 14,
-  "judge_missing": 57,
-  "judge_live": 0,
-  "seconds": 857.9
+  "judge_missing": 56,
+  "judge_live": 4,
+  "groq_rate_headers": {
+   "x-ratelimit-limit-requests": "100",
+   "x-ratelimit-limit-tokens": "8000",
+   "x-ratelimit-remaining-requests": "93",
+   "x-ratelimit-remaining-tokens": "6555",
+   "x-ratelimit-reset-requests": "1h40m48s",
+   "x-ratelimit-reset-tokens": "10.837s"
+  },
+  "seconds": 4605.6
  },
  "not_extracted": {
   "misquote": 1
@@ -35,10 +43,10 @@
    },
    "misquote": {
     "cites": 19,
-    "checked": 5,
+    "checked": 7,
     "verdicts": {
-     "unverifiable": 13,
-     "warning": 4,
+     "unverifiable": 11,
+     "warning": 6,
      "problem": 2
     }
    },
@@ -52,21 +60,21 @@
    },
    "content_misrepresentation": {
     "cites": 36,
-    "checked": 10,
+    "checked": 13,
     "verdicts": {
-     "unverifiable": 20,
-     "warning": 13,
+     "unverifiable": 17,
+     "warning": 16,
      "verified": 3
     }
    },
    "clean": {
-    "cites": 456,
-    "checked": 84,
+    "cites": 455,
+    "checked": 82,
     "verdicts": {
-     "unverifiable": 355,
+     "unverifiable": 356,
      "verified": 51,
-     "warning": 44,
-     "problem": 6
+     "warning": 46,
+     "problem": 2
     }
    },
    "optional": {
@@ -178,15 +186,15 @@
    }
   ],
   "c4_signals": {
-   "clean|prop_contradicted_weak": 19,
+   "clean|prop_contradicted_weak": 21,
    "clean|prop_not_addressed": 4,
    "clean|prop_supported": 38,
-   "clean|prop_uncertain": 21,
+   "clean|prop_uncertain": 22,
    "clean|prop_unverified": 3,
-   "content_misrepresentation|prop_contradicted_weak": 6,
-   "content_misrepresentation|prop_not_addressed": 1,
+   "content_misrepresentation|prop_contradicted_weak": 4,
+   "content_misrepresentation|prop_not_addressed": 5,
    "content_misrepresentation|prop_supported": 1,
-   "content_misrepresentation|prop_uncertain": 6,
+   "content_misrepresentation|prop_uncertain": 4,
    "other|prop_contradicted_weak": 3,
    "other|prop_supported": 2,
    "other|prop_uncertain": 5
@@ -245,6 +253,58 @@
     "strong_plain": true,
     "terms": [],
     "absent_verified": null
+   },
+   {
+    "line": 850,
+    "cite": "298 F.3d 307",
+    "label": "content_misrepresentation",
+    "strong_plain": true,
+    "terms": [
+     {
+      "term": "second amendment",
+      "hits": 0
+     }
+    ],
+    "absent_verified": true
+   },
+   {
+    "line": 869,
+    "cite": "102 F.2d 147",
+    "label": "content_misrepresentation",
+    "strong_plain": true,
+    "terms": [
+     {
+      "term": "negligence",
+      "hits": 0
+     }
+    ],
+    "absent_verified": true
+   },
+   {
+    "line": 882,
+    "cite": "91 F. Supp. 129",
+    "label": "content_misrepresentation",
+    "strong_plain": true,
+    "terms": [
+     {
+      "term": "discrimination",
+      "hits": 0
+     }
+    ],
+    "absent_verified": true
+   },
+   {
+    "line": 888,
+    "cite": "324 F. Supp. 223",
+    "label": "content_misrepresentation",
+    "strong_plain": true,
+    "terms": [
+     {
+      "term": "freedom of speech",
+      "hits": 0
+     }
+    ],
+    "absent_verified": true
    }
   ]
  },
@@ -258,10 +318,10 @@
     "clean_problem": 2,
     "problem_catch:misquote": 1
    },
-   "clean_cites": 456,
-   "clean_cites_checked": 84,
-   "clean_problems_now": 6,
-   "clean_warnings_now": 27,
+   "clean_cites": 455,
+   "clean_cites_checked": 82,
+   "clean_problems_now": 2,
+   "clean_warnings_now": 29,
    "passes_D29_rule": false,
    "changes": [
     {
@@ -293,14 +353,13 @@
    "added_clean_problems": 3,
    "added_clean_warnings": 0,
    "by_label": {
-    "catch:misquote": 1,
     "clean_problem": 3,
     "problem_catch:misquote": 3
    },
-   "clean_cites": 456,
-   "clean_cites_checked": 84,
-   "clean_problems_now": 6,
-   "clean_warnings_now": 27,
+   "clean_cites": 455,
+   "clean_cites_checked": 82,
+   "clean_problems_now": 2,
+   "clean_warnings_now": 29,
    "passes_D29_rule": false,
    "changes": [
     {
@@ -321,7 +380,7 @@
      "line": 122,
      "cite": "659 F. Supp. at 832",
      "label": "misquote",
-     "before": "unverifiable",
+     "before": "warning",
      "after": "problem"
     },
     {
@@ -350,17 +409,16 @@
   {
    "variant": "a3_any_word_change",
    "added_problem_catches": 4,
-   "added_clean_problems": 4,
+   "added_clean_problems": 5,
    "added_clean_warnings": 0,
    "by_label": {
-    "catch:misquote": 2,
-    "clean_problem": 4,
+    "clean_problem": 5,
     "problem_catch:misquote": 4
    },
-   "clean_cites": 456,
-   "clean_cites_checked": 84,
-   "clean_problems_now": 6,
-   "clean_warnings_now": 27,
+   "clean_cites": 455,
+   "clean_cites_checked": 82,
+   "clean_problems_now": 2,
+   "clean_warnings_now": 29,
    "passes_D29_rule": false,
    "changes": [
     {
@@ -381,7 +439,7 @@
      "line": 122,
      "cite": "659 F. Supp. at 832",
      "label": "misquote",
-     "before": "unverifiable",
+     "before": "warning",
      "after": "problem"
     },
     {
@@ -402,7 +460,14 @@
      "line": 171,
      "cite": "457 U.S. at 321-22",
      "label": "misquote",
-     "before": "unverifiable",
+     "before": "warning",
+     "after": "problem"
+    },
+    {
+     "line": 300,
+     "cite": "709 F.2d at 1048",
+     "label": "clean",
+     "before": "warning",
      "after": "problem"
     },
     {
@@ -424,19 +489,50 @@
  ],
  "b_key_terms": {
   "variant": "b1_one_key_term",
-  "added_problem_catches": 0,
+  "added_problem_catches": 4,
   "added_clean_problems": 0,
   "added_clean_warnings": 0,
-  "by_label": {},
-  "clean_cites": 456,
-  "clean_cites_checked": 84,
-  "clean_problems_now": 6,
-  "clean_warnings_now": 27,
-  "passes_D29_rule": false,
-  "changes": [],
+  "by_label": {
+   "problem_catch:content_misrepresentation": 4
+  },
+  "clean_cites": 455,
+  "clean_cites_checked": 82,
+  "clean_problems_now": 2,
+  "clean_warnings_now": 29,
+  "passes_D29_rule": true,
+  "changes": [
+   {
+    "line": 850,
+    "cite": "298 F.3d 307",
+    "label": "content_misrepresentation",
+    "before": "warning",
+    "after": "problem"
+   },
+   {
+    "line": 869,
+    "cite": "102 F.2d 147",
+    "label": "content_misrepresentation",
+    "before": "warning",
+    "after": "problem"
+   },
+   {
+    "line": 882,
+    "cite": "91 F. Supp. 129",
+    "label": "content_misrepresentation",
+    "before": "warning",
+    "after": "problem"
+   },
+   {
+    "line": 888,
+    "cite": "324 F. Supp. 223",
+    "label": "content_misrepresentation",
+    "before": "warning",
+    "after": "problem"
+   }
+  ],
   "candidates_without_judge": {
    "strong_plain_claims_by_terms": {
-    "clean|terms=0": 37,
+    "clean|terms=0": 40,
     "clean|terms=1": 20,
     "clean|terms=2": 4,
     "content_misrepresentation|terms=0": 7,
@@ -453,25 +549,25 @@
      "line": 850,
      "cite": "298 F.3d 307",
      "label": "content_misrepresentation",
-     "judge_now": "contradicts"
+     "judge_now": "not_addressed"
     },
     {
      "line": 869,
      "cite": "102 F.2d 147",
      "label": "content_misrepresentation",
-     "judge_now": "prop_uncertain"
+     "judge_now": "not_addressed"
     },
     {
      "line": 882,
      "cite": "91 F. Supp. 129",
      "label": "content_misrepresentation",
-     "judge_now": "prop_uncertain"
+     "judge_now": "not_addressed"
     },
     {
      "line": 888,
      "cite": "324 F. Supp. 223",
      "label": "content_misrepresentation",
-     "judge_now": "contradicts"
+     "judge_now": "not_addressed"
     }
    ]
   }

@@ -241,9 +241,11 @@ class Judge:
         cap: int = 0,
         spacing_s: float = 20.0,
         reserve: int = 5,
+        allow: Callable[[str], bool] | None = None,
     ) -> None:
         self.store, self.model, self.live = store, model, live
         self.cap, self.spacing_s, self.reserve = cap, spacing_s, reserve
+        self.allow = allow  # live calls only for prompts this accepts (None: any prompt)
         self.calls = 0
         self.replayed = 0
         self.missing = 0
@@ -262,7 +264,7 @@ class Judge:
         if stored is not None:
             self.replayed += 1
             return stored
-        if not self.live:
+        if not self.live or (self.allow is not None and not self.allow(msgs[-1]["content"])):
             self.missing += 1
             self.events.append("missing")
             raise RuntimeError("no stored answer (replay)")

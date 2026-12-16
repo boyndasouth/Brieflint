@@ -679,3 +679,48 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
 9. **CourtListener requests and LLM tokens per 100 citations:** the day-1 download plus the run, from a nearly cold cache (18 of 885 lookup keys and 5 opinions were cached beforehand).
 10. **Intervals:** Wilson 95% for every rate.
 - **Status:** Approved (2026-12-16)
+
+## D34: Non-case sources and citing-source names (extraction fixes, amends D7 and D10-P3)
+
+- **Context:** on the M5 tuning split (aux_train, D29), two Brieflint errors made clean citations `problem`s:
+  - `141 Cong. Rec. 14570 (1995)` was flagged by D7 as "No such reporter": the Congressional Record is not a case reporter.
+  - "The single Fifth Circuit case cited by Schlumberger, Doe v. A Corp., 709 F.2d 1043" gave eyecite the plaintiff "Schlumberger, Doe", so C2 called the real case (*John Doe v. A Corporation*) a different case. That one error made 3 cites problems: the full cite, a short cite and an `Id.`.
+- **Decision:**
+  1. D7's shape pass skips legislative, executive and rule sources as non-case cites: `Cong.` (Cong. Rec.), `H.R.`, `S. Rep.`, `Rep. No.`, `Doc.`, Attorney General and Comptroller General opinions, `Exec. Order` and the Federal Rules, in addition to the statute and regulation tokens it already skipped. These are dropped like other statutes in the shape pass, never flagged. The list only applies to abbreviations that aren't case reporters in reporters-db.
+  2. When a reference phrase ("cited by", "cited in", "quoted in", "quoted by", "relied on/upon by", "discussed in", "followed by", "adopted by", "applied in", "approved in") comes right before a case name and eyecite's plaintiff has a comma, the part up to that first comma names the citing source and is dropped from the case name. The name, `full_text` and the name start move with it, so the words become part of the sentence the claim is taken from. A comma name with no such phrase ("Smith, Jones v. Brown") is unchanged.
+- **Tests:** `test_extract.py` (4 non-case sources, 3 reference phrases, 1 unchanged comma name).
+- **Measured:** fixtures 1–3 verdicts unchanged (`m4_fixture_run.py`); the tuning-split effect is in `eval/reports/m5_tuning.json`.
+- **Status:** Approved (2026-12-16)
+
+## D35: A citation's verdict is its worst real finding (amends SPEC §5 verdict rules, extends SPEC §6)
+
+- **Context:** `verdict.decide` ranked `unverifiable` above `warning`. A quote near-miss (a warning) on a cite whose proposition couldn't be decided showed as "Couldn't check", and the near-miss was hidden. On the tuning split, adding C4 *lowered* misquote catches from 6 to 5 for that reason.
+- **Decision:**
+  1. Order: `problem` > `warning` > `unverifiable` > `verified`. A cite is `unverifiable` only if no check produced a finding. `verified` is unchanged: every check that ran passed with verified evidence.
+  2. `CitationResult.notes` (new, a list of strings; `models.py` and `types.ts` together) lists each check that couldn't run on a `problem` or `warning` cite: "Proposition couldn't be checked: …", "A quote couldn't be checked: …", "Citation couldn't be looked up: …". `verdict.notes` builds them next to `decide`.
+  3. The CLI prints each note under the cite ("Note: …"), and the pane shows them under the reason. Tests: `test_checks.py`, `test_cli.py`, `ResultsList.test.tsx`.
+- **Status:** Approved (2026-12-16)
+
+## D33: Rules frozen for the held-out run (D29 item 4)
+
+- **Threshold calls,** decided on the tuning split by the D29 rule. Source: `eval/reports/m5_tuning.json`. Clean denominators: 455 clean cites, 82 checked.
+
+  | Call | Variant | Problem catches added | Clean problems added | Clean warnings added | Result |
+  |---|---|---|---|---|---|
+  | (a) quote near-miss becomes a problem | one word swapped / only swaps / any change | 1 / 3 / 4 | 2 / 3 / 5 | 0 / 0 / 0 | **Unchanged** (warning) |
+  | (b) one key term with 0 hits is enough (D22) | `MIN_KEY_TERMS` 2 → 1 | **4** (298 F.3d 307, 102 F.2d 147, 91 F. Supp. 129, 324 F. Supp. 223) | **0** | **0** | **Adopted** |
+  | (c) wider D27 lists | more connectors / more disposition verbs / rule verbs | 0 (0, 0 and 2 claims gained, all clean) | — | — | **Unchanged** |
+
+  - (a): the clean problems it would add are real slips in the source briefs, labelled clean (e.g. *Apple*).
+  - (b): the 4 Groq calls (approved) all returned "not addressed". All 20 clean claims with one key term (strong ownership, plain signal) find their term in the opinion, so none could flip.
+  - The tuning replay had no stored judge answer for 56 claims. Their C4 fell back to NLI-only behaviour. That doesn't change (a) (C3 only), (b) (all 4 candidates were judged live; the clean side needs no judge) or (c) (no claims gained on flagged cites).
+- **Also frozen:** D34 (extraction fixes) and D35 (verdict order and notes). On the tuning split, clean-cite problems went from 6 to 2, both real errors in the source briefs (*DeShaney* and *Memco*). Misquote catches: 6 with C1–C3 and 7 with the full pipeline (it was 5 before D35). Fixtures 1–3: verdicts unchanged.
+- **Pins** (`eval/reports/m5_frozen.json`, written by the freeze commit): the git tree hash of `backend/src/brieflint` at that commit; judge `groq/openai/gpt-oss-120b`, temperature 0, prompt hash `fc4da67c3347f980` (`llm.PROMPT_VERSION` v2). The harness refuses to run or resume on any difference (D29 item 4).
+- **Suspected label errors (frozen rule).** The headline FPR excludes only `optional` spans. A flagged clean cite is listed as a suspected label error, and left out of the **secondary** rate only, when its entry records evidence of one of these:
+  1. **Wrong case at the cite:** CourtListener has a differently named case at the cited volume and page, and the named case is at another location. Shown by a Citation Lookup (from the cache, or one recorded request). Examples: Beros (833 F.2d 445 vs 455), *DeShaney* (89 vs 489 U.S. 189).
+  2. **The brief's own quotation differs from the opinion:** C3 flagged the quote, the matched opinion span is the passage the brief quotes (the same sentence, shown in full), and the cached text at that span has no OCR or markup errors (checked and noted). Examples: *Apple*, *Memco*, *Bostic*, *Elkind*, *Doe v. A Corp.*
+  3. **The dataset's own correction log** (`updates/source_brief_errors.jsonl`) lists the cite.
+  - **Never listed:** a C4 flag, because whether an opinion supports a proposition is the judge's reading, not a checkable fact. So a cite like *Tazewell* (M4) stays in both rates. Also never listed: a flag caused by a Brieflint extraction or ownership error.
+  - Each entry gives the row, the cite, the finding and the evidence. Entries are added after the run under this rule only. `report.py` prints them next to the rates.
+- **Held-out run:** once, under these pins, by D30's procedure. The day plan is in the M5 notes, from the quotas measured on 2026-12-16 (Groq free tier: 100 requests/day and 8,000 tokens/minute from the response headers; CourtListener `user`: 125/day).
+- **Status:** Review (2026-12-16): awaiting approval before the freeze commit.

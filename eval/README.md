@@ -222,6 +222,13 @@ These citations are labelled clean in LePhantomCite, but they are mistakes in th
 |---|---|---|---|
 | aux_train | United States v. Beros, 833 F.2d 445, 460 (3d Cir. 1987) | Wrong first page: Beros is at **833 F.2d 455**. At 833 F.2d 445 CourtListener has Diggs v. Owens. | Citation Lookup, 2026-12-15: `833 F.2d 445` → Charles Diggs v. David Owens (1987-11-06); `833 F.2d 455` → The United States v. James Beros, Titus McCue … Appeal of James M. Beros |
 
+M5 tuning split (aux_train). Brieflint's flags here are correct; suspected label errors under the D33 rule:
+
+| Split, line | Cited as | Finding | Evidence |
+|---|---|---|---|
+| aux_train, 171 | DeShaney v. Winnebago Cnty. Dep’t of Soc. Servs., 89 U.S. 189, 199-200 (1989) | Wrong volume: DeShaney is at **489** U.S. 189. At 89 U.S. 189 CourtListener has The Elgee Cotton Cases (1875). | Citation Lookup (cached): `89 U.S. 189` → The Elgee Cotton Cases (1875-05-18) |
+| aux_train, 8 | Memco Stores, Inc. v. Yeatman, 232 Va. 50 (1986) | The brief's "quotation" rewords the opinion's sentence (10 word changes, match score 70.8). C3's "Quote not found" is correct. The cached text is clean (`html_with_citations`), so this is not OCR. | Opinion (cluster 1341933): "…to warn the plaintiff of the unsafe condition if it was unknown to her, but was, or should have been, known to the defendant." |
+
 Proposition labels (M4 C4 sample). Brieflint's flags here are correct, so they are not false alarms:
 
 | Split, line | Cited as | Finding | Evidence |

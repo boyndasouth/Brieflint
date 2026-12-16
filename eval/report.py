@@ -434,8 +434,8 @@ def main() -> int:
             return 1
         print("Results tables are up to date.")
         return 0
-    OUT.write_text(block, encoding="utf-8")
-    README.write_text(new_readme, encoding="utf-8")
+    OUT.write_text(block, encoding="utf-8", newline="\n")
+    README.write_text(new_readme, encoding="utf-8", newline="\n")
     print(f"-> {OUT}\n-> {README}")
     return 0
 
