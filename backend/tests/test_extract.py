@@ -242,3 +242,41 @@ def test_eyecite_overlap_warning_drops_citation_text(caplog: pytest.LogCaptureFi
         )
     assert "Secret" not in caplog.text
     assert "citation text omitted" in caplog.text
+
+
+# --- D34 ------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Congress called it alarming (141 Cong. Rec. 14570 (1995)), and acted.",
+        "See H.R. Rep. No. 104-378, at 12 (1995); see also 60 Fed. Reg. 1234 (Jan. 5, 1995).",
+        "The rule changed. 42 Op. Att'y Gen. 112 (1962); 55 Comp. Gen. 307 (1975).",
+        "Smith v. Jones applied 28 Fed. R. Civ. 12 (2009) here.",
+    ],
+)
+def test_non_case_sources_are_not_flagged_as_fake_reporters(text):
+    assert not [c for c in _extract(text) if c.unknown_series]
+
+
+@pytest.mark.parametrize(
+    ("lead", "rest"),
+    [
+        (
+            "The single case cited by Schlumberger, ",
+            "Doe v. A Corp., 709 F.2d 1043 (5th Cir. 1983)",
+        ),
+        ("The language quoted in Smith, ", "Jones v. Brown, 500 F.3d 100 (2d Cir. 2007)"),
+        ("As relied upon by Acme, ", "Jones v. Brown, 500 F.3d 100 (2d Cir. 2007)"),
+    ],
+)
+def test_citing_source_before_the_name_is_not_part_of_it(lead, rest):
+    (c,) = _extract(lead + rest + ", is instructive.")
+    assert c.case_name == rest.split(",")[0]
+    assert c.full_text == rest
+
+
+def test_comma_in_name_without_a_citing_phrase_is_kept():
+    (c,) = _extract("Smith, Jones v. Brown, 500 F.3d 100 (2d Cir. 2007), holds.")
+    assert c.case_name == "Smith, Jones v. Brown"

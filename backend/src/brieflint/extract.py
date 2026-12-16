@@ -149,9 +149,13 @@ _SHAPE = re.compile(
     r"(?P<reporter>(?:[A-Z][A-Za-z']{0,9}\.\s?){1,5}(?:\d{1,2}(?:st|nd|rd|th|d)\b)?)"
     r"\s*(?P<page>\d{1,5})\b(?!\s*§)"
 )
-# Statutes, regulations, session laws and similar that are never case reporters.
+# Statutes, regulations, session laws, legislative and executive sources: never case reporters.
+# D34: the Congressional Record, committee reports, documents, Attorney General and Comptroller
+# General opinions, court rules and executive orders were flagged "no such reporter" before.
 _NON_CASE_TOKENS = re.compile(
-    r"U\.S\.C|C\.F\.R|Stat\.|Pub\.|Fed\.\s?Reg|Rev\.|L\.J\.|Code|Ann\.|Admin\.|Reg\.|Sess\.|Laws",
+    r"U\.S\.C|C\.F\.R|Stat\.|Pub\.|Fed\.\s?Reg|Rev\.|L\.J\.|Code|Ann\.|Admin\.|Reg\.|Sess\.|Laws"
+    r"|Cong\.|H\.R\.|S\.\s?Rep\.|Rep\.\s?No|Doc\.|Att'?y\s?Gen|Comp\.\s?Gen|Exec\.\s?Order"
+    r"|Fed\.\s?R\.\s?(?:Civ|Crim|Evid|App|Bankr)",
 )
 _CASE_NAME_BEFORE = re.compile(r"(?:\sv\.?\s|\bIn re\b|\bEx parte\b)")
 _YEAR_PAREN_AFTER = re.compile(r"^(?:,\s*[\d\-–—, n.]+)?\s*\([^()]{0,80}?\b(1[6-9]\d\d|20\d\d)\)")
@@ -184,6 +188,28 @@ def _shape_pass(
         cite = f"{m.group('volume')} {reporter} {m.group('page')}"
         hits.append((start, end, cite, reporter, year))
     return hits
+
+
+# D34: "cited by X, Doe v. A Corp." or "quoted in X, ...": eyecite takes "X, Doe" as the
+# plaintiff. X names the citing source, not a party.
+_REFERENCE_LEAD = re.compile(
+    r"\b(?:cited|quoted|relied\s+(?:up)?on|discussed|followed|adopted|applied|approved)"
+    r"\s+(?:by|in)\s*$",
+    re.IGNORECASE,
+)
+
+
+def _drop_reference_lead(
+    text: str, name_start: int, plaintiff: str | None
+) -> tuple[str | None, int]:
+    """(plaintiff, name start) without a citing source eyecite pulled into the name (D34)."""
+    if not plaintiff or ", " not in plaintiff:
+        return plaintiff, name_start
+    if not _REFERENCE_LEAD.search(text[max(0, name_start - 40) : name_start]):
+        return plaintiff, name_start
+    rest = plaintiff.split(", ", 1)[1]
+    at = text.find(rest, name_start)
+    return rest, at if at >= 0 else name_start
 
 
 _ADJACENT_NAME = re.compile(r"(?P<name>[A-Z][^;()]*?\sv\.?\s[^;()]*?)(?P<sep>,?)\s*$")
@@ -329,7 +355,11 @@ def extract_document(paragraphs: list[Paragraph]) -> Document:
             ex.lookup_key = c.corrected_citation()
             ex.reporter = c.corrected_reporter()
             ex.volume = c.groups.get("volume")
-            ex.case_name = _case_name(meta.plaintiff, meta.defendant)
+            plaintiff, name_at = _drop_reference_lead(text, fs, meta.plaintiff)
+            if name_at != fs:
+                ex.full_text = _squash(clip(name_at, fe, pi))
+                ex.name_start = min(name_at, s)
+            ex.case_name = _case_name(plaintiff, meta.defendant)
             if not ex.case_name or " v. " not in ex.case_name:
                 # D10-P3: eyecite sometimes takes a neighbour's party in string cites.
                 ex.case_name = _adjacent_case_name(text, s) or ex.case_name
