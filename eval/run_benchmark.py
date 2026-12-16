@@ -9,6 +9,8 @@ Subcommands:
   prefetch  Held-out lookups and opinions into the cache, before the freeze. Prints request
             counts only: no verdicts, no coverage, nothing joined to labels (D30).
   run       The held-out run: resumable, pinned (D29 item 4), daily caps, row-atomic (D30).
+  drip      The same run, paced by the quota: each row downloads when the CourtListener
+            quota covers it (day reserve, hour limit), then is judged, in seeded order.
   collect   Offline: copy the held-out records, ablation records and run summary into
             eval/reports/ (no text), for report.py.
   replay    Offline: rebuild held-out records from the cache and stored answers, plus the
@@ -362,6 +364,205 @@ def check_pins(frozen: dict, model: str) -> dict:
     return now
 
 
+async def write_row(
+    line: int,
+    row: dict,
+    d: Any,
+    run: Any,
+    cache: Any,
+    memo: dict[int, str],
+    pins: dict,
+    status: str,
+    seconds: float,
+    requests: int,
+) -> None:
+    recs, missed = await m5.build_records(line, row, extract_document(d), run, cache, memo)
+    append_jsonl(
+        RUN_ROWS,
+        {
+            "line": line,
+            "pins": pins,
+            "status": status,
+            "seconds": round(seconds, 3),
+            "requests": requests,
+            "cases_loaded": run.opinion_requests + run.opinion_cache_hits,
+            "stages": run.stages,
+            "llm_calls": run.llm_calls,
+            "llm_failures": run.llm_failures,
+            "llm_downgrades": run.llm_downgrades,
+            "tokens_in": run.llm_tokens_in,
+            "tokens_out": run.llm_tokens_out,
+            "records": recs,
+            "not_extracted": missed,
+        },
+    )
+
+
+def cl_room(token: str, reserve: int) -> tuple[int, dict, str]:
+    """Requests that may be spent now: day remaining minus the reserve, capped by the hour."""
+    from cl_usage import fetch_usage
+
+    usage = fetch_usage(token)
+    rows = {
+        r.get("window_seconds"): r
+        for r in usage.get("current_usage", [])
+        if r.get("scope") == "user"
+    }
+    day, hour = rows.get(86400) or {}, rows.get(3600) or {}
+    if not day or not hour or day.get("blocked") or hour.get("blocked"):
+        return 0, usage, "usage not reported or blocked"
+    room = min(int(day.get("remaining") or 0) - reserve, int(hour.get("remaining") or 0))
+    note = f"day {day.get('used')}/{day.get('limit')}, hour {hour.get('used')}/{hour.get('limit')}"
+    return max(0, room), usage, note
+
+
+def stamp() -> str:
+    return time.strftime("%H:%M:%SZ", time.gmtime())
+
+
+async def cmd_drip(args: argparse.Namespace) -> int:
+    """One process, seeded order: download a row when the quota covers it, then judge it.
+
+    Before each row, the offline plan gives that row's worst-case CourtListener need. The
+    row runs only when the user quota covers it (day remaining minus --reserve, and the hour
+    remaining); otherwise the loop waits --poll-minutes and asks again. Downloads and judging
+    happen in this process only, so the cache has one writer. Once the Groq cap is reached
+    the loop keeps downloading in seeded order (privacy-mode pass, results thrown away) and
+    stops judging; the row that hit the cap is discarded and retried first next time.
+    """
+    frozen = frozen_pins()
+    model = judge_model()
+    pins = check_pins(frozen, model)
+    order, rows = heldout()
+    done = {r["line"] for r in read_jsonl(RUN_ROWS)}
+    discards = read_jsonl(RUN_DISCARDS)
+    pending = [i for i in order if i not in done]
+    deadline = time.time() + args.hours * 3600
+    print(f"{stamp()} held-out: {len(done)}/{len(order)} rows done, {len(discards)} discards")
+    token = os.environ.get("COURTLISTENER_TOKEN", "").strip()
+    if not token or not os.environ.get("GROQ_API_KEY", "").strip():
+        print("COURTLISTENER_TOKEN and GROQ_API_KEY must be set.", file=sys.stderr)
+        return 1
+    nli = get_nli()
+    if nli is None:
+        print("NLI model not available (uv sync --extra nli).", file=sys.stderr)
+        return 1
+    config = LimitConfig.from_env()
+    budget = TimedBudget(config, 0, max_wait_s=3700.0)
+    cl = client(token, budget)
+    judge = m5.Judge(
+        m5.AnswerStore(),
+        model=model,
+        live=True,
+        cap=args.max_llm,
+        spacing_s=args.groq_spacing,
+        reserve=args.groq_reserve,
+    )
+    cache = open_cache()
+    memo: dict[int, str] = {}
+    bump: dict[int, int] = {}
+    stop, judging, rows_done, rows_downloaded = "", True, 0, 0
+    session_discards = 0
+    i = 0
+    try:
+        while i < len(pending) and time.time() < deadline:
+            line = pending[i]
+            d = m5.documents([rows[line]])[0]
+            need = (await plan_run([d], cache, LOOKUP_BATCH))["requests_needed"]
+            need += bump.get(line, 0)
+            if not judging and need == 0:
+                i += 1
+                continue
+            if need > 0:
+                try:
+                    room, usage, note = cl_room(token, args.reserve)
+                except Exception as exc:  # usage endpoint hiccup: wait, ask again
+                    room, usage, note = 0, {}, f"usage check failed: {type(exc).__name__}"
+                if room < need:
+                    print(f"{stamp()} row {i + 1}: needs <= {need}, room {room} ({note}); wait")
+                    await asyncio.sleep(args.poll_minutes * 60)
+                    continue
+                budget.sync_from_usage(usage.get("current_usage", []))
+                budget.cap = budget.used + room
+            if not judging:
+                # Download only: privacy mode, a stub NLI; nothing is decided or kept.
+                await run_checks(
+                    [d],
+                    cl=cl,
+                    cache=cache,
+                    depth="full",
+                    max_opinion_fetches=10_000,
+                    privacy_mode=True,
+                    nli=_NoDecisionNLI(),
+                )
+                rows_downloaded += 1
+                left = (await plan_run([d], cache, LOOKUP_BATCH))["requests_needed"]
+                if not (0 < left < need):  # done, or nothing more this pass can fetch
+                    i += 1
+                continue
+            ev0, w0, j0 = len(judge.events), budget.wait_s, judge.seconds
+            req0 = cl.requests_made
+            t = time.perf_counter()
+            (run,) = await run_checks(
+                [d], cl=cl, cache=cache, max_opinion_fetches=10_000, nli=nli, llm_complete=judge
+            )
+            wall = time.perf_counter() - t
+            status = m5.row_status(run, judge, ev0)
+            if status != "ok":
+                tries = 1 + sum(1 for x in discards if x["line"] == line)
+                append_jsonl(RUN_DISCARDS, {"line": line, "reason": status, "try": tries})
+                discards.append({"line": line, "reason": status})
+                session_discards += 1
+                groq_hit = "budget" in judge.events[ev0:]
+                if status == "retired":
+                    stop = judge.retired
+                    break
+                if status == "budget" and groq_hit:
+                    print(f"{stamp()} row {i + 1}: Groq cap reached; downloads only from here")
+                    judging = False
+                    continue  # same row: its opinions are cached, the next try judges it
+                if status == "budget":
+                    print(f"{stamp()} row {i + 1}: CourtListener room ran out; wait, retry row")
+                    bump[line] = bump.get(line, 0) + 3  # the plan was short for this row
+                    await asyncio.sleep(args.poll_minutes * 60)
+                    continue
+                if status == "provider_error" and tries < 3:
+                    print(f"{stamp()} row {i + 1}: provider error; wait, retry row")
+                    await asyncio.sleep(args.poll_minutes * 60)
+                    continue
+                # A third transient failure: keep the row as the product shows it (D30 item 3).
+            seconds = wall - (budget.wait_s - w0) - (judge.seconds - j0)
+            await write_row(
+                line,
+                rows[line],
+                d,
+                run,
+                cache,
+                memo,
+                pins,
+                status,
+                seconds,
+                cl.requests_made - req0,
+            )
+            rows_done += 1
+            i += 1
+    finally:
+        print(f"{stamp()} " + cl.stats_line())
+        await cl.aclose()
+        await cache.close()
+    total = len({r["line"] for r in read_jsonl(RUN_ROWS)})
+    print(
+        f"{stamp()} drip: {rows_done} rows judged, {session_discards} discarded, "
+        f"{rows_downloaded} more rows downloaded only; CL {cl.requests_made} requests, "
+        f"Groq {judge.calls} live calls ({judge.replayed} from the store); "
+        f"{total}/{len(order)} rows done"
+    )
+    if stop:
+        print("STOPPED: " + stop, file=sys.stderr)
+        return 3
+    return 0
+
+
 async def cmd_run(args: argparse.Namespace) -> int:
     frozen = frozen_pins()
     model = judge_model()
@@ -444,27 +645,18 @@ async def cmd_run(args: argparse.Namespace) -> int:
                 if stop:
                     break
                 # A third transient failure: keep the row as the product shows it (D30 item 3).
-            recs, missed = await m5.build_records(
-                line, rows[line], extract_document(d), run, cache, memo
-            )
-            append_jsonl(
-                RUN_ROWS,
-                {
-                    "line": line,
-                    "pins": pins,
-                    "status": status,
-                    "seconds": round(wall - (budget.wait_s - w0) - (judge.seconds - j0), 3),
-                    "requests": cl.requests_made - req0,
-                    "cases_loaded": run.opinion_requests + run.opinion_cache_hits,
-                    "stages": run.stages,
-                    "llm_calls": run.llm_calls,
-                    "llm_failures": run.llm_failures,
-                    "llm_downgrades": run.llm_downgrades,
-                    "tokens_in": run.llm_tokens_in,
-                    "tokens_out": run.llm_tokens_out,
-                    "records": recs,
-                    "not_extracted": missed,
-                },
+            seconds = wall - (budget.wait_s - w0) - (judge.seconds - j0)
+            await write_row(
+                line,
+                rows[line],
+                d,
+                run,
+                cache,
+                memo,
+                pins,
+                status,
+                seconds,
+                cl.requests_made - req0,
             )
     finally:
         print(cl.stats_line())
@@ -578,6 +770,13 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--groq-reserve", type=int, default=5)
     r.add_argument("--dry-run", action="store_true")
     r.add_argument("--offline", action="store_true")
+    dr = sub.add_parser("drip")
+    dr.add_argument("--reserve", type=int, default=10, help="CL day requests left untouched")
+    dr.add_argument("--max-llm", type=int, default=90)
+    dr.add_argument("--groq-spacing", type=float, default=20.0)
+    dr.add_argument("--groq-reserve", type=int, default=5)
+    dr.add_argument("--poll-minutes", type=float, default=10.0)
+    dr.add_argument("--hours", type=float, default=10.0, help="stop after this long")
     sub.add_parser("replay")
     sub.add_parser("collect")
     sub.add_parser("freeze")
@@ -588,6 +787,7 @@ def main(argv: list[str] | None = None) -> int:
         "tune": cmd_tune,
         "prefetch": cmd_prefetch,
         "run": cmd_run,
+        "drip": cmd_drip,
         "replay": cmd_replay,
         "collect": cmd_collect,
         "freeze": cmd_freeze,
