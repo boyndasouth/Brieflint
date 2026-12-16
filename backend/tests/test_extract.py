@@ -229,3 +229,16 @@ def test_p3_does_not_reach_into_the_previous_sentence():
 def test_p6_no_year_without_the_cites_own_parenthetical():
     (c,) = _extract("Brewer v. Smith, 332 F. App'x 296, 310 n.9 (6th Cir. stating that).")
     assert c.year is None
+
+
+def test_eyecite_overlap_warning_drops_citation_text(caplog: pytest.LogCaptureFixture) -> None:
+    import logging
+
+    import brieflint.extract  # noqa: F401  (installs the filter)
+
+    with caplog.at_level(logging.WARNING, logger="eyecite.helpers"):
+        logging.getLogger("eyecite.helpers").warning(
+            "Unknown overlap case. Last cite: %s. Current: %s", "Secret v. Brief", "1 U.S. 1"
+        )
+    assert "Secret" not in caplog.text
+    assert "citation text omitted" in caplog.text

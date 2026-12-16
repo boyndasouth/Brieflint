@@ -21,6 +21,16 @@ from dotenv import load_dotenv
 URL = "https://www.courtlistener.com/api/rest/v4/api-usage/"
 
 
+def fetch_usage(token: str) -> dict:
+    """GET /api-usage/ (its own "api_usage" throttle, not the "user" quota). Raises on non-200."""
+    resp = httpx.get(URL, headers={"Authorization": f"Token {token}"}, timeout=30)
+    if resp.status_code != 200:
+        retry = resp.headers.get("Retry-After")
+        extra = f" (Retry-After: {retry})" if retry else ""
+        raise RuntimeError(f"api-usage: HTTP {resp.status_code}{extra}: {resp.text[:300]}")
+    return resp.json()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--json", action="store_true", help="print the raw JSON response")
@@ -34,13 +44,11 @@ def main() -> int:
         print("COURTLISTENER_TOKEN is not set (.env in repo root or backend/).", file=sys.stderr)
         return 1
 
-    resp = httpx.get(URL, headers={"Authorization": f"Token {token}"}, timeout=30)
-    if resp.status_code != 200:
-        print(f"HTTP {resp.status_code}: {resp.text[:500]}", file=sys.stderr)
-        if "Retry-After" in resp.headers:
-            print(f"Retry-After: {resp.headers['Retry-After']}", file=sys.stderr)
+    try:
+        data = fetch_usage(token)
+    except (RuntimeError, httpx.HTTPError) as exc:
+        print(exc, file=sys.stderr)
         return 1
-    data = resp.json()
     if args.json:
         print(json.dumps(data, indent=2))
         return 0

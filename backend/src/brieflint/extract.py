@@ -34,6 +34,20 @@ PARAGRAPH_SEPARATOR = "\n\n"
 log = logging.getLogger(__name__)
 
 
+class _DropCitationText(logging.Filter):
+    """eyecite's "Unknown overlap case" warning puts both citations (brief text) in its args.
+    Keep the event, drop the text: we never log document text (CLAUDE.md)."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if str(record.msg).startswith("Unknown overlap case"):
+            record.msg = "eyecite: unknown overlap case (citation text omitted)"
+            record.args = ()
+        return True
+
+
+logging.getLogger("eyecite.helpers").addFilter(_DropCitationText())
+
+
 @dataclass(frozen=True)
 class EditionRange:
     """A reporter edition's publication dates (reporters-db); end None = still publishing."""

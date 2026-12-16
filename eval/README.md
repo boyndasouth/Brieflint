@@ -99,6 +99,18 @@ Clean-quote alarms, one by one (D7-style guard):
 
 **v2 has 0 false alarms on clean quotes.** The 4 warnings are real differences in the source briefs. These rows are labelled clean in LePhantomCite, which labels hallucinated quotes, not small slips like these.
 
+## M4 diagnostics: proposition checking (C4) live sample
+
+- `m4_c4_sample_plan.py` (offline): picks 18 rows with a misattributed cite that C4 can check, and 10 clean rows. Seeds are 20261217 and 20261218. Output: `reports/m4_c4_sample_plan.json`.
+- `m4_c4_sample_run.py` (live, with hard caps on CourtListener requests and Groq calls; no Gemini). It runs a **preflight** before any request:
+  - From the cache, it works out what the run still needs: new lookups, uncached opinions and the most Groq calls it could make.
+  - It reads the "user" quota from the API Usage endpoint, which doesn't count against that quota, and refuses to start unless the day window covers the requests and the hour window covers the first hour's share.
+  - `--dry-run` prints the plan and the quota check, then stops. `--offline` makes no CourtListener or Groq call.
+  - Only requests actually sent count against the cap.
+  - Groq reports requests left today only on a completion, so the run reads that figure from each judge response. It stops calling Groq if the figure falls below what the run may still need.
+- Report: catches one by one, with each row counted once even when it cites the case twice. Also flags on clean cites, with their key terms; shares by stage; calls and tokens; and why cites had no case to check. That last part is C1 coverage, not C4.
+- 2026-12-16: a first run started while the day quota was almost used up (122/125). It ended with 48 of 56 cites at "checking limit reached". It is **not a measurement**. Its lookups and the 3 opinions it fetched stay in the cache.
+
 ## Dataset notes: labelling errors we found
 
 These citations are labelled clean in LePhantomCite, but they are mistakes in the source brief. Brieflint flags them correctly, so they are **not** counted as false positives (`KNOWN_LABEL_ERRORS` in `m1_clean_breakdown.py`). They should be reported to the dataset authors, as their README asks.
