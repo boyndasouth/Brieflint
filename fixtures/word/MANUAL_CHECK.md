@@ -71,6 +71,8 @@ The pane's wording differs from the CLI's in only three places:
 
 **Result (M3 close-out, 2026-12-15): all pass in Word desktop and Word on the web** (manual run by the project owner).
 
+**M4 close-out (2026-12-16):** the full check (with propositions) on fixture 3 in Word was reported successful by the project owner.
+
 ## Report back
 For each host:
 - the Host line;

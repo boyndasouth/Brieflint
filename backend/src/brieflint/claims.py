@@ -21,7 +21,12 @@ D27: a parenthetical is a claim only if it states a proposition: a quotation, a 
 PROPOSITION_VERBS (with or without "that"), or any "-ing that" lead-in. Any other lead verb names
 a topic or a disposition ("contrasting the two …", "affirming summary judgment …"): no claim,
 and C4 reads "Couldn't tell what statement this citation supports." Unless a proposition verb
-follows later ("(reversing X and holding that Y)"): then Y is the claim.
+follows later ("(reversing X and holding that Y)"): then Y is the claim. D27 amendment: a
+DISPOSITION_VERBS lead verb followed by a REASON_CONNECTORS word ("(denying certification where
+…)") is a claim, the whole parenthetical with its verb.
+D28: a docket number ("(91-1003)", "No. 91-1003") is part of a case name, and text before a cite
+that is a signal plus a case name eyecite cut short ("See United States v. Jerome Susskind
+(91-1003) James Rumler …") is a citation sentence, with the leading signal.
 Signals (D21): plain (none, e.g., See, See also, Accord), weak (Cf., See generally, Compare) cap
 C4 at a warning, contrary (But see, But cf., Contra) means C4 doesn't run. In a string cite a
 signal carries over to the following cites until another signal replaces it (Bluebook R. 1.2).
@@ -84,11 +89,35 @@ TOPIC_VERBS = frozenset(
         "sustaining", "overruling", "certifying", "examining", "evaluating", "requiring",
         "standing", "preterminating", "invalidating", "adopting", "ordering", "affording",
         "answering", "reassigning", "using", "overturning", "skipping", "reaffirming", "making",
-        "criticizing", "endorsing", "asking", "excluding", "approving",
+        "criticizing", "endorsing", "asking", "excluding", "approving", "reinstating",
+        "modifying", "setting",
     }
 )  # fmt: skip
-# A word that can be part of a case name eyecite cut short ("Star Mark Mgmt.,", "Cooter &").
-_NAME_TOKEN = re.compile(r"^(?:[A-Z][\w.'’&-]*,?|&|of|the|and|ex|rel\.|v\.)$")
+# D27 amendment: a disposition verb (what the court did) is a claim when a reason or condition
+# follows: "(denying certification where there was no evidence …)". The claim is the whole
+# parenthetical, verb included. Pure topic verbs (contrasting, discussing, …) stay no claim.
+DISPOSITION_VERBS = frozenset(
+    {
+        "affirming", "reversing", "denying", "granting", "vacating", "rejecting", "upholding",
+        "dismissing", "refusing", "declining", "remanding", "striking", "sustaining",
+        "overruling", "overturning", "invalidating", "reinstating", "modifying", "setting",
+        "enforcing", "awarding", "excluding", "ordering",
+    }
+)  # fmt: skip
+REASON_CONNECTORS = (
+    "where", "because", "when", "since", "on the ground that", "on the grounds that",
+    "finding", "holding", "concluding",
+)  # fmt: skip
+_REASON = re.compile(
+    r"\b(?:" + "|".join(re.escape(w).replace(r"\ ", r"\s+") for w in REASON_CONNECTORS) + r")\b"
+)
+# A word that can be part of a case name eyecite cut short ("Star Mark Mgmt.,", "Cooter &"),
+# including a docket number in it ("Susskind (91-1003)", "No. 91-1003", D28).
+_NAME_TOKEN = re.compile(r"^(?:[A-Z][\w.'’&-]*,?|&|of|the|and|ex|rel\.|v\.|\(\d+-\d+\),?)$")
+_DOCKET = re.compile(r"^\d+-\d+,?$")  # a name word only after "No." / "Nos." (not "374-75")
+# D28: a lead that starts with a signal and names a case ("See United States v. Jerome Susskind
+# (91-1003) James Rumler …") is a citation sentence whose case name eyecite cut short.
+_SIGNAL_LED_NAME = re.compile(r"^\s*(?:" + _SIGNAL_WORDS + r")\s*,?\s+\S.*\sv\.\s", re.I | re.S)
 _TRAILING_JUNK = re.compile(r"[\s,;:(]+$")
 _TRAILING_LINK = re.compile(r"\s+(?:in|by|under|from|with|per)$", re.I)
 # Text after a cite that starts a new sentence (rule 5): closing marks, an optional footnote
@@ -142,7 +171,11 @@ def _cite_end(text: str, c: ExtractedCitation) -> int:
 def _trim_name_tail(s: str) -> str:
     """Drop case-name words eyecite left before its name start, stopping at a signal."""
     words = s.rstrip().split(" ")
-    while words and _NAME_TOKEN.match(words[-1]) and not _SIGNAL_AT_START.match(words[-1]):
+    while words:
+        if _DOCKET.match(words[-1]) and len(words) > 1 and words[-2] in ("No.", "Nos."):
+            words.pop()
+        elif not _NAME_TOKEN.match(words[-1]) or _SIGNAL_AT_START.match(words[-1]):
+            break
         words.pop()
     return " ".join(words)
 
@@ -183,6 +216,9 @@ def _explanatory(text: str, c: ExtractedCitation) -> tuple[str, bool] | None:
                 later = _LATER_PROPOSITION.search(chunk, m.end())
                 if later and later.group("verb") in PROPOSITION_VERBS:
                     return chunk[later.end() : -1].strip(), True
+                # D27 amendment: a disposition with its reason is the claim, verb included.
+                if verb in DISPOSITION_VERBS and _REASON.search(chunk, m.end()):
+                    return chunk[1:-1].strip(), True
             return chunk[m.end() : -1].strip(), states
     return None
 
@@ -229,7 +265,12 @@ def extract_claims(text: str, cites: list[ExtractedCitation]) -> dict[str, Claim
         leads: list[str] = []
         for c in group:
             segment = text[pos : _name_start(text, c)]
-            lead, own = _strip_signal(_trim_name_tail(segment))
+            trimmed = _trim_name_tail(segment)
+            if _SIGNAL_LED_NAME.match(trimmed):
+                # D28: a signal and a case name eyecite cut short; no claim text in it.
+                lead, own = "", _SIGNAL_AT_START.match(trimmed).group("s").strip().rstrip(",")
+            else:
+                lead, own = _strip_signal(trimmed)
             if own:
                 carried = own
             signals.append(carried)
@@ -294,7 +335,7 @@ def _previous_sentence(text: str, s_start: int, cites: list[ExtractedCitation]) 
             if (inside)
             else sentence
         )
-        if inside and not re.sub(r"[\s;,.]+", "", lead):
+        if inside and (not re.sub(r"[\s;,.]+", "", lead) or _SIGNAL_LED_NAME.match(lead)):
             # A citation sentence too. Text after its last cite (rule 5) is the claim; else keep
             # going back.
             raw = text[_cite_end(text, inside[-1]) : end]

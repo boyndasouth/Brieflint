@@ -195,6 +195,25 @@ Not changed here, as instructed: D22 thresholds and the judge prompt (M5, on the
 
 135 S.Ct. 346 moved from warning to **supports**. Fixtures 1–3: claims and verdicts unchanged (`m4_fixture_run.py`).
 
+**Second replay, at M4 close (D27 amendment, D28).** Report: `reports/m4_c4_sample_replay.json` (replaces the first replay's).
+- Cost: 0 CourtListener requests and **1 Groq call** (cap 10). 13 prompts were answered from the answer cache. 23 claims weren't re-judged and keep the live run's outcome, as before.
+- Only two sample claims change:
+  - **667 F.3d 555** (line 305, clean): "(affirming the defendant's sentence because …)" is a claim again under the D27 amendment. NLI decided it (supports, evidence verified), so no judge call.
+  - **4 F.3d 1400** (line 736, misattributed): D28 makes the claim "The Supreme Court held that a defendant's silence after being read his Miranda rights cannot be used to impeach his testimony at trial." Re-judged: not addressed, "None of the provided passages discuss Miranda warnings, a defendant's silence, or the use of that silence for impeachment". Result: **warning**. The claim has no key term ("Miranda rights" isn't on the list; "miranda warning" is), so D22's not-addressed rule can't make it a problem.
+- On aux_train as a whole: the D27 amendment brings back 43 of 134 dropped parentheticals, none of them a bare topic. D28 changes 11 claims, all of which were cut-off case names before (DECISIONS D27, D28).
+
+| | First replay | Second replay |
+|---|---|---|
+| clean: problem | 0 | 0 |
+| clean: warning | 6 | 6 |
+| clean: supports | 33 | **34** (667 F.3d 555) |
+| clean: unknown, no claim | 3 | 2 |
+| clean: unknown, evidence not verifiable | 3 | 3 |
+| misattributed rows caught | 12 / 18 | **13 / 18** (4 F.3d 1400) |
+| misattributed: supports (missed) | 2 | 1 (305 F. Supp. 1364, plausibly dataset noise) |
+
+Fixtures 1–3: claims and verdicts unchanged (`m4_fixture_run.py`, only its timings differ). D22 is unchanged. Whether 1 key term with 0 hits should be enough for a problem is an open question for M5 (DECISIONS D22).
+
 ## Dataset notes: labelling errors we found
 
 These citations are labelled clean in LePhantomCite, but they are mistakes in the source brief. Brieflint flags them correctly, so they are **not** counted as false positives (`KNOWN_LABEL_ERRORS` in `m1_clean_breakdown.py`). They should be reported to the dataset authors, as their README asks.

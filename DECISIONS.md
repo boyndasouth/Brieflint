@@ -503,6 +503,7 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
      - Its clean-cite false-alarm rate is measured in the item-10 sample before it is final. Until then it is on, behind `C4_NOT_ADDRESSED_PROBLEM` (default on), so it can be turned off without a code change.
   3. **Fixture 3 (Fishoff).** For `problem`, either the LLM labels the claim "contradicts" and quotes a verified passage, or the not-addressed rule fires. If neither, the exit check fails, reported as such. The fixture is not tuned to pass.
   4. **Unknown and the verdict.** `unknown` from uncertainty, a failed evidence check or the checking limit makes the cite `unverifiable` (SPEC §5/§8: "verified" needs every check that ran to pass with verified evidence). D21's contrary-authority and background not-addressed `unknown`s don't affect the verdict.
+- **Open question for M5:** should 1 key term with 0 hits be enough for `problem`? In the item-10 sample, four misattributed cites (102 F.2d 147, 298 F.3d 307, 324 F. Supp. 223, 91 F. Supp. 129) stayed warnings only because their claims had 1 key term, below `MIN_KEY_TERMS` = 2. Decide it on M5's split by the clean-cite false-alarm rate. Unchanged until then.
 - **Status:** Approved (2026-12-15)
 
 ## D23: Passages and retrieval
@@ -592,14 +593,33 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   - **140 are dropped.** By my reading, **about 33 are bare topics or junk** (for example "the death knell doctrine", "case from Hughes, J.", "STANDARD OF REVIEW …"). **About 107 look like real claims:** dispositions that carry their reason, such as "denying certification where there was no evidence that receipts existed" or "affirming the defendant's sentence because the record showed …".
   - Fixtures 1–3: claims unchanged.
   - Item-10 sample: two clean cites change. 174 F.3d 498 goes from warning to unknown (the intended change). 667 F.3d 555, "(affirming the defendant's sentence because …)", goes from supports to unknown (a lost check).
-- **Proposed amendment (Open):** treat a disposition verb (affirming, reversing, denying, granting, rejecting, upholding, vacating, dismissing, refusing, declining) as a claim when the parenthetical gives its reason or condition ("where", "because", "absent", "on the grounds that", …). The claim would be the whole parenthetical, verb included ("denying certification where …"). Pure topic verbs (contrasting, discussing, collecting, describing, examining, defining) would stay unchecked. This would restore most of the ~107 and still drop row 241. It needs your call, and ideally M5's split, before it changes.
-- **Status:** Approved (2026-12-16); the amendment above is Open.
+- **Amendment (approved 2026-12-16, at M4 close): a disposition with its reason is a claim** (`claims.DISPOSITION_VERBS`, `claims.REASON_CONNECTORS`, fixed lists, tested in `test_claims.py`).
+  - A parenthetical whose lead verb is a disposition verb (affirming, reversing, denying, granting, vacating, rejecting, upholding, dismissing, refusing, declining, remanding, striking, sustaining, overruling, overturning, invalidating, reinstating, modifying, setting, enforcing, awarding, excluding, ordering) is a claim when one of these connectors follows it as a whole word: "where", "because", "when", "since", "on the ground(s) that", "finding", "holding", "concluding".
+  - The claim is the whole parenthetical, verb included ("denying certification where there was no evidence that receipts existed").
+  - Pure topic verbs (contrasting, discussing, collecting, describing, examining, defining, …) stay no claim, with or without a connector. A disposition with no listed connector ("affirming summary judgment for the defendant") stays no claim.
+  - Item 3 above comes first: "(reversing X and holding that Y)" still checks Y.
+  - **Measured on the same aux_train parentheticals** (475 claims before D27). 134 of D27's 140 drops are still parenthetical drops; the other 6 are now `Id.`s of the record (D20 item 7).
+    - **43 come back.** All 43 are dispositions with their reason. None is a bare topic.
+    - **91 are still dropped.** Re-read with their lead verbs visible, 48 are bare topics or bare dispositions ("(collecting Fifth Circuit and Supreme Court authority)", "(affirming summary judgment in favor of the defendant-appellee)", "(reassigning case from Hughes, J.)"). **43 still look like real claims**, mostly a reason the connector list doesn't name, or a verb outside the disposition list:
+      - "absent", "as", "even though", "notwithstanding", "based on", "in light of": "(denying standing … absent a showing that the subsidiary is the alter ego …)", "(invalidating 924(c)(3)(B) as unconstitutionally vague)", "(refusing to overturn indictment even though government presented forged documents)";
+      - verbs not in the list, with a connector: "(permitting intervention where …)", "(distinguishing Childs because …)", "(construing the complaint liberally because …)";
+      - a rule stated with "requiring …" or "rejecting …": "(requiring movant to show actual disclosure …)", "(rejecting the death knell doctrine)".
+    - My earlier split (about 107 real, about 33 junk) was read from text with the verb already removed. With the verbs visible, I count bare dispositions such as "affirming summary judgment" as no claim, which moves about 15 into the junk group. **No junk parenthetical passes under the amendment.**
+    - Fixtures 1–3: claims unchanged. Item-10 sample: 667 F.3d 555 is checked again (NLI: supports, evidence verified).
+  - Widening the lists (more connectors, `permitting`/`allowing`/`distinguishing`) waits for M5, measured on the split, not tuned on aux_train.
+- **Status:** Approved (2026-12-16), amendment included.
 
-## D28: A sentence that starts with a signal is a citation sentence (amends D20 items 2–3)
+## D28: Docket numbers in a case name; a sentence that starts with a signal and a case name is a citation sentence (amends D20 items 2–3)
 
 - **Context:** M4 item-10 sample row 736 (misattributed), "… cannot be used to impeach his testimony at trial. See United States v. Jerome Susskind (91-1003) James Rumler (91-1004) and Scott Nickerson (91-1005) 4 F.3d 1400 (1993)."
   - The docket numbers stop eyecite's case name at "(91-1003)", so the text before the name ("See United States v. Jerome Susskind (91-1003)") became the claim.
   - The judge then said "supports" because the opinion cites *United States v. Susskind*. That counts as a miss, but it comes from Brieflint's claim extraction, not from the dataset or the judge.
-- **Proposed decision:** if the text before a cite starts with a signal and contains " v. ", the sentence is a citation sentence (D20 item 2), so the claim is the previous sentence. Report how many aux_train claims change before adopting.
-- **Status:** Open
-
+- **Decision** (`claims._NAME_TOKEN`, `claims._DOCKET`, `claims._SIGNAL_LED_NAME`, tested in `test_claims.py`):
+  1. **A docket number is part of a case name** when the words before a cite are trimmed back to the name: "(91-1003)" in parentheses, and "No." / "Nos." followed by "91-1003". A bare number range ("374-75", a pin cite) is not a name word.
+  2. **A signal and then a case name is a citation sentence.** If the text before a cite, after trimming, starts with a signal and contains " v. ", it is the signal plus a case name eyecite cut short: there is no claim in it. The signal is the one at the start ("Cf. O’Bryan v. Holy See" is weak, not "See"), and the claim is the previous sentence (D20 item 2). The same test applies when D20 looks back past earlier citation sentences.
+- **Measured** (all aux_train and the fixtures): **11 claims change.** In all 11 the old claim was a cut-off case name.
+  - 10 are now the sentence the cite supports. One example: 4 F.3d 1400 now checks "The Supreme Court held that a defendant's silence after being read his Miranda rights cannot be used to impeach his testimony at trial."
+  - 1 is now a heading: aux_train line 875, "The primary legal holding".
+  - Fixtures 1–3: claims unchanged.
+  - Item-10 sample: only row 736 changes. Re-judged: not addressed ("None of the provided passages discuss Miranda warnings, a defendant's silence, or the use of that silence for impeachment"), so it becomes a **warning**: the misattribution is caught.
+- **Status:** Approved (2026-12-16)

@@ -1,7 +1,7 @@
 {
  "courtlistener_requests": 0,
- "groq_calls": 11,
- "answers_replayed": 3,
+ "groq_calls": 1,
+ "answers_replayed": 13,
  "judge_not_rerun": 23,
  "selected_but_over_cap": 0,
  "downgrades": {
@@ -10,6 +10,26 @@
   "ellipsis_short": 1
  },
  "changed": [
+  {
+   "sample": "misattributed",
+   "line": 736,
+   "cite": "4 F.3d 1400",
+   "label": "misattributed",
+   "before": "supports",
+   "after": "warning",
+   "carried": false,
+   "stage": "llm",
+   "judge_label": "not_addressed",
+   "key_terms": [],
+   "evidence_verified": false,
+   "rejudged_live": true,
+   "judge": {
+    "label": "not_addressed",
+    "passage_id": "none",
+    "evidence_quote": "",
+    "rationale": "None of the provided passages discuss Miranda warnings, a defendant's silence, or the use of that silence for impeachment, so the opinion does not address the statement."
+   }
+  },
   {
    "sample": "misattributed",
    "line": 8,
@@ -22,28 +42,13 @@
    "judge_label": "",
    "key_terms": [],
    "evidence_verified": false,
-   "rejudged_live": true,
+   "rejudged_live": false,
    "judge": {
     "label": "supports",
     "passage_id": "P1",
     "evidence_quote": "In the absence of knowledge or warning of danger, ... is not required to be on the lookout for it.",
     "rationale": "P1 explicitly states that when an invitee lacks knowledge or warning of a danger, the invitee is not required to be on the lookout, which directly supports the statement."
    }
-  },
-  {
-   "sample": "clean",
-   "line": 305,
-   "cite": "667 F.3d 555",
-   "label": "clean",
-   "before": "supports",
-   "after": "unknown: Couldn't tell what statement this citation supports; proposition not checked.",
-   "carried": false,
-   "stage": "deterministic",
-   "judge_label": "",
-   "key_terms": [],
-   "evidence_verified": false,
-   "rejudged_live": false,
-   "judge": {}
   },
   {
    "sample": "clean",
@@ -57,7 +62,7 @@
    "judge_label": "supports",
    "key_terms": [],
    "evidence_verified": true,
-   "rejudged_live": true,
+   "rejudged_live": false,
    "judge": {
     "label": "supports",
     "passage_id": "P2",
@@ -107,7 +112,7 @@
    "judge_label": "supports",
    "key_terms": [],
    "evidence_verified": true,
-   "rejudged_live": true,
+   "rejudged_live": false,
    "judge": {
     "label": "supports",
     "passage_id": "P1",
@@ -213,18 +218,18 @@
    "cite": "4 F.3d 1400",
    "label": "misattributed",
    "before": "supports",
-   "after": "supports",
+   "after": "warning",
    "carried": false,
    "stage": "llm",
-   "judge_label": "supports",
+   "judge_label": "not_addressed",
    "key_terms": [],
-   "evidence_verified": true,
+   "evidence_verified": false,
    "rejudged_live": true,
    "judge": {
-    "label": "supports",
-    "passage_id": "P4",
-    "evidence_quote": "United States v. Susskind, 965 F.2d 80 (6th Cir.1992).",
-    "rationale": "The opinion explicitly cites United States v. Susskind, confirming the case’s existence and relevance to the parties mentioned, so the citation is supported."
+    "label": "not_addressed",
+    "passage_id": "none",
+    "evidence_quote": "",
+    "rationale": "None of the provided passages discuss Miranda warnings, a defendant's silence, or the use of that silence for impeachment, so the opinion does not address the statement."
    }
   },
   {
@@ -299,7 +304,7 @@
    "judge_label": "supports",
    "key_terms": [],
    "evidence_verified": true,
-   "rejudged_live": true,
+   "rejudged_live": false,
    "judge": {
     "label": "supports",
     "passage_id": "P5",
@@ -349,7 +354,7 @@
    "judge_label": "contradicts",
    "key_terms": [],
    "evidence_verified": true,
-   "rejudged_live": true,
+   "rejudged_live": false,
    "judge": {
     "label": "contradicts",
     "passage_id": "P1",
@@ -369,7 +374,7 @@
    "judge_label": "contradicts",
    "key_terms": [],
    "evidence_verified": true,
-   "rejudged_live": true,
+   "rejudged_live": false,
    "judge": {
     "label": "contradicts",
     "passage_id": "P1",
@@ -389,7 +394,7 @@
    "judge_label": "not_addressed",
    "key_terms": [],
    "evidence_verified": false,
-   "rejudged_live": true,
+   "rejudged_live": false,
    "judge": {
     "label": "not_addressed",
     "passage_id": "none",
@@ -409,7 +414,7 @@
    "judge_label": "not_addressed",
    "key_terms": [],
    "evidence_verified": false,
-   "rejudged_live": true,
+   "rejudged_live": false,
    "judge": {
     "label": "not_addressed",
     "passage_id": "none",
@@ -459,7 +464,7 @@
    "judge_label": "",
    "key_terms": [],
    "evidence_verified": false,
-   "rejudged_live": true,
+   "rejudged_live": false,
    "judge": {
     "label": "supports",
     "passage_id": "P1",
@@ -479,7 +484,7 @@
    "judge_label": "",
    "key_terms": [],
    "evidence_verified": false,
-   "rejudged_live": true,
+   "rejudged_live": false,
    "judge": {
     "label": "supports",
     "passage_id": "P1",
@@ -733,12 +738,12 @@
    "cite": "667 F.3d 555",
    "label": "clean",
    "before": "supports",
-   "after": "unknown: Couldn't tell what statement this citation supports; proposition not checked.",
+   "after": "supports",
    "carried": false,
-   "stage": "deterministic",
-   "judge_label": "",
+   "stage": "nli",
+   "judge_label": "supports",
    "key_terms": [],
-   "evidence_verified": false,
+   "evidence_verified": true,
    "rejudged_live": false,
    "judge": {}
   },
@@ -754,7 +759,7 @@
    "judge_label": "",
    "key_terms": [],
    "evidence_verified": false,
-   "rejudged_live": true,
+   "rejudged_live": false,
    "judge": {
     "label": "supports",
     "passage_id": "P1",
@@ -849,7 +854,7 @@
    "judge_label": "supports",
    "key_terms": [],
    "evidence_verified": true,
-   "rejudged_live": true,
+   "rejudged_live": false,
    "judge": {
     "label": "supports",
     "passage_id": "P2",
@@ -1064,7 +1069,7 @@
    "judge_label": "supports",
    "key_terms": [],
    "evidence_verified": true,
-   "rejudged_live": true,
+   "rejudged_live": false,
    "judge": {
     "label": "supports",
     "passage_id": "P1",
@@ -1318,7 +1323,7 @@
     }
    ],
    "evidence_verified": false,
-   "rejudged_live": true,
+   "rejudged_live": false,
    "judge": {
     "label": "not_addressed",
     "passage_id": "none",
@@ -1403,7 +1408,7 @@
     }
    ],
    "evidence_verified": false,
-   "rejudged_live": true,
+   "rejudged_live": false,
    "judge": {
     "label": "not_addressed",
     "passage_id": "none",
@@ -1513,7 +1518,7 @@
    "judge_label": "",
    "key_terms": [],
    "evidence_verified": false,
-   "rejudged_live": true,
+   "rejudged_live": false,
    "judge": {
     "label": "supports",
     "passage_id": "P3",
