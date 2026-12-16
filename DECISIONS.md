@@ -727,5 +727,5 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   1. Every held-out record also pins the NLI model and its revision (the locally cached `main` snapshot, loaded with `HF_HUB_OFFLINE=1`, so the Hub is never asked for a newer one), the `uv.lock` hash, and the eyecite and reporters-db versions. The harness refuses to run or resume on any mismatch.
   2. The freeze commit is pushed, and the held-out run starts only once CI is green on it.
   3. Quota left over on the freeze day may be used only in seeded order, with `--max-requests 0`: the run stops at the first row that needs a CourtListener request, and never skips ahead to a later row that is cached.
-- **Freeze commit:** recorded below after the push.
+- **Freeze commit:** `ebe87e3` (pushed 2026-12-16; CI green on that commit: backend and add-in jobs passed). The held-out run uses the rule code and pins stored in `eval/reports/m5_frozen.json` at this commit.
 - **Status:** Approved (2026-12-16), with the conditions above.
