@@ -61,6 +61,8 @@ def setup_env() -> None:
     load_dotenv(m5.ROOT / "backend" / ".env", override=False)
     os.environ["GEMINI_FALLBACK"] = "false"  # not approved for eval runs (D25)
     os.environ["GEMINI_API_KEY"] = ""
+    # D33: load the NLI model only from the local cache, at the pinned revision (no Hub check).
+    os.environ["HF_HUB_OFFLINE"] = "1"
     logging.getLogger("eyecite.helpers").setLevel(logging.ERROR)
 
 
@@ -353,7 +355,7 @@ def frozen_pins() -> dict:
 
 
 def check_pins(frozen: dict, model: str) -> dict:
-    now = {"rules_tree": m5.rules_tree(), **m5.judge_pins(model)}
+    now = {"rules_tree": m5.rules_tree(), **m5.judge_pins(model), **m5.env_pins()}
     diff = {k: (frozen.get(k), v) for k, v in now.items() if frozen.get(k) != v}
     if diff:
         raise SystemExit(f"Refusing: pinned values differ from the freeze (D29 item 4): {diff}")
@@ -388,7 +390,9 @@ async def cmd_run(args: argparse.Namespace) -> int:
     ok, usage = preflight_usage(token, min(pre["requests_needed"], args.max_requests), config)
     if args.dry_run:
         return 0
-    if not ok and pre["requests_needed"] > 0:
+    if args.max_requests == 0:
+        print("--max-requests 0: cached rows only; stops at the first row that needs a request.")
+    elif not ok and pre["requests_needed"] > 0:
         print("Refusing to start: not enough CourtListener quota.", file=sys.stderr)
         return 2
     nli = get_nli()
@@ -447,7 +451,7 @@ async def cmd_run(args: argparse.Namespace) -> int:
                 RUN_ROWS,
                 {
                     "line": line,
-                    **pins,
+                    "pins": pins,
                     "status": status,
                     "seconds": round(wall - (budget.wait_s - w0) - (judge.seconds - j0), 3),
                     "requests": cl.requests_made - req0,
@@ -503,6 +507,28 @@ async def cmd_replay(args: argparse.Namespace) -> int:
     return 0
 
 
+async def cmd_freeze(_: argparse.Namespace) -> int:
+    """Write eval/reports/m5_frozen.json from the committed rule code (D29 item 4, D33)."""
+    if m5.FROZEN.exists():
+        raise SystemExit("Already frozen: eval/reports/m5_frozen.json exists (D29 item 5).")
+    pins = {"rules_tree": m5.rules_tree(), **m5.judge_pins(judge_model()), **m5.env_pins()}
+    if not pins["nli_revision"]:
+        raise SystemExit("NLI model not in the local cache: can't pin its revision.")
+    write_json(
+        m5.FROZEN,
+        {
+            "decision": "D33",
+            **pins,
+            "suspected_label_errors": [],
+            "label_error_rule": "D33: wrong case at the cite (lookup), the brief's own quotation "
+            "differs from a clean opinion passage, or the dataset's correction log; never a C4 "
+            "flag or a Brieflint error. Secondary rate only.",
+        },
+    )
+    print(json.dumps(pins, indent=1))
+    return 0
+
+
 def cmd_collect(_: argparse.Namespace) -> int:
     """Offline: copy the held-out records (no text) into eval/reports/ for report.py."""
     rows = read_jsonl(RUN_ROWS)
@@ -554,6 +580,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--offline", action="store_true")
     sub.add_parser("replay")
     sub.add_parser("collect")
+    sub.add_parser("freeze")
     args = ap.parse_args(argv)
     setup_env()
     fn = {
@@ -563,6 +590,7 @@ def main(argv: list[str] | None = None) -> int:
         "run": cmd_run,
         "replay": cmd_replay,
         "collect": cmd_collect,
+        "freeze": cmd_freeze,
     }[args.cmd]
     return asyncio.run(fn(args))
 

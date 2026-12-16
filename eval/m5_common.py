@@ -174,6 +174,36 @@ def judge_pins(model: str) -> dict[str, Any]:
     return {"groq_model": model, "temperature": 0, "prompt_hash": prompt_hash()}
 
 
+def nli_revision(name: str) -> str:
+    """Commit hash of the locally cached `main` snapshot of the NLI model ("" if not cached)."""
+    from huggingface_hub import scan_cache_dir
+
+    for repo in scan_cache_dir().repos:
+        if repo.repo_id == name:
+            for rev in repo.revisions:
+                if "main" in rev.refs:
+                    return rev.commit_hash
+    return ""
+
+
+def env_pins() -> dict[str, Any]:
+    """D33 condition 1: NLI model and revision, uv.lock hash, eyecite and reporters-db."""
+    import os
+    from importlib.metadata import version
+
+    from brieflint.nli import DEFAULT_MODEL
+
+    name = os.environ.get("BRIEFLINT_NLI_MODEL", "").strip() or DEFAULT_MODEL
+    lock = (ROOT / "backend" / "uv.lock").read_bytes().replace(b"\r\n", b"\n")
+    return {
+        "nli_model": name,
+        "nli_revision": nli_revision(name),
+        "uv_lock_sha256": hashlib.sha256(lock).hexdigest()[:16],
+        "eyecite": version("eyecite"),
+        "reporters_db": version("reporters-db"),
+    }
+
+
 # --- judge answers ---------------------------------------------------------------------------
 
 

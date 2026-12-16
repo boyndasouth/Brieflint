@@ -73,6 +73,12 @@ The pane's wording differs from the CLI's in only three places:
 
 **M4 close-out (2026-12-16):** the full check (with propositions) on fixture 3 in Word was reported successful by the project owner.
 
+## 9. Notes on flagged citations (D35, check at M6)
+D35 shows a check that couldn't run on a cite that is already a problem or warning as a note, for example "Proposition couldn't be checked: …". To find a cite that has one, look for a `Note:` line under it in `uv run brieflint check <file>`.
+- [ ] Desktop: the note appears under the reason line, in muted text, and the cite keeps its Problem or Warning chip (not "Couldn't check").
+- [ ] Web: the same note renders the same way.
+- [ ] A cite with no finding at all still shows "Couldn't check: …" and no note.
+
 ## Report back
 For each host:
 - the Host line;

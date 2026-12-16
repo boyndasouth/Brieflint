@@ -723,4 +723,9 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   - **Never listed:** a C4 flag, because whether an opinion supports a proposition is the judge's reading, not a checkable fact. So a cite like *Tazewell* (M4) stays in both rates. Also never listed: a flag caused by a Brieflint extraction or ownership error.
   - Each entry gives the row, the cite, the finding and the evidence. Entries are added after the run under this rule only. `report.py` prints them next to the rates.
 - **Held-out run:** once, under these pins, by D30's procedure. The day plan is in the M5 notes, from the quotas measured on 2026-12-16 (Groq free tier: 100 requests/day and 8,000 tokens/minute from the response headers; CourtListener `user`: 125/day).
-- **Status:** Review (2026-12-16): awaiting approval before the freeze commit.
+- **Conditions of approval (2026-12-16):**
+  1. Every held-out record also pins the NLI model and its revision (the locally cached `main` snapshot, loaded with `HF_HUB_OFFLINE=1`, so the Hub is never asked for a newer one), the `uv.lock` hash, and the eyecite and reporters-db versions. The harness refuses to run or resume on any mismatch.
+  2. The freeze commit is pushed, and the held-out run starts only once CI is green on it.
+  3. Quota left over on the freeze day may be used only in seeded order, with `--max-requests 0`: the run stops at the first row that needs a CourtListener request, and never skips ahead to a later row that is cached.
+- **Freeze commit:** recorded below after the push.
+- **Status:** Approved (2026-12-16), with the conditions above.
