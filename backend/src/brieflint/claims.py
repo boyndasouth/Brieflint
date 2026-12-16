@@ -12,7 +12,16 @@ Rules (D20):
    name and earlier cites removed). Strong if it is the only case cite in the sentence. Over
    MAX_CLAIM_WORDS words, only the last clause is kept, and ownership is weak.
 4. Id. / short / supra: the same rules on their own sentence; weak if the full cite is in another
-   paragraph (D17).
+   paragraph (D17). An Id. that refers back to a record cite ("App. 6. … See id.", D17 item 1)
+   cites the record, not a case: no claim, no C4 (skip "record").
+5. A citation sentence whose last cite is followed by more text before the next sentence break
+   ("See Reed, … (observing …) The district court erred …. Johnson, …") ends there: that text,
+   not an earlier sentence, is what the next citation sentence supports.
+D27: a parenthetical is a claim only if it states a proposition: a quotation, a lead verb in
+PROPOSITION_VERBS (with or without "that"), or any "-ing that" lead-in. Any other lead verb names
+a topic or a disposition ("contrasting the two …", "affirming summary judgment …"): no claim,
+and C4 reads "Couldn't tell what statement this citation supports." Unless a proposition verb
+follows later ("(reversing X and holding that Y)"): then Y is the claim.
 Signals (D21): plain (none, e.g., See, See also, Accord), weak (Cf., See generally, Compare) cap
 C4 at a warning, contrary (But see, But cf., Contra) means C4 doesn't run. In a string cite a
 signal carries over to the following cites until another signal replaces it (Bluebook R. 1.2).
@@ -26,14 +35,20 @@ from dataclasses import dataclass
 from typing import Literal
 
 from brieflint.extract import PARAGRAPH_SEPARATOR, ExtractedCitation, _in_reference_parenthetical
-from brieflint.quote_spans import _BOUNDARY, _REFERENCE_PAREN, _sentence_start, parentheticals
+from brieflint.quote_spans import (
+    _BOUNDARY,
+    _REFERENCE_PAREN,
+    _id_of_record,
+    _sentence_start,
+    parentheticals,
+)
 
 MAX_CLAIM_WORDS = 50
 MIN_CLAIM_WORDS = 3
 
 SignalClass = Literal["plain", "weak", "contrary"]
 Where = Literal["parenthetical", "previous_sentence", "sentence", "clause"]
-Skip = Literal["reference", "contrary", "no_claim"]
+Skip = Literal["reference", "contrary", "no_claim", "record"]
 
 _SIGNAL_WORDS = (
     r"see,?\s+e\.g\.,?|see\s+also|see\s+generally|see|cf\.|but\s+see|but\s+cf\.|contra(?!\s+costa)"
@@ -42,11 +57,43 @@ _SIGNAL_WORDS = (
 _SIGNAL_AT_END = re.compile(r"(?:^|(?<=[\s;,(]))(?P<s>" + _SIGNAL_WORDS + r")\s*,?\s*$", re.I)
 _SIGNAL_AT_START = re.compile(r"^\s*(?P<s>" + _SIGNAL_WORDS + r")\s*,?\s*", re.I)
 _SIGNAL_HERE = re.compile(r"(?:" + _SIGNAL_WORDS + r")\s*,?\s+", re.I)  # for match(pos=…)
-_EXPLANATORY = re.compile(r"^\(\s*(?:(?P<verb>[a-z]+ing)\b(?:\s+that\b)?\s*|(?=[“\"]))")
+_EXPLANATORY = re.compile(r"^\(\s*(?:(?P<verb>[a-z]+ing)\b(?P<that>\s+that\b)?\s*|(?=[“\"]))")
+# D27: lead verbs that state what the case says (a proposition) ...
+PROPOSITION_VERBS = frozenset(
+    {
+        "holding", "finding", "stating", "noting", "explaining", "concluding", "recognizing",
+        "observing", "ruling", "reasoning", "emphasizing", "acknowledging", "determining",
+        "establishing", "indicating", "suggesting", "clarifying", "reiterating", "confirming",
+        "announcing", "declaring", "instructing", "opining", "deciding", "stressing",
+        "underscoring", "articulating", "explicating",
+    }
+)  # fmt: skip
+_LATER_PROPOSITION = re.compile(
+    r"[,;]?\s+(?:and|but|while)\s+(?P<verb>[a-z]+ing)\b(?:\s+that\b)?\s*"
+)
+# ... and lead verbs that name a topic or what the court did. Unlisted verbs count as these; the
+# list documents the ones seen in aux_train and the usual ones (tests keep the two disjoint).
+TOPIC_VERBS = frozenset(
+    {
+        "contrasting", "affirming", "reversing", "discussing", "applying", "vacating",
+        "rejecting", "denying", "granting", "upholding", "remanding", "striking",
+        "distinguishing", "defining", "refusing", "declining", "admitting", "assessing",
+        "inquiring", "expressing", "advising", "providing", "taking", "collecting", "comparing",
+        "addressing", "considering", "analyzing", "describing", "construing", "interpreting",
+        "reviewing", "dismissing", "enforcing", "allowing", "permitting", "awarding",
+        "sustaining", "overruling", "certifying", "examining", "evaluating", "requiring",
+        "standing", "preterminating", "invalidating", "adopting", "ordering", "affording",
+        "answering", "reassigning", "using", "overturning", "skipping", "reaffirming", "making",
+        "criticizing", "endorsing", "asking", "excluding", "approving",
+    }
+)  # fmt: skip
 # A word that can be part of a case name eyecite cut short ("Star Mark Mgmt.,", "Cooter &").
 _NAME_TOKEN = re.compile(r"^(?:[A-Z][\w.'’&-]*,?|&|of|the|and|ex|rel\.|v\.)$")
 _TRAILING_JUNK = re.compile(r"[\s,;:(]+$")
 _TRAILING_LINK = re.compile(r"\s+(?:in|by|under|from|with|per)$", re.I)
+# Text after a cite that starts a new sentence (rule 5): closing marks, an optional footnote
+# number, then a capital or an opening quote. Not ", rev'd …", "aff'd sub nom." or "(…)".
+_NEW_SENTENCE = re.compile(r"[\s.)\]”\"’]*\s(?:\d{1,3}\s+)?(?=[A-Z“\"])")
 
 
 @dataclass(frozen=True)
@@ -121,14 +168,22 @@ def _sentence_end(text: str, start: int) -> int:
     return m.start() + 1 if m else para_end
 
 
-def _explanatory(text: str, c: ExtractedCitation) -> str | None:
+def _explanatory(text: str, c: ExtractedCitation) -> tuple[str, bool] | None:
+    """(text, states a proposition) of the cite's explanatory parenthetical (D20 rule 1, D27)."""
     for a, b in parentheticals(text, c):
         chunk = text[a:b]
         if _REFERENCE_PAREN.match(chunk):
             continue
         m = _EXPLANATORY.match(chunk)
         if m:
-            return chunk[m.end() : -1].strip()
+            verb = m.group("verb")
+            states = verb is None or verb in PROPOSITION_VERBS or m.group("that") is not None
+            if not states:
+                # "(reversing X and holding that Y)": the proposition is Y.
+                later = _LATER_PROPOSITION.search(chunk, m.end())
+                if later and later.group("verb") in PROPOSITION_VERBS:
+                    return chunk[later.end() : -1].strip(), True
+            return chunk[m.end() : -1].strip(), states
     return None
 
 
@@ -143,7 +198,9 @@ def extract_claims(text: str, cites: list[ExtractedCitation]) -> dict[str, Claim
     case = [c for c in sorted(cites, key=lambda c: c.start) if c.kind in _CASE_KINDS]
     out: dict[str, Claim] = {}
     reference = {c.id for c in case if _in_reference_parenthetical(text, c.start)}
-    main = [c for c in case if c.id not in reference]
+    by_start = sorted(cites, key=lambda c: c.start)
+    record = {c.id for c in case if c.id not in reference and _id_of_record(text, c.id, by_start)}
+    main = [c for c in case if c.id not in reference and c.id not in record]
     # Group the cites by sentence.
     sentences: dict[int, list[ExtractedCitation]] = {}
     prev: ExtractedCitation | None = None
@@ -160,6 +217,8 @@ def extract_claims(text: str, cites: list[ExtractedCitation]) -> dict[str, Claim
     for c in case:
         if c.id in reference:
             out[c.id] = Claim(c.id, "", False, "plain", "", None, "reference")
+        elif c.id in record:
+            out[c.id] = Claim(c.id, "", False, "plain", "", None, "record")
 
     for s_start, group in sentences.items():
         # Each cite's own signal (text between the previous cite's end and its name), carried
@@ -190,8 +249,11 @@ def extract_claims(text: str, cites: list[ExtractedCitation]) -> dict[str, Claim
                 out[c.id] = Claim(c.id, "", False, cls, sig, None, "contrary")
                 continue
             paren = _explanatory(text, c)
-            if paren and len(paren.split()) >= MIN_CLAIM_WORDS:
-                out[c.id] = Claim(c.id, paren, not far, cls, sig, "parenthetical")
+            if paren and not paren[1]:  # D27: a topic, not a proposition
+                out[c.id] = Claim(c.id, "", False, cls, sig, "parenthetical", "no_claim")
+                continue
+            if paren and len(paren[0].split()) >= MIN_CLAIM_WORDS:
+                out[c.id] = Claim(c.id, paren[0], not far, cls, sig, "parenthetical")
                 continue
             if citation_sentence:
                 claim, where = _previous_sentence(text, s_start, cites), "previous_sentence"
@@ -233,7 +295,14 @@ def _previous_sentence(text: str, s_start: int, cites: list[ExtractedCitation]) 
             else sentence
         )
         if inside and not re.sub(r"[\s;,.]+", "", lead):
-            end = prev_start  # a citation sentence too: keep going back
+            # A citation sentence too. Text after its last cite (rule 5) is the claim; else keep
+            # going back.
+            raw = text[_cite_end(text, inside[-1]) : end]
+            start = _NEW_SENTENCE.match(raw)
+            tail = _clean(raw[start.end() :]) if start else ""
+            if len(re.findall(r"[^\W\d_]{2,}", tail)) >= MIN_CLAIM_WORDS:
+                return tail
+            end = prev_start
             continue
         if inside:
             return _clean(lead)

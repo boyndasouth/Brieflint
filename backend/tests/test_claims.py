@@ -3,14 +3,20 @@
 import pytest
 from conftest import FIXTURES
 
+from brieflint import proposition
 from brieflint.claims import Claim, extract_claims, signal_class
-from brieflint.extract import extract_document, paragraphs_from_text
+from brieflint.extract import ExtractedCitation, extract_document, paragraphs_from_text
 
 
 def claims_of(text: str) -> list[tuple[str, Claim]]:
     doc = extract_document(paragraphs_from_text(text))
     out = extract_claims(doc.text, doc.citations)
     return [(c.matched_text, out[c.id]) for c in doc.citations if c.id in out]
+
+
+def claims_for(text: str) -> tuple[dict[str, Claim], list[ExtractedCitation]]:
+    doc = extract_document(paragraphs_from_text(text))
+    return extract_claims(doc.text, doc.citations), doc.citations
 
 
 def one(text: str) -> Claim:
@@ -162,3 +168,94 @@ def test_fixture2_claims():
 def test_contra_costa_is_a_name_not_a_signal():
     k = one("A stay tolls the limitation period. Contra Costa Cnty. v. Jones, 123 F.3d 456 (1999).")
     assert (k.signal, k.skip) == ("plain", None)
+
+
+def test_id_after_a_record_cite_gets_no_claim() -> None:
+    # Sample row 485: "See id." refers back to "App. 6", not to BASF (D17 item 1).
+    text = (
+        "Payment is due in 14 days. See BASF Corp. v. Old World Trading Co., 979 F.2d 615, 616 "
+        "(7th Cir. 1992). The district court ruled otherwise. App. 6. The district court did not "
+        "analyze the language of the sanctions order. See id."
+    )
+    out, cites = claims_for(text)
+    i = next(c for c in cites if c.kind == "id")
+    assert out[i.id].skip == "record"
+    assert proposition.skipped(out[i.id]) is None  # no C4 finding at all
+    full = next(c for c in cites if c.kind == "full")
+    assert out[full.id].text == "Payment is due in 14 days."
+
+
+def test_text_after_a_citation_sentence_is_the_next_claim() -> None:
+    # Sample row 241: no sentence break after Reed's parenthetical, so the text that follows
+    # sat in Reed's citation sentence. Johnson supports that text, not the sentence before Reed.
+    text = (
+        "Motive is immaterial when the state restricts speech. See Reed v. Town of Gilbert, "
+        "576 U.S. 155, 165 (2015) (observing that the law targets the operation of laws. ”) "
+        "The Supreme Court has rejected heightened pleading standards for claims under Section "
+        "1983. Johnson v. City of Shelby, 574 U.S. 10, 11 (2014) (per curiam)."
+    )
+    out, cites = claims_for(text)
+    johnson = next(c for c in cites if "574 U.S. 10" in c.matched_text)
+    assert out[johnson.id].text == (
+        "The Supreme Court has rejected heightened pleading standards for claims under "
+        "Section 1983."
+    )
+
+
+def test_subsequent_history_after_a_cite_is_not_a_claim() -> None:
+    text = (
+        "Pro se pleadings are read liberally. Haines v. Kerner, 404 U.S. 519 (1972), aff'd sub "
+        "nom. Other v. Case. Smith v. Jones, 1 F.3d 1 (1st Cir. 1993)."
+    )
+    out, cites = claims_for(text)
+    smith = next(c for c in cites if "1 F.3d 1" in c.matched_text)
+    assert "aff'd" not in out[smith.id].text
+
+
+# --- D27: a parenthetical must state a proposition ----------------------------------------
+
+
+def test_topic_parenthetical_is_not_a_claim() -> None:
+    # Sample row 241: "(contrasting the two distinct First Amendment violations)".
+    k = one(
+        "There is a clear distinction between direct limits on speech and retaliation. "
+        "See Colson v. Grohman, 174 F.3d 498, 508-09 (5th Cir. 1999) "
+        "(contrasting the two distinct First Amendment violations)."
+    )
+    assert (k.skip, k.where, k.text) == ("no_claim", "parenthetical", "")
+    assert proposition.skipped(k) is not None
+    assert proposition.skipped(k).finding.summary == proposition.NO_CLAIM  # type: ignore[union-attr]
+
+
+@pytest.mark.parametrize("verb", ["holding", "finding", "noting", "explaining", "recognizing"])
+def test_proposition_verbs_make_a_claim_with_or_without_that(verb: str) -> None:
+    for lead in (f"{verb} that", verb):
+        k = one(f"Courts differ. {SMITH} ({lead} a stay tolls the limitation period).")
+        assert k.skip is None and k.text == "a stay tolls the limitation period"
+
+
+def test_any_ing_that_lead_in_and_quotations_are_claims() -> None:
+    k = one(f"Courts differ. {SMITH} (reasoning that a stay tolls the limitation period).")
+    assert k.text == "a stay tolls the limitation period"
+    k = one(f"Courts differ. {SMITH} (affirming that a stay tolls the limitation period).")
+    assert k.text == "a stay tolls the limitation period"  # "-ing that" states a proposition
+
+
+def test_later_proposition_verb_in_a_topic_parenthetical_is_the_claim() -> None:
+    k = one(
+        f"Courts differ. {SMITH} (reversing summary judgment and holding that a stay tolls the "
+        "limitation period)."
+    )
+    assert k.text == "a stay tolls the limitation period"
+
+
+@pytest.mark.parametrize("verb", ["affirming", "denying", "discussing", "collecting"])
+def test_topic_and_disposition_verbs_are_not_claims(verb: str) -> None:
+    k = one(f"Courts differ. {SMITH} ({verb} summary judgment for the defendant on that claim).")
+    assert k.skip == "no_claim"
+
+
+def test_verb_lists_are_disjoint() -> None:
+    from brieflint.claims import PROPOSITION_VERBS, TOPIC_VERBS
+
+    assert not PROPOSITION_VERBS & TOPIC_VERBS

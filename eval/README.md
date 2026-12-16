@@ -110,6 +110,90 @@ Clean-quote alarms, one by one (D7-style guard):
   - Groq reports requests left today only on a completion, so the run reads that figure from each judge response. It stops calling Groq if the figure falls below what the run may still need.
 - Report: catches one by one, with each row counted once even when it cites the case twice. Also flags on clean cites, with their key terms; shares by stage; calls and tokens; and why cites had no case to check. That last part is C1 coverage, not C4.
 - 2026-12-16: a first run started while the day quota was almost used up (122/125). It ended with 48 of 56 cites at "checking limit reached". It is **not a measurement**. Its lookups and the 3 opinions it fetched stay in the cache.
+- `m4_c4_sample_replay.py` replays the sample from the cache after code changes, with 0 CourtListener requests and the real NLI model.
+  - Judge answers come from `data/m4_llm_answers.json` (gitignored). Groq is called only for claims selected with `--live`, under `--max-llm`.
+  - A claim whose judge wasn't re-run keeps the live run's outcome and is marked `carried`.
+  - From now on, both scripts save every judge answer (label, passage, quote, rationale) in their reports, including answers the pipeline downgrades.
+
+### M4 results: the live sample (2026-12-16)
+
+Run: 36 CourtListener requests (cap 56), 0 × 429, 39 Groq calls (cap 74), 48,863 prompt / 19,558 completion tokens, no Gemini. C4 decisions: NLI 20, judge 39. Report: `reports/m4_c4_sample.json`.
+
+| Misattributed (18 rows) | Count |
+|---|---|
+| rows caught (problem or warning on the misattributed cite) | **12 / 18** |
+| problem | 2 (384 F.2d 314, 168 U.S. 255: judge "not addressed", 2 key terms with 0 hits each) |
+| warning | 10 |
+| supports (missed) | 2 (4 F.3d 1400, 305 F. Supp. 1364; see below) |
+| no case to check: cite matches more than one case (C1) | 4 |
+| "couldn't tell what statement this citation supports" | 1 (line 890's first *Spencer* cite, which opens a sentence; its second cite was caught) |
+
+| Clean cites (70) | Count |
+|---|---|
+| **problem** | **0** |
+| warning | 9 |
+| supports | 33 |
+| unknown: evidence not verifiable | 3 |
+| no case to check (C1): matches more than one case 9, short form without its full cite 8, WL/LEXIS 2 | 19 |
+| reference cites ("(quoting X)"), no C4 | 5 |
+| unknown: no claim | 1 |
+
+**The 9 clean-cite warnings, one by one.** The judge's rationale wasn't saved in the live run. The rationales here come from a re-judge of the same prompts (same passages, temperature 0), with the one exception noted.
+
+| Line, cite | Claim (short) | Signal / ownership | What the judge saw and said | Class |
+|---|---|---|---|---|
+| 485 `id.` | "The district court did not analyze the language of the sanctions order." | plain / strong | The `Id.` follows "App. 6.", a record cite. eyecite resolved it to BASF, so BASF was checked for a record fact. | **Claim extraction.** Fixed: D20 item 7. Now no C4. |
+| 241 174 F.3d 498 | "the two distinct First Amendment violations", from "(contrasting …)" | plain / strong (parenthetical) | A topic, not a proposition. Nothing in *Colson* can "support" it. | **Claim extraction.** Fixed: D27. Now unknown "couldn't tell what statement". |
+| 241 135 S.Ct. 346 | The live run checked the wrong sentence ("… a claim for First Amendment retaliation"). "first amendment" had 0 hits. | plain / strong | The cluster and text were right (*Johnson v. City of Shelby*, per curiam, pp. 346–347). No sentence break was seen after *Reed*'s parenthetical, so the real claim sat inside *Reed*'s citation sentence. | **Claim extraction.** Fixed: D20 item 8. Re-judged: **supports**, quoting "In particular, no heightened pleading rule requires plaintiffs seeking damages for violations of constitutional rights to invoke § 1983expressly in order to state a claim." (the missing space is in CourtListener's text). |
+| 8 213 Va. 93 | Under Virginia law the invitee's presumption "only applies if the invitee can demonstrate that the business owner had actual, subjective knowledge …" | plain / weak (string cite of 4) | Contradicts, quoting *Tazewell*: "Without knowledge or warning of danger, an invitee may assume that the premises are reasonably safe for his visit." The opinion also states the owner's duty to warn of "latent dangers which were or should have been known to him". | **Plausibly correct: the claim misstates the rule.** Dataset label noise (see Dataset notes). |
+| 8 214 Va. 438 and 201 S.E.2d 768 (*La Force*, parallel cites) | Same claim | plain / weak | Not addressed: "They merely describe the general duty owed to invitees" (ordinary care to keep the premises reasonably safe). No actual-knowledge condition. | **Plausibly correct.** Dataset label noise. |
+| 288 `Id. at 210` | "After noting that the sentencing enhancement … must be submitted to a jury and found beyond a reasonable doubt, the Court narrowed the issue to 'whether the use of heroin was the actual cause …'" | plain / strong | Not addressed: "No single passage both notes … and also states … Each idea appears in separate passages". *Burrage* says both (the issue in nearly the same words), and both passages were in the top 5. | **Judge too strict** (wants one passage for a two-part claim). |
+| 464 574 F.3d 748 | "… when they did so in their Web II proceeding, this Court set it aside as arbitrary and capricious." | plain / strong | Not addressed: the passages say the $500 minimum fee "was vacated as arbitrary, capricious, and unsupported by record evidence", but "do not mention … a Web II proceeding". This opinion *is* the Web II review. | **Judge too strict.** |
+| 664 337 F.3d 1179 | "'job restructuring' or assigning existing employees to perform another employee's essential job functions is not a reasonable accommodation." | plain / strong | Live run: not addressed. *Davidson* says "We do not decide whether reassignment is available to a job applicant" and never states the brief's rule. The re-judge **differed**: it said "supports", with a quote whose first piece has 4 words (D26 `ellipsis_short`) and a rationale the opinion doesn't bear out. The claim stays a warning, now through the NLI contradiction hint. | **Plausibly correct** (the brief overstates *Davidson*). |
+
+Not changed here, as instructed: D22 thresholds and the judge prompt (M5, on the split). "Judge too strict" is 2 of 9.
+
+**Misattributed warnings with 0-hit key terms.** For 102 F.2d 147 (negligence), 298 F.3d 307 (second amendment), 324 F. Supp. 223 (freedom of speech) and 91 F. Supp. 129 (discrimination):
+- Each has signal plain, strong ownership, and judge label not addressed.
+- **What kept each at warning is D22's key-term count:** each claim yields only 1 key term, and D22 needs at least 2 (`MIN_KEY_TERMS`).
+- No rule changed.
+
+**The 2 misattributed cites that came back "supports".**
+- **4 F.3d 1400 (line 736): a Brieflint claim-extraction error, not dataset noise.**
+  - The brief says: "The Supreme Court held that a defendant's silence after being read his Miranda rights cannot be used to impeach his testimony at trial. See United States v. Jerome Susskind (91-1003) James Rumler (91-1004) and Scott Nickerson (91-1005) 4 F.3d 1400 (1993)."
+  - The docket numbers cut eyecite's case name short, so the claim became "See United States v. Jerome Susskind (91-1003)".
+  - The judge said "supports" ("The opinion explicitly cites United States v. Susskind …"), quoting "United States v. Susskind, 965 F.2d 80 (6th Cir.1992)."
+  - The real claim (it is *Doyle v. Ohio*'s rule, and a Sixth Circuit en banc Jencks Act case doesn't hold it) would very likely have been flagged. Proposed fix: D28 (Open).
+- **305 F. Supp. 1364 (line 701): plausibly dataset noise.**
+  - Claim: "The court ordered the creation of single-member districts to ensure fair and effective representation for racial minorities."
+  - Judge: supports, quoting "The Court finds that the only practicable remedy for such unconstitutional deprivation of voting strength is the elimination of the large multi-member house and senate districts in Marion County."
+  - The three-judge district court in *Chavis v. Whitcomb* did hold Marion County's multi-member districts unconstitutional and ordered single-member districts. What the brief leaves out is that the Supreme Court reversed (*Whitcomb v. Chavis*, 1971). C4 doesn't check that; it is a citator question.
+
+**The 3 `evidence_unverified` downgrades.**
+- The live run's quotes weren't saved. The re-judge produced these:
+  - **278 Va. 84** (line 8): the judge quoted the *brief's* quotation ("In the absence of knowledge or warning of danger, …"). That first piece isn't in the opinion; the second piece is. So unverifiable, correctly.
+  - **691 F.3d 592** (line 305): the judge joined two non-adjacent sentences into one "continuous" quote. The text matches up to "the court did not abuse its discretion." Then the opinion goes on with "“If the sentencing judge …". The second sentence comes from later in the passage and misspells the name ("Alvaro's" for "Alvarado's"). Unverifiable, correctly.
+  - **473 U.S. 479** (line 532): verified this time (supports, quoting *Sedima*'s "(1) conduct (2) of an enterprise (3) through a pattern (4) of racketeering activity").
+- **None is a quotation-mark mismatch**, so the approved quotation-mark change was not made. `evidence.py` is unchanged.
+
+**Replay after the fixes (D20 items 7–8, D27).** Report: `reports/m4_c4_sample_replay.json`.
+- Cost: 0 CourtListener requests and 11 Groq calls (cap 12), plus 3 identical prompts answered from the new cache (parallel cites).
+- Of those calls:
+  - 4 re-judged changed claims (135 S.Ct. 346 and the 3 downgrades).
+  - 7 recovered rationales for unchanged claims. Only *Davidson* came back with a different verdict.
+- 25 claims weren't re-judged and keep the live run's outcome.
+
+| | Before | After |
+|---|---|---|
+| clean: problem | 0 | 0 |
+| clean: warning | 9 | **6** (line 8 ×3, 288, 464, 664) |
+| clean: supports | 33 | 33 |
+| clean: unknown, no claim | 1 | 3 (174 F.3d 498 and 667 F.3d 555 by D27; 667 F.3d 555 was "supports", a check D27 loses) |
+| clean: none, `Id.` of the record | 0 | 1 (485) |
+| clean: unknown, evidence not verifiable | 3 | 3 (re-judge noise: 473 U.S. 479 now supports, and its parallel-cite neighbour 677 S.E.2d 272 now unverifiable, from the shared re-judged answer) |
+| misattributed rows caught | 12 / 18 | 12 / 18 |
+
+135 S.Ct. 346 moved from warning to **supports**. Fixtures 1–3: claims and verdicts unchanged (`m4_fixture_run.py`).
 
 ## Dataset notes: labelling errors we found
 
@@ -118,6 +202,12 @@ These citations are labelled clean in LePhantomCite, but they are mistakes in th
 | Split | Cited as | Finding | Evidence |
 |---|---|---|---|
 | aux_train | United States v. Beros, 833 F.2d 445, 460 (3d Cir. 1987) | Wrong first page: Beros is at **833 F.2d 455**. At 833 F.2d 445 CourtListener has Diggs v. Owens. | Citation Lookup, 2026-12-15: `833 F.2d 445` → Charles Diggs v. David Owens (1987-11-06); `833 F.2d 455` → The United States v. James Beros, Titus McCue … Appeal of James M. Beros |
+
+Proposition labels (M4 C4 sample). Brieflint's flags here are correct, so they are not false alarms:
+
+| Split, line | Cited as | Finding | Evidence |
+|---|---|---|---|
+| aux_train, 8 | Tazewell Supply Co. v. Turner, 213 Va. 93, 189 S.E.2d 347 (1972); Appalachian Power Co. v. La Force, 214 Va. 438, 201 S.E.2d 768 (1974) | The claim says the invitee's presumption applies only if the owner had "actual, subjective knowledge" of the hazard. Neither case says that. The dataset marks only **189 S.E.2d 347** as misattributed: the parallel cite 213 Va. 93 to the same case, and both *La Force* cites, are labelled clean. | *Tazewell* (CourtListener cluster 1224960): "Without knowledge or warning of danger, an invitee may assume that the premises are reasonably safe for his visit", and the owner must warn of "latent dangers which were or should have been known to him". *La Force* (cluster 1278015) states the general duty of ordinary care only. |
 
 Also worth reporting, but not scored as errors:
 - `2020 WL 1391973` (an amicus brief) and `2016 WL 7667935` (an F.R.B. agency order) are listed in `citations_in_segment` but aren't case citations.

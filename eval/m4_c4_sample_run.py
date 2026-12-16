@@ -26,8 +26,12 @@ come only with completions, so the preflight can't read them without spending a 
 reads them from every judge response and stops calling Groq once what's left today is less
 than what the run may still need.
 
-The JSON report keeps row line numbers, cites, outcomes and key terms, not claim text. The console
-also prints the claims of flagged clean cites (public benchmark text, for review).
+The JSON report keeps row line numbers, cites, outcomes, key terms and, for every judged claim, the
+judge's raw answer (label, passage id, evidence quote, rationale; kept even when the pipeline
+downgrades it), not claim text. Every judge exchange (prompt with claim and passages, response)
+also goes to eval/data/m4_llm_answers.json (gitignored), so eval/m4_c4_sample_replay.py can
+replay the run without calls. The console prints the claims of flagged clean cites (public
+benchmark text, for review).
 
     uv run --project backend --extra nli python eval/m4_c4_sample_run.py --dry-run
     uv run --project backend --extra nli python eval/m4_c4_sample_run.py
@@ -37,6 +41,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import json
 import logging
 import math
@@ -70,6 +75,7 @@ from m4_c4_sample_plan import DATA, MISATTR, PLAN, labels_of
 
 ROOT = Path(__file__).resolve().parent.parent
 REPORT = ROOT / "eval" / "reports" / "m4_c4_sample.json"
+ANSWERS = ROOT / "eval" / "data" / "m4_llm_answers.json"
 SPACING_S = 20.0
 
 PROBLEM = {proposition.CONTRADICTED, proposition.NOT_ADDRESSED_CONFIRMED}
@@ -111,6 +117,45 @@ def outcome_of(f: Finding | None, why_none: str) -> str:
     return f"unknown: {f.summary}"
 
 
+def answer_key(model: str, msgs: list[dict[str, str]]) -> str:
+    return hashlib.sha256(json.dumps([model, msgs], ensure_ascii=False).encode()).hexdigest()
+
+
+def load_answers() -> dict[str, Any]:
+    return json.loads(ANSWERS.read_text(encoding="utf-8")) if ANSWERS.exists() else {}
+
+
+def save_answer(answers: dict[str, Any], key: str, msgs: list[dict[str, str]], resp: dict) -> None:
+    answers[key] = {"prompt": llm.PROMPT_VERSION, "user": msgs[-1]["content"], "response": resp}
+    ANSWERS.parent.mkdir(parents=True, exist_ok=True)
+    ANSWERS.write_text(json.dumps(answers, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def judge_answers(answers: dict[str, Any], keys: list[str]) -> dict[str, dict]:
+    """Raw judge answer per "Statement: … Cited case: …" header, for the given answer keys."""
+    out: dict[str, dict] = {}
+    for k in keys:
+        e = answers.get(k)
+        if not e:
+            continue
+        head = e["user"].split("\n\nPassages from the opinion:", 1)[0]
+        try:
+            data = json.loads(e["response"]["choices"][0]["message"]["content"])
+        except (KeyError, IndexError, TypeError, ValueError):
+            data = {"error": "unparsable response"}
+        out[head] = data
+    return out
+
+
+def judge_header(claim: str, citation: str) -> str:
+    return f"Statement: {claim}\nCited case: {citation}"
+
+
+def judged_citation(res: Any, c: Any) -> str:
+    """The citation string C4 gives the judge (the resolved case's name, else the cite)."""
+    return (res.resolved.case_name if res.resolved else "") or c.full_text
+
+
 def groq_headers(resp: Any) -> dict[str, str]:
     """x-ratelimit-* headers LiteLLM kept from Groq's response (keys may carry "llm_provider-")."""
     hidden = getattr(resp, "_hidden_params", None) or {}
@@ -123,7 +168,9 @@ def groq_headers(resp: Any) -> dict[str, str]:
     return out
 
 
-def capped_complete(cap: int, need: int, used: dict[str, Any]) -> Callable[..., Awaitable[dict]]:
+def capped_complete(
+    cap: int, need: int, used: dict[str, Any], answers: dict[str, Any]
+) -> Callable[..., Awaitable[dict]]:
     """Groq only, spaced, at most `cap` calls. After each response, if Groq says fewer requests
     are left today than this run may still need, stop calling (the rest read "unknown")."""
     last = [0.0]
@@ -161,7 +208,11 @@ def capped_complete(cap: int, need: int, used: dict[str, Any]) -> Callable[..., 
                 " need: stopped calling Groq"
             )
             print(used["stopped"], file=sys.stderr)
-        return resp.model_dump()
+        dumped = resp.model_dump()
+        key = answer_key(model, msgs)
+        save_answer(answers, key, msgs, dumped)
+        used.setdefault("keys", []).append(key)
+        return dumped
 
     return complete
 
@@ -324,6 +375,7 @@ async def main_async(args: argparse.Namespace) -> int:
     cl = CourtListener(token, budget, base_url=base_url)
     cache = open_cache()
     used: dict[str, Any] = {"calls": 0}
+    answers = load_answers()
     started = datetime.now(UTC)
     try:
         runs = await run_checks(
@@ -332,7 +384,7 @@ async def main_async(args: argparse.Namespace) -> int:
             cache=cache,
             max_opinion_fetches=10_000,
             nli=nli,
-            llm_complete=capped_complete(args.max_llm, pre["groq_calls_max"], used),
+            llm_complete=capped_complete(args.max_llm, pre["groq_calls_max"], used, answers),
         )
     finally:
         print(cl.stats_line())
@@ -342,6 +394,7 @@ async def main_async(args: argparse.Namespace) -> int:
     records: list[dict] = []
     flags: list[tuple[dict, str]] = []
     no_case: dict[str, Counter] = {"clean": Counter(), "misattributed": Counter()}
+    raw = judge_answers(answers, used.get("keys", []))
     for (sample, line_no), row, docs, run in zip(row_ids, rows, documents, runs, strict=True):
         doc = extract_document(docs)
         claims = extract_claims(doc.text, doc.citations)
@@ -376,6 +429,7 @@ async def main_async(args: argparse.Namespace) -> int:
                 "key_terms": [t.model_dump() for t in p.key_terms] if p else [],
                 "evidence_verified": bool(f and f.evidence and f.evidence.verified),
                 "verdict": res.verdict,
+                "judge": raw.get(judge_header(k.text, judged_citation(res, c)), {}),
             }
             records.append(rec)
             if rec["outcome"] in ("problem", "warning") and label != "other_label":

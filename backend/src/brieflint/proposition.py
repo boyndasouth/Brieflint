@@ -185,8 +185,8 @@ def skipped(claim: Claim) -> CheckOutcome | None:
         summary = CONTRARY
     elif claim.skip == "no_claim":
         summary = NO_CLAIM
-    elif claim.skip == "reference":
-        return None  # a "(quoting X)" cite gets no C4 finding at all
+    elif claim.skip in ("reference", "record"):
+        return None  # a "(quoting X)" cite or an Id. of the record gets no C4 finding at all
     else:
         return None
     return CheckOutcome(

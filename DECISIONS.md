@@ -469,6 +469,9 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   5. **`Id.`, short cite, `supra`:** the claim comes from its own sentence (rules 2–3), checked against the full cite's opinion. Strength follows D17: an `Id.` whose full cite is in another paragraph is weak.
   6. **Weak ownership** caps C4 at `warning`. Claim text is returned in the response only, never logged or stored.
 - **Status:** Approved (2026-12-15)
+- **Amended at M4 review (2026-12-16), from the item-10 sample's clean-cite warnings:**
+  7. **An `Id.` that refers back to a record cite** ("… App. 6. The district court did not analyze … See id.") cites the record, not a case. It gets no claim and no C4 finding (skip `record`), using the same test as D17 item 1. Found at sample row 485, where eyecite resolved the `Id.` to BASF. Across all of aux_train, 48 `Id.`s change.
+  8. **Text after the last cite of a citation sentence ends it.** If the "sentence" before a citation sentence holds cites but has more text after its last cite and parentheticals, that text is the claim. The search doesn't go further back. The text must start a new sentence: closing marks, an optional footnote number, then a capital or an opening quote. Subsequent history (", aff'd sub nom.") never counts. Found at sample row 241: no sentence break was seen after *Reed*'s parenthetical (`them. ”)`). So *Johnson v. City of Shelby* was checked against the sentence before *Reed*, a claim about First Amendment retaliation; "first amendment" had 0 hits. The cluster and the opinion text were right: the per curiam, pages 346–347. Across aux_train, 7 claims change, and fixtures 1–3 are unchanged.
 
 ## D21: Signals and C4
 
@@ -571,3 +574,32 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
 - **Recordings:** each recorded judge answer now carries `user_key` (hash of the claim and passages only) and `prompt` (the prompt version it was recorded with). Replay matches the exact prompt first, then the same claim and passages recorded with an older prompt. 16 of the 18 fixture answers are v1; DeBartolo and Reich *supra* were re-recorded with v2. The Reich full cite was also re-recorded with v2 by mistake, in both fixtures (2 calls; a too-broad filter). Live Groq calls this session: 27 of 30.
 - **Result:** Reich *supra* (fixture 3) is now verified: the v2 answer quotes the opinion's own "…" and both pieces verify in order. DeBartolo (fixture 2) stays unverifiable: the v2 answer is one continuous span, but the opinion's OCR reads "x-espect" for "respect".
 - **Status:** Approved (2026-12-15)
+
+## D27: A parenthetical must state a proposition (amends D20 item 1)
+
+- **Context:** in the M4 item-10 sample, "(contrasting the two distinct First Amendment violations)" became the claim "the two distinct First Amendment violations". The judge rightly found nothing in the opinion that states it, which gave a warning on a clean cite. The fix asked for was a minimum claim length. Measured on all of aux_train plus the fixtures (3,664 claims), no word count separates noise from real claims:
+  - "the two distinct …" (6 words) only fails at a floor of 7 words or more.
+  - A floor of 7 also drops real claims: "Res judicata therefore bars Rohi's suit." (6), "partial relief is sufficient for redressability" (6), and fixture 2's "The long-shot standard governs here." (5). 244 claims (6.7%) are under 7 words.
+- **Decision** (`claims.PROPOSITION_VERBS`, `claims.TOPIC_VERBS`):
+  1. A parenthetical is a claim only if it states a proposition:
+     - it is a quotation; or
+     - its lead verb is in `PROPOSITION_VERBS` (holding, finding, stating, noting, explaining, concluding, recognizing, observing, ruling, reasoning, …), with or without "that"; or
+     - its lead-in is any "-ing that".
+  2. Any other lead verb (contrasting, affirming, reversing, denying, discussing, collecting, …) names a topic or a disposition. The cite has no claim, and C4 reads "Couldn't tell what statement this citation supports." `TOPIC_VERBS` lists the ones seen in aux_train and the usual ones. Unlisted verbs are treated the same way.
+  3. If a proposition verb follows later in the parenthetical ("(reversing X and holding that Y)"), Y is the claim. This recovers 9 claims in aux_train.
+  4. The 3-word floor for every claim is unchanged.
+- **Measured effect** (aux_train, 475 parenthetical claims before):
+  - **140 are dropped.** By my reading, **about 33 are bare topics or junk** (for example "the death knell doctrine", "case from Hughes, J.", "STANDARD OF REVIEW …"). **About 107 look like real claims:** dispositions that carry their reason, such as "denying certification where there was no evidence that receipts existed" or "affirming the defendant's sentence because the record showed …".
+  - Fixtures 1–3: claims unchanged.
+  - Item-10 sample: two clean cites change. 174 F.3d 498 goes from warning to unknown (the intended change). 667 F.3d 555, "(affirming the defendant's sentence because …)", goes from supports to unknown (a lost check).
+- **Proposed amendment (Open):** treat a disposition verb (affirming, reversing, denying, granting, rejecting, upholding, vacating, dismissing, refusing, declining) as a claim when the parenthetical gives its reason or condition ("where", "because", "absent", "on the grounds that", …). The claim would be the whole parenthetical, verb included ("denying certification where …"). Pure topic verbs (contrasting, discussing, collecting, describing, examining, defining) would stay unchecked. This would restore most of the ~107 and still drop row 241. It needs your call, and ideally M5's split, before it changes.
+- **Status:** Approved (2026-12-16); the amendment above is Open.
+
+## D28: A sentence that starts with a signal is a citation sentence (amends D20 items 2–3)
+
+- **Context:** M4 item-10 sample row 736 (misattributed), "… cannot be used to impeach his testimony at trial. See United States v. Jerome Susskind (91-1003) James Rumler (91-1004) and Scott Nickerson (91-1005) 4 F.3d 1400 (1993)."
+  - The docket numbers stop eyecite's case name at "(91-1003)", so the text before the name ("See United States v. Jerome Susskind (91-1003)") became the claim.
+  - The judge then said "supports" because the opinion cites *United States v. Susskind*. That counts as a miss, but it comes from Brieflint's claim extraction, not from the dataset or the judge.
+- **Proposed decision:** if the text before a cite starts with a signal and contains " v. ", the sentence is a citation sentence (D20 item 2), so the claim is the previous sentence. Report how many aux_train claims change before adopting.
+- **Status:** Open
+
