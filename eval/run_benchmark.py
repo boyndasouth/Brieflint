@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import json
 import logging
 import os
@@ -420,6 +421,29 @@ def stamp() -> str:
     return time.strftime("%H:%M:%SZ", time.gmtime())
 
 
+# CourtListener connection failures: the row didn't finish cleanly (D30 item 3).
+CL_FAILURES = {"lookup_error", "quote_fetch_error", "prop_fetch_error"}
+TRANSIENT = {"provider_error", "cl_error"}
+
+
+def is_cache_drop(exc: ValueError) -> bool:
+    """libsql reports lost Turso connections as ValueError with these prefixes."""
+    return str(exc).startswith(("Hrana:", "sync error:"))
+
+
+async def reopen_cache(cache: Any, poll_minutes: float) -> Any:
+    with contextlib.suppress(ValueError):  # the connection is already gone
+        await cache.close()
+    while True:
+        try:
+            return open_cache()
+        except ValueError as exc:
+            if not is_cache_drop(exc):
+                raise
+            print(f"{stamp()} cache unreachable; wait")
+            await asyncio.sleep(poll_minutes * 60)
+
+
 async def cmd_drip(args: argparse.Namespace) -> int:
     """One process, seeded order: download a row when the quota covers it, then judge it.
 
@@ -429,6 +453,9 @@ async def cmd_drip(args: argparse.Namespace) -> int:
     happen in this process only, so the cache has one writer. Once the Groq cap is reached
     the loop keeps downloading in seeded order (privacy-mode pass, results thrown away) and
     stops judging; the row that hit the cap is discarded and retried first next time.
+
+    A dropped cache connection or a CourtListener connection failure discards the row in
+    progress and retries it (D30 item 3: a row is written only when it finished cleanly).
     """
     frozen = frozen_pins()
     model = judge_model()
@@ -463,93 +490,125 @@ async def cmd_drip(args: argparse.Namespace) -> int:
     bump: dict[int, int] = {}
     stop, judging, rows_done, rows_downloaded = "", True, 0, 0
     session_discards = 0
+    retrying: set[int] = set()
+    drops: Counter[int] = Counter()
+
+    def discard(line: int, reason: str) -> int:
+        """Record the discard; return how many transient (non-budget) ones the row has had."""
+        nonlocal session_discards
+        tries = 1 + sum(1 for x in discards if x["line"] == line)
+        append_jsonl(RUN_DISCARDS, {"line": line, "reason": reason, "try": tries})
+        discards.append({"line": line, "reason": reason})
+        session_discards += 1
+        return sum(1 for x in discards if x["line"] == line and x["reason"] in TRANSIENT)
+
     i = 0
     try:
         while i < len(pending) and time.time() < deadline:
-            line = pending[i]
-            d = m5.documents([rows[line]])[0]
-            need = (await plan_run([d], cache, LOOKUP_BATCH))["requests_needed"]
-            need += bump.get(line, 0)
-            if not judging and need == 0:
-                i += 1
-                continue
-            if need > 0:
-                try:
-                    room, usage, note = cl_room(token, args.reserve)
-                except Exception as exc:  # usage endpoint hiccup: wait, ask again
-                    room, usage, note = 0, {}, f"usage check failed: {type(exc).__name__}"
-                if room < need:
-                    print(f"{stamp()} row {i + 1}: needs <= {need}, room {room} ({note}); wait")
-                    await asyncio.sleep(args.poll_minutes * 60)
-                    continue
-                budget.sync_from_usage(usage.get("current_usage", []))
-                budget.cap = budget.used + room
-            if not judging:
-                # Download only: privacy mode, a stub NLI; nothing is decided or kept.
-                await run_checks(
-                    [d],
-                    cl=cl,
-                    cache=cache,
-                    depth="full",
-                    max_opinion_fetches=10_000,
-                    privacy_mode=True,
-                    nli=_NoDecisionNLI(),
-                )
-                rows_downloaded += 1
-                left = (await plan_run([d], cache, LOOKUP_BATCH))["requests_needed"]
-                if not (0 < left < need):  # done, or nothing more this pass can fetch
+            started = False
+            try:
+                line = pending[i]
+                d = m5.documents([rows[line]])[0]
+                need = (await plan_run([d], cache, LOOKUP_BATCH))["requests_needed"]
+                need += bump.get(line, 0)
+                if not judging and need == 0:
                     i += 1
-                continue
-            ev0, w0, j0 = len(judge.events), budget.wait_s, judge.seconds
-            req0 = cl.requests_made
-            t = time.perf_counter()
-            (run,) = await run_checks(
-                [d], cl=cl, cache=cache, max_opinion_fetches=10_000, nli=nli, llm_complete=judge
-            )
-            wall = time.perf_counter() - t
-            status = m5.row_status(run, judge, ev0)
-            if status != "ok":
-                tries = 1 + sum(1 for x in discards if x["line"] == line)
-                append_jsonl(RUN_DISCARDS, {"line": line, "reason": status, "try": tries})
-                discards.append({"line": line, "reason": status})
-                session_discards += 1
-                groq_hit = "budget" in judge.events[ev0:]
-                if status == "retired":
-                    stop = judge.retired
-                    break
-                if status == "budget" and groq_hit:
-                    print(f"{stamp()} row {i + 1}: Groq cap reached; downloads only from here")
-                    judging = False
-                    continue  # same row: its opinions are cached, the next try judges it
-                if status == "budget":
-                    print(f"{stamp()} row {i + 1}: CourtListener room ran out; wait, retry row")
-                    bump[line] = bump.get(line, 0) + 3  # the plan was short for this row
-                    await asyncio.sleep(args.poll_minutes * 60)
                     continue
-                if status == "provider_error" and tries < 3:
-                    print(f"{stamp()} row {i + 1}: provider error; wait, retry row")
-                    await asyncio.sleep(args.poll_minutes * 60)
+                if need > 0 or line in retrying:  # a retry first proves the network is back
+                    try:
+                        room, usage, note = cl_room(token, args.reserve)
+                    except Exception as exc:  # usage endpoint hiccup: wait, ask again
+                        room, usage, note = 0, {}, f"usage check failed: {type(exc).__name__}"
+                    if room < need or not usage:
+                        print(f"{stamp()} row {i + 1}: needs <= {need}, room {room} ({note}); wait")
+                        await asyncio.sleep(args.poll_minutes * 60)
+                        continue
+                    budget.sync_from_usage(usage.get("current_usage", []))
+                    budget.cap = budget.used + room
+                if not judging:
+                    # Download only: privacy mode, a stub NLI; nothing is decided or kept.
+                    await run_checks(
+                        [d],
+                        cl=cl,
+                        cache=cache,
+                        depth="full",
+                        max_opinion_fetches=10_000,
+                        privacy_mode=True,
+                        nli=_NoDecisionNLI(),
+                    )
+                    rows_downloaded += 1
+                    left = (await plan_run([d], cache, LOOKUP_BATCH))["requests_needed"]
+                    if not (0 < left < need):  # done, or nothing more this pass can fetch
+                        i += 1
                     continue
-                # A third transient failure: keep the row as the product shows it (D30 item 3).
-            seconds = wall - (budget.wait_s - w0) - (judge.seconds - j0)
-            await write_row(
-                line,
-                rows[line],
-                d,
-                run,
-                cache,
-                memo,
-                pins,
-                status,
-                seconds,
-                cl.requests_made - req0,
-            )
-            rows_done += 1
-            i += 1
+                started = True
+                ev0, w0, j0 = len(judge.events), budget.wait_s, judge.seconds
+                req0 = cl.requests_made
+                t = time.perf_counter()
+                (run,) = await run_checks(
+                    [d], cl=cl, cache=cache, max_opinion_fetches=10_000, nli=nli, llm_complete=judge
+                )
+                wall = time.perf_counter() - t
+                status = m5.row_status(run, judge, ev0)
+                if status == "ok" and any(
+                    x in CL_FAILURES for v in run.signals.values() for x in v
+                ):
+                    status = "cl_error"
+                if status != "ok":
+                    transient = discard(line, status)
+                    started = False
+                    retrying.add(line)
+                    groq_hit = "budget" in judge.events[ev0:]
+                    if status == "retired":
+                        stop = judge.retired
+                        break
+                    if status == "budget" and groq_hit:
+                        print(f"{stamp()} row {i + 1}: Groq cap reached; downloads only from here")
+                        judging = False
+                        continue  # same row: its opinions are cached, the next try judges it
+                    if status == "budget":
+                        print(f"{stamp()} row {i + 1}: CourtListener room ran out; wait, retry row")
+                        bump[line] = bump.get(line, 0) + 3  # the plan was short for this row
+                        await asyncio.sleep(args.poll_minutes * 60)
+                        continue
+                    if transient < 3:
+                        print(f"{stamp()} row {i + 1}: {status}; wait, retry row")
+                        await asyncio.sleep(args.poll_minutes * 60)
+                        continue
+                    # A third transient failure: keep the row as the product shows it (D30 item 3).
+                seconds = wall - (budget.wait_s - w0) - (judge.seconds - j0)
+                await write_row(
+                    line,
+                    rows[line],
+                    d,
+                    run,
+                    cache,
+                    memo,
+                    pins,
+                    status,
+                    seconds,
+                    cl.requests_made - req0,
+                )
+                rows_done += 1
+                i += 1
+            except ValueError as exc:
+                if not is_cache_drop(exc):
+                    raise
+                print(f"{stamp()} row {i + 1}: cache connection dropped; reopen, retry row")
+                if started:
+                    discard(pending[i], "cache_error")
+                    retrying.add(pending[i])
+                    drops[pending[i]] += 1
+                    if drops[pending[i]] >= 5:  # not a blip; don't spend quota on a loop
+                        raise
+                cache = await reopen_cache(cache, args.poll_minutes)
     finally:
         print(f"{stamp()} " + cl.stats_line())
         await cl.aclose()
-        await cache.close()
+        try:
+            await cache.close()
+        except ValueError as exc:  # only the last sync failed; the rows are already on disk
+            print(f"{stamp()} cache close: {type(exc).__name__}")
     total = len({r["line"] for r in read_jsonl(RUN_ROWS)})
     print(
         f"{stamp()} drip: {rows_done} rows judged, {session_discards} discarded, "
