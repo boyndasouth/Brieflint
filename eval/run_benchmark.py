@@ -426,6 +426,20 @@ CL_FAILURES = {"lookup_error", "quote_fetch_error", "prop_fetch_error"}
 TRANSIENT = {"provider_error", "cl_error"}
 
 
+def resync(budget: Budget, usage: dict) -> None:
+    """Make the limiter's windows match CourtListener's count now.
+
+    `Budget.sync_from_usage` only adds: it records the server's usage as one lump stamped
+    now, and the lump stays for the whole window even after the server's rolling count has
+    dropped. In a run lasting hours the day window then fills up locally and refuses
+    requests the server would allow. Clearing the windows first makes the server's view the
+    only one (blocks from a 429 are kept).
+    """
+    for w in (*budget.user.values(), budget.citations):
+        w._events.clear()
+    budget.sync_from_usage(usage.get("current_usage", []))
+
+
 def is_cache_drop(exc: ValueError) -> bool:
     """libsql reports lost Turso connections as ValueError with these prefixes."""
     return str(exc).startswith(("Hrana:", "sync error:"))
@@ -523,7 +537,7 @@ async def cmd_drip(args: argparse.Namespace) -> int:
                         print(f"{stamp()} row {i + 1}: needs <= {need}, room {room} ({note}); wait")
                         await asyncio.sleep(args.poll_minutes * 60)
                         continue
-                    budget.sync_from_usage(usage.get("current_usage", []))
+                    resync(budget, usage)
                     budget.cap = budget.used + room
                 if not judging:
                     # Download only: privacy mode, a stub NLI; nothing is decided or kept.
