@@ -265,7 +265,11 @@ async def _run_job(
     try:
         if services.lock.locked():
             job.emit("progress", ProgressEvent(done=0, total=job.citation_count, stage="queued"))
-        gate = CheckGate(services.groq_day, services.llm_complete)
+        gate = CheckGate(
+            services.groq_day,
+            services.llm_complete,
+            privacy_mode=body.options.privacy_mode,
+        )
         async with services.lock:
             run = await run_check(
                 paragraphs,
