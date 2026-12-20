@@ -1,4 +1,4 @@
-"""POST /v1/checks with C4 (M4 exit check): the response never carries unverified opinion text,
+"""Streamed checks with C4 (M4 exit check): the response never carries unverified opinion text,
 privacy mode makes zero LLM calls on the server, and the pane gets what the CLI prints.
 Recorded CourtListener and Groq responses only."""
 
@@ -6,7 +6,14 @@ import json
 
 import pytest
 import respx
-from conftest import FIXTURES, mock_recorded_lookup, mock_recorded_opinions, recorded_llm
+from conftest import (
+    FIXTURES,
+    collect,
+    mock_recorded_lookup,
+    mock_recorded_opinions,
+    recorded_llm,
+    stream_check,
+)
 from fastapi.testclient import TestClient
 from test_nli import StubNLI
 
@@ -58,9 +65,9 @@ def test_api_matches_cli_and_shows_only_verified_text(stem, env, monkeypatch, ca
         code = cli.main(["check", str(FIXTURES / f"{stem}.txt"), "--json", "--no-cache"])
         expected = json.loads(capsys.readouterr().out)
         with TestClient(create_app()) as client:
-            response = client.post("/v1/checks", json=body(stem))
-    assert code in (0, 1) and response.status_code == 200
-    got = response.json()
+            _, events = stream_check(client, body(stem))
+    assert code in (0, 1)
+    got = collect(events, order=[c["id"] for c in expected["citations"]])
     assert got["citations"] == expected["citations"]
     assert got["summary"] == expected["summary"]
     assert_only_verified_text(got["citations"])
@@ -85,9 +92,10 @@ def test_privacy_mode_is_enforced_on_the_server(env, monkeypatch):
         mock_recorded_lookup(router, "altered_excerpt")
         mock_recorded_opinions(router)
         with TestClient(create_app()) as client:
-            r = client.post("/v1/checks", json=body("altered_excerpt", privacy_mode=True))
-    assert r.status_code == 200 and calls == []
-    props = [f for c in r.json()["citations"] for f in c["findings"] if f["check"] == "proposition"]
+            _, events = stream_check(client, body("altered_excerpt", privacy_mode=True))
+    got = collect(events)
+    assert got["summary"] is not None and calls == []
+    props = [f for c in got["citations"] for f in c["findings"] if f["check"] == "proposition"]
     assert props and all(f["stage"] != "llm" for f in props)
 
 

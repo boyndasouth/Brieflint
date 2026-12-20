@@ -11,6 +11,10 @@ in D19 priority order within what is left of the same per-check cap. A cite whos
 a different case (name_mismatch) gets no C4. If neither the NLI model nor an LLM is available
 (or privacy mode is on without NLI), C4 doesn't run and `propositions_unavailable` says so.
 
+Streaming (M6, DECISIONS D38): an optional `PipelineEvents` sink gets a progress event at each
+stage and each citation's final result as soon as nothing is left to run for it. Without a sink,
+behaviour is unchanged; with one, results are the same objects `CheckRun.results` holds.
+
 Shared by the CLI and the API. Logs counts only, never document text.
 """
 
@@ -18,7 +22,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Literal, Protocol
 
 from brieflint import existence, metadata, proposition, quotes
 from brieflint.cache import Cache
@@ -26,7 +30,7 @@ from brieflint.claims import Claim, extract_claims
 from brieflint.courtlistener import CourtListener, LookupResult
 from brieflint.extract import Document, ExtractedCitation, extract_document
 from brieflint.llm import Complete, providers
-from brieflint.models import CitationResult, Depth, Paragraph, ResolvedCase
+from brieflint.models import CitationResult, Depth, Paragraph, ProgressStage, ResolvedCase
 from brieflint.nli import NLI
 from brieflint.opinion_text import OpinionLoad, load_opinions, max_fetches_from_env
 from brieflint.outcome import CheckOutcome, Signal
@@ -52,6 +56,14 @@ _PROP_LOAD_SIGNAL: dict[str, Signal] = {
 
 # "existence" is internal (eval scripts that measure C1/C2 only, D19 item 1).
 RunDepth = Depth | Literal["existence"]
+
+
+class PipelineEvents(Protocol):
+    """Receives streaming events (D38). Called synchronously from the pipeline."""
+
+    def progress(self, stage: ProgressStage, done: int, total: int) -> None: ...
+
+    def citation(self, result: CitationResult) -> None: ...
 
 
 @dataclass
@@ -97,6 +109,31 @@ class _Resolved:
             *self.quote_outcomes.get(cid, []),
             *self.prop_outcomes.get(cid, []),
         ]
+
+
+@dataclass
+class _Emitter:
+    """Sends each citation once, when its findings are complete (D38 item 2)."""
+
+    events: PipelineEvents | None
+    res: _Resolved
+    stage_name: ProgressStage = "looking_up"
+    sent: set[str] = field(default_factory=set)
+
+    def stage(self, name: ProgressStage) -> None:
+        self.stage_name = name
+        if self.events is not None:
+            self.events.progress(name, len(self.sent), len(self.res.doc.citations))
+
+    def final(self, cites: list[ExtractedCitation]) -> None:
+        if self.events is None:
+            return
+        fresh = [c for c in cites if c.id not in self.sent]
+        for c in fresh:
+            self.sent.add(c.id)
+            self.events.citation(_result(self.res, c))
+        if fresh:
+            self.events.progress(self.stage_name, len(self.sent), len(self.res.doc.citations))
 
 
 def _resolved(cluster: dict) -> ResolvedCase:
@@ -276,6 +313,7 @@ async def _check_propositions(
     max_fetches: int,
     loaded: dict[int, OpinionLoad],
     ctx: proposition.PropositionContext,
+    emit: _Emitter | None = None,
 ) -> tuple[int, int, int, int, bool]:
     """C4 for one document. Returns (checked, over limit, requests, cache hits, degraded)."""
     claims = extract_claims(res.doc.text, res.doc.citations)
@@ -293,6 +331,9 @@ async def _check_propositions(
                 res.prop_outcomes.setdefault(c.id, []).append(o)
             continue
         targets.append((n, k, c, cluster))
+    if emit is not None:  # every cite without a claim to check is complete now
+        pending = {t[2].id for t in targets}
+        emit.final([c for c in res.doc.citations if c.id not in pending])
     order = sorted(
         targets, key=lambda t: (_fetch_priority(t[1], int(t[3].get("id") or 0), loaded), t[0])
     )
@@ -318,30 +359,31 @@ async def _check_propositions(
             over += o.signal == "prop_over_limit"
             degraded = degraded or load.status == "budget"
         res.prop_outcomes.setdefault(c.id, []).append(o)
+        if emit is not None:
+            emit.final([c])
     return checked, over, requests, hits, degraded
 
 
 def _results(res: _Resolved) -> list[CitationResult]:
-    results: list[CitationResult] = []
-    for c in res.doc.citations:
-        cluster = res.clusters.get(c.id)
-        own = res.own(c.id)
-        verdict = decide(c.kind, own)
-        results.append(
-            CitationResult(
-                id=c.id,
-                paragraph_id=c.paragraph_id,
-                matched_text=c.matched_text,
-                full_text=c.full_text,
-                kind=c.kind,
-                resolves_to=c.resolves_to,
-                resolved=_resolved(cluster) if cluster else None,
-                verdict=verdict,
-                findings=[o.finding for o in own],
-                notes=notes(verdict, own),
-            )
-        )
-    return results
+    return [_result(res, c) for c in res.doc.citations]
+
+
+def _result(res: _Resolved, c: ExtractedCitation) -> CitationResult:
+    cluster = res.clusters.get(c.id)
+    own = res.own(c.id)
+    verdict = decide(c.kind, own)
+    return CitationResult(
+        id=c.id,
+        paragraph_id=c.paragraph_id,
+        matched_text=c.matched_text,
+        full_text=c.full_text,
+        kind=c.kind,
+        resolves_to=c.resolves_to,
+        resolved=_resolved(cluster) if cluster else None,
+        verdict=verdict,
+        findings=[o.finding for o in own],
+        notes=notes(verdict, own),
+    )
 
 
 async def run_checks(
@@ -354,16 +396,23 @@ async def run_checks(
     privacy_mode: bool = False,
     nli: NLI | None = None,
     llm_complete: Complete | None = None,
+    events: PipelineEvents | None = None,
+    extracted: list[Document] | None = None,
 ) -> list[CheckRun]:
     """Check several documents with ONE batched lookup of their unique cache misses.
 
     depth (D19): "fast" = C1-C3, "full" = C1-C4, "existence" (eval only) = C1/C2. The
     opinion-fetch cap applies per document and is shared by C3 and C4. `privacy_mode` means no
     LLM call, ever (D25). `nli` is the loaded model (None: no NLI stage); `llm_complete` replaces
-    the LiteLLM call (tests replay recorded responses).
+    the LiteLLM call (tests replay recorded responses). `events` receives streaming events (D38;
+    one document only); `extracted` skips extraction when the caller already did it.
     """
     c4_available = nli is not None or (not privacy_mode and bool(providers()))
-    docs = [extract_document(paragraphs) for paragraphs in documents]
+    if events is not None and len(documents) != 1:
+        raise ValueError("streaming events need exactly one document")
+    docs = extracted if extracted is not None else [extract_document(p) for p in documents]
+    if events is not None:
+        events.progress("looking_up", 0, len(docs[0].citations))
     prepared = [_prepare(d.citations) for d in docs]
     keys = [c.lookup_key or "" for _, need in prepared for c in need]
     lookups, cache_hits = await _lookups(keys, cl, cache)
@@ -371,16 +420,21 @@ async def run_checks(
     runs: list[CheckRun] = []
     for doc, (outcomes, need) in zip(docs, prepared, strict=True):
         res = _resolve(doc, outcomes, need, lookups)
+        emit = _Emitter(events, res)
+        # No case behind it: C3 and C4 skip these, so C1/C2 is the whole answer.
+        emit.final([c for c in doc.citations if c.id not in res.clusters])
         checked = over = requests = hits = 0
         quote_degraded = prop_degraded = False
         loaded: dict[int, OpinionLoad] = {}
         if depth in ("fast", "full"):
+            emit.stage("quotes")
             checked, over, requests, hits, quote_degraded, loaded = await _check_quotes(
                 res, cl=cl, cache=cache, max_fetches=cap
             )
         ctx = proposition.PropositionContext(nli, privacy_mode, complete=llm_complete)
         p_checked = p_over = 0
         if depth == "full" and c4_available:
+            emit.stage("propositions")
             p_checked, p_over, p_req, p_hits, prop_degraded = await _check_propositions(
                 res,
                 cl=cl,
@@ -388,10 +442,12 @@ async def run_checks(
                 max_fetches=max(0, cap - requests),
                 loaded=loaded,
                 ctx=ctx,
+                emit=emit,
             )
             requests += p_req
             hits += p_hits
         results = _results(res)
+        emit.final(doc.citations)  # whatever is left (fast depth, no C4, or nothing to check)
         lookup_hits = sum(1 for k in res.lookup_keys if k in lookups and lookups[k].from_cache)
         all_outcomes = [o for cid in {c.id for c in doc.citations} for o in res.own(cid)]
         degraded = (
@@ -455,6 +511,8 @@ async def run_check(
     privacy_mode: bool = False,
     nli: NLI | None = None,
     llm_complete: Complete | None = None,
+    events: PipelineEvents | None = None,
+    extracted: Document | None = None,
 ) -> CheckRun:
     (run,) = await run_checks(
         [paragraphs],
@@ -465,5 +523,7 @@ async def run_check(
         privacy_mode=privacy_mode,
         nli=nli,
         llm_complete=llm_complete,
+        events=events,
+        extracted=None if extracted is None else [extracted],
     )
     return run

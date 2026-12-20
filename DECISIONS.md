@@ -764,7 +764,14 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   4. **Queue:** one check runs at a time (D12 item 5), with at most 3 waiting. Past that: `503 {message: "Brieflint is busy. Try again in a minute."}`.
   5. The pipeline takes an optional event callback. Without it, behaviour is unchanged.
   6. `GET /v1/budget` (SPEC §6) is added, so the pane can show the budget banner on open.
-- **Frozen rules (post-freeze change, like D37):** the callback changes `pipeline.py`, so the git tree hash of `backend/src/brieflint` no longer matches `eval/reports/m5_frozen.json`. The guard is the offline held-out replay (`run_benchmark.py verify`, full and privacy, then compare), which must give **0 diffs**, plus `report.py --check`. The held-out results and README tables are unchanged.
+- **Filled in while building (slice 2):**
+  - "Delivered" can't be confirmed on a socket: a stream whose client has already gone also "sends". A job is therefore deleted `BRIEFLINT_DELIVERED_GRACE_SECONDS` (10) after its last event is sent, so a client that reconnects with `Last-Event-ID` still gets `done`. A test covers this race; it was found by the reconnect test.
+  - A job with no listener for `BRIEFLINT_ORPHAN_GRACE_SECONDS` (30), whether the client never connected or dropped and didn't come back, is cancelled. It ends with an `error` event ("The check was stopped because no one was waiting for it."), and the lock is released. This keeps a closed pane from spending the shared budgets.
+  - The other limits are set in env: `BRIEFLINT_MAX_WAITING_CHECKS` (3) and `BRIEFLINT_EVENTS_KEEP_SECONDS` (120).
+  - Citation extraction runs once, in the POST (off the event loop), to give `citation_count`. The pipeline reuses it.
+  - An exception during the check, or in the stream after the response started, ends the stream with one `error` event, "Something went wrong while checking. Try again.". The log records the exception type and stack frames only (slice 1).
+  - `CheckResponse` is removed from `models.py`. In `types.ts` it stays as a client-side type for what the pane assembles from the stream.
+- **Frozen rules (post-freeze change, like D37):** the callback changes `pipeline.py`, so the git tree hash of `backend/src/brieflint` no longer matches `eval/reports/m5_frozen.json`. The guard is the offline held-out replay (`run_benchmark.py verify`, full and privacy, then compare), which must give **0 diffs**, plus `report.py --check`. The held-out results and README tables are unchanged. Slice 1 also changed `llm.py` (LiteLLM logging only) and `api.py`; the replay covers them too.
 - **Status:** Open (approved for build 2026-12-20)
 
 ## D39: Public budget and the owner's reserve (fills in SPEC §6 abuse protection and §8)

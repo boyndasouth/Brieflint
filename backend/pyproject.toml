@@ -17,6 +17,7 @@ dependencies = [
     "bm25s>=0.3.17",
     "pystemmer>=3.2.1",
     "litellm>=1.113.5",
+    "sse-starlette>=4.0.1",
 ]
 
 [project.optional-dependencies]

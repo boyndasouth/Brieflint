@@ -9,7 +9,13 @@ import logging
 
 import pytest
 import respx
-from conftest import FIXTURES, mock_recorded_lookup, mock_recorded_opinions
+from conftest import (
+    FIXTURES,
+    collect,
+    mock_recorded_lookup,
+    mock_recorded_opinions,
+    stream_check,
+)
 from fastapi.testclient import TestClient
 
 from brieflint.api import SERVER_ERROR, create_app, safe_exception_line
@@ -41,9 +47,9 @@ def _body(*extra: str) -> dict:
     return {"paragraphs": paragraphs}
 
 
-def test_error_mid_check_logs_no_text(all_logs, capfd, monkeypatch):
-    """An exception whose message (and chained cause) quotes document text, raised deep in the
-    pipeline: the log names the exception type and frames only; the client gets a plain 500."""
+def test_error_before_stream_logs_no_text(all_logs, capfd, monkeypatch):
+    """An exception whose message (and chained cause) quotes document text, raised while the POST
+    is handled: the log names the exception type and frames only; the client gets a plain 500."""
 
     def boom(paragraphs):
         try:
@@ -51,7 +57,7 @@ def test_error_mid_check_logs_no_text(all_logs, capfd, monkeypatch):
         except KeyError as inner:
             raise ValueError(f"cannot parse paragraph: {paragraphs[-1].text}") from inner
 
-    monkeypatch.setattr("brieflint.pipeline.extract_document", boom)
+    monkeypatch.setattr("brieflint.api.extract_document", boom)
     with TestClient(create_app()) as client:
         response = client.post("/v1/checks", json=_body(SENTINEL))
     out, err = capfd.readouterr()
@@ -67,7 +73,7 @@ def test_error_response_keeps_cors_headers(monkeypatch):
     def boom(paragraphs):
         raise RuntimeError(SENTINEL)
 
-    monkeypatch.setattr("brieflint.pipeline.extract_document", boom)
+    monkeypatch.setattr("brieflint.api.extract_document", boom)
     with TestClient(create_app()) as client:
         response = client.post(
             "/v1/checks", json=_body(SENTINEL), headers={"Origin": "https://localhost:3000"}
@@ -95,9 +101,9 @@ def test_successful_check_logs_no_text(all_logs, capfd, monkeypatch):
         mock_recorded_lookup(router, "clean_excerpt")
         mock_recorded_opinions(router)
         with TestClient(create_app()) as client:
-            response = client.post("/v1/checks", json=_body(SENTINEL, quoted))
+            _, events = stream_check(client, _body(SENTINEL, quoted))
     out, err = capfd.readouterr()
-    assert response.status_code == 200
+    assert collect(events)["summary"] is not None
     _assert_clean(all_logs.text, out, err)
 
 

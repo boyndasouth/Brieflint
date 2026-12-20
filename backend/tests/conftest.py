@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 from urllib.parse import parse_qs
 
+import httpcore
 import httpx
 import pytest
 import respx
@@ -34,6 +35,9 @@ def mock_recorded_opinions(router: respx.MockRouter) -> respx.Route:
         return httpx.Response(e["status_code"], json=e["json"])
 
     return router.get(OPINIONS_URL).mock(side_effect=handler)
+
+
+_REAL_POOL_REQUEST = httpcore.AsyncConnectionPool.handle_async_request
 
 
 class LiveCallError(AssertionError):
@@ -142,3 +146,75 @@ def recorded_llm(*stems: str):
     complete.versions = versions
     complete.calls = calls
     return complete
+
+
+# --- SSE (DECISIONS D38) --------------------------------------------------------------------
+
+
+def parse_sse(text: str) -> list[tuple[str, dict, int | None]]:
+    """(event, data, id) for each SSE message; comments (pings) are skipped."""
+    out: list[tuple[str, dict, int | None]] = []
+    for block in text.replace("\r\n", "\n").split("\n\n"):
+        name, data, eid = "message", [], None
+        for line in block.split("\n"):
+            if not line or line.startswith(":"):
+                continue
+            key, _, value = line.partition(":")
+            value = value[1:] if value.startswith(" ") else value
+            if key == "event":
+                name = value
+            elif key == "data":
+                data.append(value)
+            elif key == "id":
+                eid = int(value)
+        if data:
+            out.append((name, json.loads("\n".join(data)), eid))
+    return out
+
+
+def stream_check(client, body: dict, headers: dict | None = None):
+    """POST /v1/checks, then read its whole event stream. Returns (202 body, events)."""
+    r = client.post("/v1/checks", json=body, headers=headers or {})
+    assert r.status_code == 202, r.text
+    accepted = r.json()
+    with client.stream("GET", f"/v1/checks/{accepted['check_id']}/events") as s:
+        assert s.status_code == 200
+        assert s.headers["content-type"].startswith("text/event-stream")
+        text = "".join(s.iter_text())
+    return accepted, parse_sse(text)
+
+
+def collect(events: list[tuple[str, dict, int | None]], order: list[str] | None = None) -> dict:
+    """The stream as one result: citations (each id exactly once, in `order` if given), the
+    `done` summary, the last `budget` event and any `error`."""
+    cites = [d for n, d, _ in events if n == "citation"]
+    ids = [c["id"] for c in cites]
+    assert len(ids) == len(set(ids)), "a citation was sent twice"
+    if order is not None:
+        assert sorted(ids) == sorted(order)
+        by_id = {c["id"]: c for c in cites}
+        cites = [by_id[i] for i in order]
+    last = {n: d for n, d, _ in events}
+    return {
+        "citations": cites,
+        "summary": last.get("done"),
+        "budget": last.get("budget"),
+        "error": last.get("error"),
+        "names": [n for n, _, _ in events],
+    }
+
+
+@pytest.fixture
+def allow_loopback(monkeypatch):
+    """Lets HTTP to 127.0.0.1 through (a test's own in-process server); everything else still
+    fails as a live call."""
+
+    async def handle_async_request(self, request):
+        if request.url.host == b"127.0.0.1":
+            return await _REAL_POOL_REQUEST(self, request)
+        raise LiveCallError(f"live HTTP call in a test: {request.url}")
+
+    monkeypatch.setattr(
+        "httpcore._async.connection_pool.AsyncConnectionPool.handle_async_request",
+        handle_async_request,
+    )

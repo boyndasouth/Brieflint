@@ -1,16 +1,23 @@
-"""POST /v1/checks (DECISIONS D12), CORS and the request cap. Recorded responses only."""
+"""POST /v1/checks + GET /v1/checks/{id}/events (DECISIONS D38), CORS and the request cap.
+Recorded responses only."""
 
 import json
 
 import pytest
 import respx
-from conftest import FIXTURES, mock_recorded_lookup, mock_recorded_opinions
+from conftest import (
+    FIXTURES,
+    collect,
+    mock_recorded_lookup,
+    mock_recorded_opinions,
+    stream_check,
+)
 from fastapi.testclient import TestClient
 
 from brieflint import __version__, cli
 from brieflint.api import create_app
 from brieflint.extract import paragraphs_from_text
-from brieflint.models import CheckResponse
+from brieflint.models import CheckSummary, CitationResult
 
 ADDIN_ORIGIN = "https://localhost:3000"
 
@@ -42,25 +49,33 @@ def _request_body(stem: str) -> dict:
         ("altered_excerpt_word", "altered_excerpt"),  # text of fixtures/word/fixture3_altered.docx
     ],
 )
-def test_checks_match_cli(stem, recorded, with_token, capsys):
-    """The pane must show what the CLI shows: same result objects, same summary."""
+def test_stream_matches_cli(stem, recorded, with_token, capsys):
+    """The streamed final result equals the synchronous one (the CLI's --json, which is
+    `run_check`): same result objects, same summary (D38 item 1)."""
     with respx.mock(assert_all_called=False) as router:
         route = mock_recorded_lookup(router, recorded)
         mock_recorded_opinions(router)
         expected = _cli_json(stem, capsys)
         cli_calls = route.call_count
         with TestClient(create_app()) as client:
-            response = client.post("/v1/checks", json=_request_body(stem))
+            accepted, events = stream_check(client, _request_body(stem))
         assert cli_calls >= 1 and route.call_count == 2 * cli_calls  # both really looked up
     assert expected["summary"]["verified"] + expected["summary"]["problems"] > 0
-    assert response.status_code == 200
-    body = response.json()
-    CheckResponse.model_validate(body)
-    assert body["check_id"].startswith("chk_")
-    assert body["citation_count"] == len(expected["citations"])
-    assert body["citations"] == expected["citations"]
-    assert body["summary"] == expected["summary"]
-    assert body["budget_degraded"] is False
+    assert accepted["check_id"].startswith("chk_")
+    assert accepted["citation_count"] == len(expected["citations"])
+    got = collect(events, order=[c["id"] for c in expected["citations"]])
+    for c in got["citations"]:
+        CitationResult.model_validate(c)
+    CheckSummary.model_validate(got["summary"])
+    assert got["citations"] == expected["citations"]
+    assert got["summary"] == expected["summary"]
+    assert got["budget"] is None and got["error"] is None
+    # Shape of the stream: starts with progress, ends with done, progress never goes back.
+    assert got["names"][0] == "progress" and got["names"][-1] == "done"
+    progress = [d for n, d, _ in events if n == "progress"]
+    assert [p["done"] for p in progress] == sorted(p["done"] for p in progress)
+    assert progress[-1]["done"] == progress[-1]["total"] == len(expected["citations"])
+    assert [i for _, _, i in events] == list(range(1, len(events) + 1))
 
 
 def test_word_paragraph_ids_are_kept(with_token):
@@ -75,8 +90,8 @@ def test_word_paragraph_ids_are_kept(with_token):
             # The recorded lookup text differs, so CourtListener is not stubbed for it: run
             # offline by clearing the token for this app.
             client.app.state.services.cl = None
-            body = client.post("/v1/checks", json={"paragraphs": paragraphs}).json()
-    (c,) = body["citations"]
+            _, events = stream_check(client, {"paragraphs": paragraphs})
+    (c,) = collect(events)["citations"]
     assert c["paragraph_id"] == "3"
     assert c["verdict"] == "unverifiable"
 

@@ -114,10 +114,15 @@ export interface CitationResult {
   notes?: string[];
 }
 
-// SSE events (GET /checks/{id}/events)
+// SSE events (GET /checks/{id}/events, DECISIONS D38)
+/** What the server is doing, so the pane can say "Waiting for another check to finish…". */
+export type ProgressStage = "queued" | "looking_up" | "quotes" | "propositions";
+
+/** `done` of `total` citations have their final result. */
 export interface ProgressEvent {
   done: number;
   total: number;
+  stage?: ProgressStage | null;
 }
 
 export interface BudgetEvent {
@@ -150,8 +155,8 @@ export type CheckEvent =
   | { event: "done"; data: CheckSummary }
   | { event: "error"; data: ErrorEvent };
 
-// POST /v1/checks, non-streaming (DECISIONS D12, until SSE in M6). `citations` are exactly the
-// objects the M6 `citation` events will carry and `summary` the `done` payload.
+// Client-side only (not a server response since D38): the pane's view of a check, assembled
+// from the stream. `citations` are the `citation` events, `summary` the `done` payload.
 export interface CheckResponse {
   check_id: string;
   citation_count: number;

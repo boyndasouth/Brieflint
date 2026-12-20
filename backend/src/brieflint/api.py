@@ -1,8 +1,9 @@
-"""FastAPI app (SPEC §6, DECISIONS D12).
+"""FastAPI app (SPEC §6, DECISIONS D12, D38).
 
-M2: `POST /v1/checks` answers with every result at once (no SSE until M6), plus `GET /health`.
+`POST /v1/checks` starts a check and answers 202; `GET /v1/checks/{id}/events` streams its
+results (SSE). `GET /health`, `GET /v1/health`, `GET /v1/budget`.
 Document text is processed in memory and never logged or stored: logs carry ids, counts and
-timings only.
+timings only. Errors are logged as exception type and stack frames, never the message.
 """
 
 from __future__ import annotations
@@ -17,24 +18,33 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 
-from fastapi import APIRouter, FastAPI, Request
+from fastapi import APIRouter, FastAPI, Header, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sse_starlette import EventSourceResponse, ServerSentEvent
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from brieflint import __version__, cli
 from brieflint.cache import Cache, open_cache
 from brieflint.courtlistener import DEFAULT_BASE_URL, CourtListener
 from brieflint.evidence import strip_unverified
+from brieflint.extract import Document, extract_document
+from brieflint.jobs import Job, JobManager
 from brieflint.llm import quiet_llm_logging
 from brieflint.models import (
     MAX_REQUEST_CHARS,
+    BudgetEvent,
+    CheckAccepted,
     CheckRequest,
-    CheckResponse,
+    CitationResult,
     ErrorEvent,
     Health,
+    Paragraph,
+    ProgressEvent,
+    ProgressStage,
 )
+from brieflint.models import Budget as BudgetStatus
 from brieflint.nli import NLI, get_nli
 from brieflint.pipeline import run_check
 from brieflint.ratelimit import Budget, LimitConfig
@@ -54,8 +64,10 @@ class Services:
     nli: NLI | None = None  # loaded once at startup (D24)
     # One check at a time: keeps the shared CourtListener budget and the SQLite cache simple.
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    jobs: JobManager = field(default_factory=JobManager)
 
     async def aclose(self) -> None:
+        await self.jobs.aclose()
         await self.cache.close()
         if self.cl is not None:
             log.info(self.cl.stats_line())
@@ -96,13 +108,19 @@ class EnvCORSMiddleware:
                 self.app,
                 allow_origins=cors_origins(),
                 allow_methods=["GET", "POST"],
-                allow_headers=["Content-Type"],
+                # Last-Event-ID: a reconnecting stream resumes where it stopped (D38 item 3).
+                allow_headers=["Content-Type", "Last-Event-ID"],
                 max_age=600,
             )
         await self._inner(scope, receive, send)
 
 
 SERVER_ERROR = "Something went wrong on the server. Try again."
+CHECK_FAILED = "Something went wrong while checking. Try again."
+CHECK_STOPPED = "The check was stopped because no one was waiting for it. Run it again."
+BUSY = "Brieflint is busy. Try again in a minute."
+EXPIRED = "This check has finished or expired. Run the check again."
+PING_SECONDS = 15
 
 
 def safe_exception_line(exc: BaseException) -> str:
@@ -172,44 +190,77 @@ async def health() -> Health:
     return Health(version=__version__)
 
 
-async def create_check(body: CheckRequest, request: Request) -> CheckResponse | JSONResponse:
-    total_chars = sum(len(p.text) for p in body.paragraphs)
-    if total_chars > max_request_chars():
-        return _error(
-            413,
-            f"This document is too long to check at once ({total_chars:,} characters; the "
-            f"limit is {max_request_chars():,}). Check it in parts.",
-        )
-    ids = [p.id for p in body.paragraphs]
-    if len(set(ids)) != len(ids):
-        return _error(422, "Each paragraph needs a unique id.")
+def courtlistener_remaining(services: Services) -> int | None:
+    return services.cl.budget.remaining_requests() if services.cl is not None else None
 
+
+async def budget(request: Request) -> BudgetStatus:
     services: Services = request.app.state.services
-    check_id = f"chk_{secrets.token_hex(8)}"
+    remaining = courtlistener_remaining(services)
+    return BudgetStatus(courtlistener_remaining=remaining, degraded=remaining == 0)
+
+
+class _JobEvents:
+    """PipelineEvents sink: forwards progress and finished citations to the job."""
+
+    def __init__(self, job: Job) -> None:
+        self.job = job
+
+    def progress(self, stage: ProgressStage, done: int, total: int) -> None:
+        self.job.emit("progress", ProgressEvent(done=done, total=total, stage=stage))
+
+    def citation(self, result: CitationResult) -> None:
+        strip_unverified([result])  # D25 item 5: no unverified snippet leaves the server
+        self.job.emit("citation", result)
+
+
+async def _run_job(
+    job: Job, services: Services, paragraphs: list[Paragraph], doc: Document, body: CheckRequest
+) -> None:
+    """The check behind one job. Every outcome ends in exactly one `done` or `error` event."""
     started = time.perf_counter()
-    async with services.lock:
-        run = await run_check(
-            body.paragraphs,
-            cl=services.cl,
-            cache=services.cache,
-            depth=body.options.depth,
-            # D25: enforced here, on the server. The pipeline makes no LLM call when it is set.
-            privacy_mode=body.options.privacy_mode,
-            nli=services.nli,
+    total_chars = sum(len(p.text) for p in paragraphs)
+    try:
+        if services.lock.locked():
+            job.emit("progress", ProgressEvent(done=0, total=job.citation_count, stage="queued"))
+        async with services.lock:
+            run = await run_check(
+                paragraphs,
+                cl=services.cl,
+                cache=services.cache,
+                depth=body.options.depth,
+                # D25: enforced here, on the server. The pipeline makes no LLM call when set.
+                privacy_mode=body.options.privacy_mode,
+                nli=services.nli,
+                events=_JobEvents(job),
+                extracted=doc,
+            )
+        strip_unverified(run.results)
+        summary = summarize(
+            run.results,
+            footnotes_checked=any(p.location == "footnote" for p in paragraphs),
+            quotes_over_limit=run.quotes_over_limit,
+            propositions_over_limit=run.propositions_over_limit,
         )
-    strip_unverified(run.results)
-    summary = summarize(
-        run.results,
-        quotes_over_limit=run.quotes_over_limit,
-        propositions_over_limit=run.propositions_over_limit,
-    )
+        if run.budget_degraded:
+            remaining = courtlistener_remaining(services)
+            job.emit("budget", BudgetEvent(courtlistener_remaining=remaining, degraded=True))
+        job.emit("done", summary)
+    except asyncio.CancelledError:
+        log.info("%s: stopped after %.2fs", job.check_id, time.perf_counter() - started)
+        job.emit("error", ErrorEvent(message=CHECK_STOPPED))
+        raise
+    except Exception as exc:  # noqa: BLE001 - one plain error event, never the message
+        log.error("%s: check failed: %s", job.check_id, safe_exception_line(exc))
+        job.emit("error", ErrorEvent(message=CHECK_FAILED))
+        return
     log.info(
         "%s: %d paragraphs, %d chars, %d citations (%d problem, %d warning, %d unverifiable, "
         "%d verified, %d not checked), %d lookups, %d cache hits, %d quotes, "
         "%d opinion requests, %d quotes over limit, %d propositions (%d over limit, stages %s, "
         "%d LLM calls, %d downgrades), privacy=%s, %.2fs",
-        check_id,
-        len(body.paragraphs),
+        job.check_id,
+        len(paragraphs),
         total_chars,
         summary.citations,
         summary.problems,
@@ -230,12 +281,59 @@ async def create_check(body: CheckRequest, request: Request) -> CheckResponse | 
         body.options.privacy_mode,
         time.perf_counter() - started,
     )
-    return CheckResponse(
-        check_id=check_id,
-        citation_count=len(run.results),
-        citations=run.results,
-        summary=summary,
-        budget_degraded=run.budget_degraded,
+
+
+async def create_check(body: CheckRequest, request: Request) -> JSONResponse:
+    total_chars = sum(len(p.text) for p in body.paragraphs)
+    if total_chars > max_request_chars():
+        return _error(
+            413,
+            f"This document is too long to check at once ({total_chars:,} characters; the "
+            f"limit is {max_request_chars():,}). Check it in parts.",
+        )
+    ids = [p.id for p in body.paragraphs]
+    if len(set(ids)) != len(ids):
+        return _error(422, "Each paragraph needs a unique id.")
+
+    services: Services = request.app.state.services
+    if not services.jobs.has_room():
+        return _error(503, BUSY)
+    # Extraction is CPU work: off the event loop, so open streams keep flowing.
+    doc = await asyncio.to_thread(extract_document, body.paragraphs)
+    if not services.jobs.has_room():
+        return _error(503, BUSY)
+    check_id = f"chk_{secrets.token_hex(8)}"
+    job = Job(check_id, len(doc.citations))
+    services.jobs.start(job, _run_job(job, services, body.paragraphs, doc, body))
+    accepted = CheckAccepted(check_id=check_id, citation_count=job.citation_count)
+    return JSONResponse(status_code=202, content=accepted.model_dump())
+
+
+async def check_events(
+    check_id: str,
+    request: Request,
+    last_event_id: str | None = Header(default=None, alias="Last-Event-ID"),
+) -> EventSourceResponse | JSONResponse:
+    services: Services = request.app.state.services
+    job = services.jobs.get(check_id)
+    if job is None:
+        return _error(404, EXPIRED)
+    last = int(last_event_id) if last_event_id and last_event_id.isdigit() else 0
+
+    async def events() -> AsyncIterator[ServerSentEvent]:
+        try:
+            async for e in services.jobs.stream(job, last):
+                yield ServerSentEvent(data=e.data, event=e.name, id=str(e.id))
+        except Exception as exc:  # noqa: BLE001 - after the response started: no 500 possible
+            log.error("%s: stream failed: %s", check_id, safe_exception_line(exc))
+            yield ServerSentEvent(
+                data=ErrorEvent(message=CHECK_FAILED).model_dump_json(), event="error"
+            )
+
+    return EventSourceResponse(
+        events(),
+        ping=PING_SECONDS,
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
 
 
@@ -268,7 +366,13 @@ def create_app(services: Services | None = None) -> FastAPI:
     app.add_api_route("/health", health, methods=["GET"])
     v1 = APIRouter(prefix="/v1")
     v1.add_api_route("/health", health, methods=["GET"])
-    v1.add_api_route("/checks", create_check, methods=["POST"], response_model=CheckResponse)
+    v1.add_api_route("/budget", budget, methods=["GET"])
+    v1.add_api_route(
+        "/checks", create_check, methods=["POST"], status_code=202, response_model=CheckAccepted
+    )
+    v1.add_api_route(
+        "/checks/{check_id}/events", check_events, methods=["GET"], response_model=None
+    )
     app.include_router(v1)
     return app
 
