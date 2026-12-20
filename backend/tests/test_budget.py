@@ -256,11 +256,17 @@ class Script:
 OK = {"choices": [{"message": {"content": "{}"}}], "usage": {}}
 
 
-def _gate(script, cap: int = 80, sleeps: list | None = None) -> CheckGate:
+def _gate(script, cap: int = 80, sleeps: list | None = None, max_wait: float = 60) -> CheckGate:
     async def sleep(s):
         (sleeps if sleeps is not None else []).append(s)
 
-    return CheckGate(GroqDay(SQLiteCache(), cap=cap), script, sleep=sleep, short_max_s=20)
+    return CheckGate(
+        GroqDay(SQLiteCache(), cap=cap),
+        script,
+        sleep=sleep,
+        short_max_s=20,
+        max_wait_per_check_s=max_wait,
+    )
 
 
 async def test_short_429_waits_once_then_retries():
@@ -282,6 +288,39 @@ async def test_second_short_429_on_one_claim_falls_back():
     assert gate.note() == NOTE_BUSY and not gate.out
     gate.begin_claim()  # the next claim tries again
     assert await gate.complete(GROQ, [], {}) == OK
+
+
+async def test_short_waits_stop_at_the_per_check_cap():
+    """D39 amendment: at most GROQ_MAX_WAIT_PER_CHECK_SECONDS of short waits per check; after
+    that, a short 429 sends the claim to NLI with the busy note (Groq isn't turned off)."""
+    sleeps: list[float] = []
+    short = {"retry-after": "15"}
+    script = Script(
+        _rate_limit(short),
+        OK,  # claim 1: waits 15 (15 in total)
+        _rate_limit(short),
+        OK,  # claim 2: waits 15 (30)
+        _rate_limit(short),  # claim 3: 30 + 15 > 40 -> no wait, busy
+        OK,  # claim 4: no 429, still asks Groq
+    )
+    gate = _gate(script, sleeps=sleeps, max_wait=40)
+    for _ in range(2):
+        gate.begin_claim()
+        assert await gate.complete(GROQ, [], {}) == OK
+    gate.begin_claim()
+    with pytest.raises(LLMUnavailable):
+        await gate.complete(GROQ, [], {})
+    assert gate.note() == NOTE_BUSY and not gate.out
+    gate.begin_claim()
+    assert await gate.complete(GROQ, [], {}) == OK
+    assert sleeps == [15.0, 15.0] and gate.waited_s == 30.0
+
+
+def test_wait_cap_is_configurable(monkeypatch):
+    monkeypatch.setenv("GROQ_MAX_WAIT_PER_CHECK_SECONDS", "5")
+    assert CheckGate(GroqDay(SQLiteCache())).max_wait_per_check_s == 5.0
+    monkeypatch.delenv("GROQ_MAX_WAIT_PER_CHECK_SECONDS")
+    assert CheckGate(GroqDay(SQLiteCache())).max_wait_per_check_s == 60.0
 
 
 async def test_long_429_falls_back_for_this_claim_only():

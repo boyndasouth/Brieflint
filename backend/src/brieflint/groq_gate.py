@@ -8,7 +8,8 @@ the production database (counts only), plus "exhausted" when Groq itself says th
 - 429 with `x-ratelimit-remaining-requests` = 0 (Groq: "Always refers to Requests Per Day"), or a
   `retry-after` of 60 s or more (no per-minute window asks for that): Groq is out for the rest of
   the check;
-- 429 with `retry-after` <= `GROQ_SHORT_WAIT_MAX_SECONDS` (20): wait once for this claim, retry;
+- 429 with `retry-after` <= `GROQ_SHORT_WAIT_MAX_SECONDS` (20): wait once for this claim, retry,
+  as long as the check's waits stay within `GROQ_MAX_WAIT_PER_CHECK_SECONDS` (60) in total;
 - any other 429 (longer wait, or no `retry-after`): this claim falls back, the next one tries.
 
 Headers documented at https://console.groq.com/docs/rate-limits (read 2026-12-20): `retry-after`
@@ -164,14 +165,22 @@ class CheckGate:
         *,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         short_max_s: float | None = None,
+        max_wait_per_check_s: float | None = None,
+        privacy_mode: bool = False,
     ) -> None:
         self.day = day
+        self.privacy_mode = privacy_mode  # D25: a second guard; judge() already refuses
         self.inner = inner  # None: the real LiteLLM call, looked up at call time
         self.sleep = sleep
         self.short_max_s = (
             float(_int_env("GROQ_SHORT_WAIT_MAX_SECONDS", 20))
             if short_max_s is None
             else short_max_s
+        )
+        self.max_wait_per_check_s = (
+            float(_int_env("GROQ_MAX_WAIT_PER_CHECK_SECONDS", 60))
+            if max_wait_per_check_s is None
+            else max_wait_per_check_s
         )
         self.out = False  # Groq unavailable for the rest of this check
         self.waited_s = 0.0
@@ -199,6 +208,7 @@ class CheckGate:
     async def _call(
         self, model: str, msgs: list[dict[str, str]], fmt: dict[str, Any]
     ) -> dict[str, Any]:
+        llm.assert_allowed(self.privacy_mode)  # every attempt, retries and fallbacks included
         return await (self.inner or llm._litellm_complete)(model, msgs, fmt)
 
     async def complete(
@@ -219,7 +229,8 @@ class CheckGate:
                     await self.day.add()  # it reached Groq; count it
                     raise
                 what, wait = kind
-                if what == "short" and not self._waited_this_claim:
+                within_cap = self.waited_s + (wait or 0.0) <= self.max_wait_per_check_s
+                if what == "short" and not self._waited_this_claim and within_cap:
                     self._waited_this_claim = True
                     self.waited_s += wait or 0.0
                     log.info("groq: short rate limit, waiting %.1fs", wait or 0.0)
