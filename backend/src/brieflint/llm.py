@@ -159,7 +159,20 @@ async def _litellm_complete(
         timeout=TIMEOUT_S,
         num_retries=0,
     )
-    return resp.model_dump()
+    out = resp.model_dump()
+    out["_ratelimit"] = ratelimit_headers(resp)  # D39: Groq's requests-left-today header
+    return out
+
+
+def ratelimit_headers(resp: Any) -> dict[str, str]:
+    """x-ratelimit-* headers LiteLLM kept from the provider (keys may carry "llm_provider-")."""
+    hidden = getattr(resp, "_hidden_params", None) or {}
+    out = {}
+    for k, v in (hidden.get("additional_headers") or {}).items():
+        key = str(k).lower().removeprefix("llm_provider-")
+        if key.startswith("x-ratelimit-"):
+            out[key] = str(v)
+    return out
 
 
 def gemini_fallback_enabled() -> bool:

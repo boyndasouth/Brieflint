@@ -125,9 +125,13 @@ export interface ProgressEvent {
   stage?: ProgressStage | null;
 }
 
+/** D39: something this check needed was rationed. No provider counters or reserve size. */
 export interface BudgetEvent {
-  courtlistener_remaining: number | null;
   degraded: boolean;
+  /** The public CourtListener allowance for today isn't used up. */
+  checking_available: boolean;
+  /** AI review (the C4 judge) can still run today. */
+  ai_review_available: boolean;
 }
 
 export interface CheckSummary {
@@ -171,7 +175,15 @@ export interface Health {
   version: string;
 }
 
+/** GET /v1/budget (D39): only what a visitor needs to know. */
 export interface Budget {
-  courtlistener_remaining: number | null;
   degraded: boolean;
+  /** A check can start today (public CourtListener allowance left). */
+  checking_available: boolean;
+  /** AI review (the C4 judge) can still run today. */
+  ai_review_available: boolean;
+  /** For the caller's own client. */
+  checks_left_this_hour: number;
+  /** Accepted checks today whose client IP couldn't be read (one shared bucket). */
+  checks_without_client_ip_today: number;
 }

@@ -154,8 +154,11 @@ class ProgressEvent(_Model):
 
 
 class BudgetEvent(_Model):
-    courtlistener_remaining: int | None
+    """D39: something this check needed was rationed. No provider counters or reserve size."""
+
     degraded: bool
+    checking_available: bool = True  # the public CourtListener allowance for today isn't used up
+    ai_review_available: bool = True  # the judge (Groq) can still be asked today
 
 
 class CheckSummary(_Model):
@@ -187,5 +190,10 @@ class Health(_Model):
 
 
 class Budget(_Model):
-    courtlistener_remaining: int | None
+    """GET /v1/budget (D39): only what a visitor needs to know."""
+
     degraded: bool
+    checking_available: bool  # a check can start today (public CourtListener allowance left)
+    ai_review_available: bool  # AI review (C4 judge) can still run today
+    checks_left_this_hour: int  # for the caller's own client bucket
+    checks_without_client_ip_today: int  # accepted checks in the shared "unknown" bucket

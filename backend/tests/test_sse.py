@@ -274,10 +274,13 @@ async def test_disconnect_mid_check_stops_it_and_frees_the_lock(
     assert events[-1][0] == "done"
 
 
+@pytest.mark.parametrize("ping", ["15", "0.05"])
 async def test_reconnect_with_last_event_id_resumes(
-    with_token, monkeypatch, blocked_fetch, allow_loopback
+    ping, with_token, monkeypatch, blocked_fetch, allow_loopback
 ):
+    """Resume after a drop; with fast heartbeats too (they carry no id and must not shift ids)."""
     monkeypatch.setenv("BRIEFLINT_ORPHAN_GRACE_SECONDS", "30")
+    monkeypatch.setenv("BRIEFLINT_SSE_PING_SECONDS", ping)
     app = create_app()
     with respx.mock(assert_all_called=False) as router:
         router.route(host="127.0.0.1").pass_through()  # the test's own server
@@ -289,10 +292,14 @@ async def test_reconnect_with_last_event_id_resumes(
             async with http.stream("GET", f"/v1/checks/{check_id}/events") as s:
                 first = await _read_events(s, 2)
             last = first[-1][2]
-            blocked_fetch.set()
+            # Released only after the reconnect has been quiet for a while: heartbeats flow.
+            asyncio.get_running_loop().call_later(0.4, blocked_fetch.set)
             headers = {"Last-Event-ID": str(last)}
             async with http.stream("GET", f"/v1/checks/{check_id}/events", headers=headers) as s:
-                rest = parse_sse((await s.aread()).decode())
+                raw = (await s.aread()).decode()
+            rest = parse_sse(raw)
+    if ping == "0.05":
+        assert raw.count(": ping") >= 2
     assert rest[0][2] == last + 1
     assert rest[-1][0] == "done"
     ids = [e[2] for e in first] + [e[2] for e in rest]
@@ -305,6 +312,7 @@ async def test_terminal_event_into_a_dead_connection_can_still_be_resumed():
     jobs = JobManager(max_waiting=3, keep_seconds=60, orphan_grace=60, delivered_grace=5)
     job = Job("j", 1)
     jobs.start(job, asyncio.sleep(0))
+    await asyncio.sleep(0)  # let the task start
     job.emit("progress", ProgressEvent(done=0, total=1))
     job.emit("done", ProgressEvent(done=1, total=1))
     async for _ in jobs.stream(job):  # the stale stream drains everything, terminal included

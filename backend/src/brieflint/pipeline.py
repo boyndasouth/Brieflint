@@ -398,6 +398,7 @@ async def run_checks(
     llm_complete: Complete | None = None,
     events: PipelineEvents | None = None,
     extracted: list[Document] | None = None,
+    llm_gate: proposition.LLMGate | None = None,
 ) -> list[CheckRun]:
     """Check several documents with ONE batched lookup of their unique cache misses.
 
@@ -405,7 +406,8 @@ async def run_checks(
     opinion-fetch cap applies per document and is shared by C3 and C4. `privacy_mode` means no
     LLM call, ever (D25). `nli` is the loaded model (None: no NLI stage); `llm_complete` replaces
     the LiteLLM call (tests replay recorded responses). `events` receives streaming events (D38;
-    one document only); `extracted` skips extraction when the caller already did it.
+    one document only); `extracted` skips extraction when the caller already did it; `llm_gate`
+    is the server's public Groq budget (D39), whose `complete` the caller passes as `llm_complete`.
     """
     c4_available = nli is not None or (not privacy_mode and bool(providers()))
     if events is not None and len(documents) != 1:
@@ -431,7 +433,9 @@ async def run_checks(
             checked, over, requests, hits, quote_degraded, loaded = await _check_quotes(
                 res, cl=cl, cache=cache, max_fetches=cap
             )
-        ctx = proposition.PropositionContext(nli, privacy_mode, complete=llm_complete)
+        ctx = proposition.PropositionContext(
+            nli, privacy_mode, complete=llm_complete, gate=llm_gate
+        )
         p_checked = p_over = 0
         if depth == "full" and c4_available:
             emit.stage("propositions")
@@ -513,6 +517,7 @@ async def run_check(
     llm_complete: Complete | None = None,
     events: PipelineEvents | None = None,
     extracted: Document | None = None,
+    llm_gate: proposition.LLMGate | None = None,
 ) -> CheckRun:
     (run,) = await run_checks(
         [paragraphs],
@@ -525,5 +530,6 @@ async def run_check(
         llm_complete=llm_complete,
         events=events,
         extracted=None if extracted is None else [extracted],
+        llm_gate=llm_gate,
     )
     return run

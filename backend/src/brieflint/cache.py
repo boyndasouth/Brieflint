@@ -2,7 +2,7 @@
 
 Stores only public data: the normalized citation string (e.g. "925 F.3d 1339"), CourtListener's
 per-citation status, the public cluster records it returned, and public opinion text keyed by
-cluster ID. Never document text.
+cluster ID, and daily usage counts (e.g. Groq calls per UTC day, D39). Never document text.
 
 Backends:
 - `SQLiteCache`: stdlib sqlite3; a file for the CLI, ":memory:" for tests.
@@ -40,6 +40,15 @@ CREATE TABLE IF NOT EXISTS opinion_text (
     cluster_id INTEGER PRIMARY KEY,
     opinions TEXT NOT NULL,
     fetched_at REAL NOT NULL
+)
+"""
+
+_COUNTER_SCHEMA = """
+CREATE TABLE IF NOT EXISTS daily_counter (
+    name TEXT NOT NULL,
+    day TEXT NOT NULL,
+    count INTEGER NOT NULL,
+    PRIMARY KEY (name, day)
 )
 """
 
@@ -83,6 +92,10 @@ class Cache(Protocol):
 
     async def put_opinions(self, cluster_id: int, opinions: list[dict[str, Any]]) -> None: ...
 
+    async def get_count(self, name: str, day: str) -> int: ...
+
+    async def add_count(self, name: str, day: str, n: int = 1) -> int: ...
+
     async def close(self) -> None: ...
 
 
@@ -94,6 +107,7 @@ class _DbApiCache:
         self._clock = clock
         self._conn.execute(_SCHEMA)
         self._conn.execute(_OPINION_SCHEMA)
+        self._conn.execute(_COUNTER_SCHEMA)
         self._conn.commit()
 
     def _get(self, citations: list[str]) -> dict[str, CachedLookup]:
@@ -141,6 +155,21 @@ class _DbApiCache:
         )
         self._conn.commit()
 
+    def _get_count(self, name: str, day: str) -> int:
+        row = self._conn.execute(
+            "SELECT count FROM daily_counter WHERE name = ? AND day = ?", (name, day)
+        ).fetchone()
+        return int(row[0]) if row else 0
+
+    def _add_count(self, name: str, day: str, n: int) -> int:
+        self._conn.execute(
+            "INSERT INTO daily_counter (name, day, count) VALUES (?, ?, ?) "
+            "ON CONFLICT (name, day) DO UPDATE SET count = count + excluded.count",
+            (name, day, n),
+        )
+        self._conn.commit()
+        return self._get_count(name, day)
+
 
 class SQLiteCache(_DbApiCache):
     def __init__(self, path: str | Path = ":memory:", clock: Any = time.time) -> None:
@@ -161,6 +190,12 @@ class SQLiteCache(_DbApiCache):
 
     async def put_opinions(self, cluster_id: int, opinions: list[dict[str, Any]]) -> None:
         self._put_opinions(cluster_id, opinions)
+
+    async def get_count(self, name: str, day: str) -> int:
+        return self._get_count(name, day)
+
+    async def add_count(self, name: str, day: str, n: int = 1) -> int:
+        return self._add_count(name, day, n)
 
     async def close(self) -> None:
         self._conn.close()
@@ -190,6 +225,12 @@ class LibsqlCache(_DbApiCache):
 
     async def put_opinions(self, cluster_id: int, opinions: list[dict[str, Any]]) -> None:
         await asyncio.to_thread(self._put_opinions, cluster_id, opinions)
+
+    async def get_count(self, name: str, day: str) -> int:
+        return await asyncio.to_thread(self._get_count, name, day)
+
+    async def add_count(self, name: str, day: str, n: int = 1) -> int:
+        return await asyncio.to_thread(self._add_count, name, day, n)
 
     async def close(self) -> None:
         await asyncio.to_thread(self._conn.sync)

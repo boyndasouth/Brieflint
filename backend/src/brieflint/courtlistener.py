@@ -125,6 +125,21 @@ class CourtListener:
     async def aclose(self) -> None:
         await self.client.aclose()
 
+    async def usage_rows(self) -> list[dict[str, Any]]:
+        """GET /api-usage/ `current_usage` rows (D2). Its own throttle ("api_usage": 10/min,
+        120/hour), not the `user` quota, so it isn't counted in the budget. Raises
+        CourtListenerError on anything but 200."""
+        try:
+            resp = await self.client.get(
+                f"{self.base_url}/api-usage/", headers={"Authorization": f"Token {self.token}"}
+            )
+        except httpx.HTTPError as exc:
+            raise CourtListenerError("CourtListener usage request failed.") from exc
+        if resp.status_code != 200:
+            raise CourtListenerError(f"CourtListener usage error (HTTP {resp.status_code}).")
+        rows = resp.json().get("current_usage") or []
+        return [r for r in rows if isinstance(r, dict)]
+
     async def _request(
         self,
         method: str,

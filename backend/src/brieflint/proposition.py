@@ -20,6 +20,7 @@ import logging
 import os
 import re
 from dataclasses import dataclass, field
+from typing import Protocol
 
 from brieflint.claims import Claim
 from brieflint.evidence import (
@@ -159,6 +160,8 @@ class PropositionContext:
     nli: NLI | None
     privacy_mode: bool
     complete: Complete | None = None  # tests inject recorded responses here
+    # D39: the server's public Groq budget (groq_gate.CheckGate); None in the CLI and eval.
+    gate: LLMGate | None = None
     judge_stats: JudgeStats = field(default_factory=JudgeStats)
     stages: dict[str, int] = field(default_factory=dict)  # stage that decided -> count
     nli_calls: int = 0
@@ -244,7 +247,39 @@ def _verified(snippet: str, opinion_text: str, url: str) -> Evidence:
     return make_evidence(snippet, opinion_text, url)
 
 
+class LLMGate(Protocol):
+    """What check_claim needs from groq_gate.CheckGate (D39)."""
+
+    def begin_claim(self) -> None: ...
+
+    def blocked(self) -> bool: ...
+
+    def note(self) -> str | None: ...
+
+
+def _with_note(o: CheckOutcome, note: str) -> CheckOutcome:
+    """D39: say why a claim got no AI review. The signal (and so the verdict) is unchanged."""
+    finding = o.finding.model_copy(update={"summary": f"{o.finding.summary} {note}"})
+    return CheckOutcome(o.signal, finding)
+
+
 async def check_claim(
+    claim: Claim,
+    citation: str,
+    opinions: list[OpinionText],
+    url: str,
+    ctx: PropositionContext,
+) -> CheckOutcome:
+    """C4 for one claim; with a budget gate, a claim that got no AI review says why (D39)."""
+    if ctx.gate is None:
+        return await _check_claim(claim, citation, opinions, url, ctx)
+    ctx.gate.begin_claim()
+    o = await _check_claim(claim, citation, opinions, url, ctx)
+    note = ctx.gate.note()
+    return _with_note(o, note) if note else o
+
+
+async def _check_claim(
     claim: Claim,
     citation: str,
     opinions: list[OpinionText],
@@ -291,6 +326,8 @@ async def check_claim(
     )
 
     use_llm = not ctx.privacy_mode and bool(providers()) and bool(top)
+    if use_llm and ctx.gate is not None and ctx.gate.blocked():
+        use_llm = False  # D39: Groq is out for the rest of this check
     result: JudgeResult | None = None
     if use_llm:
         result = await judge(

@@ -65,6 +65,12 @@ def _no_live_env(monkeypatch, tmp_path):
         "BRIEFLINT_NLI", "off"
     )  # CI never loads the model (D24); tests inject a stub
     monkeypatch.setattr("brieflint.cli.load_env", lambda: None)
+    # D39: no CourtListener usage sync (it would be a live call); budget tests set their own
+    # per-IP limit and reserve.
+    monkeypatch.setenv("CL_USAGE_SYNC_SECONDS", "0")
+    monkeypatch.setenv("PER_IP_CHECKS_PER_HOUR", "1000")
+    for name in ("BRIEFLINT_CLIENT_IP_HEADER", "CL_OWNER_RESERVE", "GROQ_PUBLIC_DAILY_CAP"):
+        monkeypatch.delenv(name, raising=False)
 
     # Any HTTP request that respx doesn't intercept fails. respx patches over this inside each
     # `respx.mock` block; it only patches a method with the original name, hence the name.

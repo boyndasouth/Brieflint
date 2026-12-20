@@ -158,6 +158,8 @@ class Budget:
         }
         self.citations = SlidingWindow(config.citations_per_minute, 60, clock)
         self.lock = asyncio.Lock()
+        # D39: requests per day the server leaves untouched (the owner's headroom). 0 = none.
+        self.day_reserve = 0
 
     @staticmethod
     def settle(reservation: Reservation) -> None:
@@ -171,8 +173,18 @@ class Budget:
         return max(1, min(self.config.citation_batch_max, self.config.citations_per_minute))
 
     def remaining_requests(self) -> int:
-        """Requests available right now (smallest user window), for the `budget` event."""
-        return int(min(b.remaining() for b in self.user.values()))
+        """Requests available right now (smallest user window), for the `budget` event. With a
+        day reserve (D39), the reserve is not available."""
+        day_left = self.user["day"].remaining() - self.day_reserve
+        return max(0, int(min(day_left, *(b.remaining() for b in self.user.values()))))
+
+    def public_day_left(self) -> int:
+        """Requests left today above the reserve (D39)."""
+        return max(0, int(self.user["day"].remaining() - self.day_reserve))
+
+    def _check_reserve(self) -> None:
+        if self.user["day"].remaining() - 1 < self.day_reserve:
+            raise BudgetExhausted(BUDGET_MESSAGE)
 
     def _wait_for(self, citations: int) -> float:
         waits = [b.wait_time(1) for b in self.user.values()]
@@ -182,6 +194,7 @@ class Budget:
     async def acquire_lookup(self, citations: int) -> Reservation:
         """Reserve one Citation Lookup request for `citations` citations, waiting briefly."""
         async with self.lock:
+            self._check_reserve()
             wait = self._wait_for(citations)
             if wait > self.max_wait_s:
                 raise BudgetExhausted(BUDGET_MESSAGE)
@@ -194,6 +207,7 @@ class Budget:
     async def acquire_request(self) -> Reservation:
         """Reserve one ordinary API request (e.g. an opinion fetch): `user` windows only."""
         async with self.lock:
+            self._check_reserve()
             wait = max(b.wait_time(1) for b in self.user.values())
             if wait > self.max_wait_s:
                 raise BudgetExhausted(BUDGET_MESSAGE)

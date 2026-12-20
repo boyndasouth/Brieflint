@@ -793,6 +793,21 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
      - **When Groq is out,** C4 runs NLI only, the same path as privacy mode. NLI alone never gives a problem (D22). Undecided claims get "AI review isn't available right now (daily limit). Checked by automated comparison only."
      - The `budget` event and `GET /v1/budget` add `ai_review_available: bool`. The pane shows a banner.
 - **Tests:** one for each path: per-IP 429, refused at start, CourtListener cap mid-check, short Groq 429 (wait, and too long to wait), daily Groq 429, Groq cap reached.
+- **Amended at slice 3 approval (2026-12-20):**
+  - The client-IP header is configurable (`BRIEFLINT_CLIENT_IP_HEADER`, default `x-forwarded-for`, rightmost entry; `-` means the socket peer, for local development). A missing or unparsable value goes to one shared "unknown" bucket that has the same limit: the server never fails open. `/v1/budget` shows how many checks went into that bucket today.
+  - An SSE heartbeat (a comment line every `BRIEFLINT_SSE_PING_SECONDS`, 15) keeps proxies from closing a quiet stream during C4. Tests show heartbeats change neither the result nor `Last-Event-ID` resume.
+  - `/v1/budget` shows only what a visitor needs: `checking_available`, `ai_review_available`, `checks_left_this_hour` (for the caller) and `checks_without_client_ip_today`, plus `degraded`. It doesn't show the reserve size or any provider counter. **This departs from SPEC §6** ("Budget shows remaining CourtListener allowance"). The `budget` SSE event likewise carries `{degraded, checking_available, ai_review_available}` instead of `courtlistener_remaining`.
+- **Filled in while building (slice 3):**
+  - **Telling Groq 429s apart, by headers only.** Groq's docs (rate-limits page, read 2026-12-20) define `retry-after` ("In seconds", sent only on a 429) and say `x-ratelimit-remaining-requests` "Always refers to Requests Per Day". They don't show 429 bodies, so the body is never read. A 429 is:
+    - **daily** if `x-ratelimit-remaining-requests` is 0, or if `retry-after` is 60 s or more (no per-minute window needs a longer wait);
+    - **short** if `retry-after` is ≤ `GROQ_SHORT_WAIT_MAX_SECONDS` (20); the server waits once per claim, and a second short 429 on the same claim counts as busy;
+    - **busy** otherwise (20–60 s, or no `retry-after`): that claim falls back to NLI with "AI review was busy. Checked by automated comparison only.", and the next claim tries Groq again.
+    - A successful answer with `x-ratelimit-remaining-requests` = 0 also turns Groq off.
+    - **Not verified against a live Groq 429** (that would spend quota). The tests build LiteLLM's own `RateLimitError` with these headers.
+  - **When Groq is off,** the claim follows exactly the privacy-mode (NLI only) path, and the note is appended to the finding's summary. The signal, and so the verdict, is unchanged. A test checks that the verdicts equal a privacy-mode run, both when the daily limit is hit and when the cap was reached before the check.
+  - **Groq counts:** every call that reached Groq counts, except a 429. The counts are stored per UTC day in the database's `daily_counter` table (counts only). "Exhausted" also lives in memory until `retry-after` runs out or the UTC day ends.
+  - **CourtListener reserve:** the limiter refuses a request that would leave fewer than `CL_OWNER_RESERVE` requests in its day window. The opinion-fetch path then gives "Checking limit reached". The day window is kept in step with CourtListener's own count through the API Usage endpoint (its own throttle), at most once every `CL_USAGE_SYNC_SECONDS` (60; 0 = off). If a sync fails, the local count is kept and the failure is logged by type. With no reserve (the CLI and eval), the limiter behaves as before.
+  - **Open question:** there is no per-day *check* cap, so `/v1/budget` can't give "checks left today". It can say only whether a check can start. A count would need a new setting (for example `PUBLIC_CHECKS_PER_DAY`).
 - **Status:** Open (approved for build 2026-12-20)
 
 ## D40: Footnotes go after their body paragraph (fills in SPEC §7.3)
@@ -842,4 +857,9 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
      - Allowed: the Pages production origin, `https://localhost:3000`, and previews matched by a regex anchored to this project's subdomain (`^https://[a-z0-9-]+\.<project>\.pages\.dev$`).
      - A test checks that a lookalike origin is refused.
      - Office web origins are left out only if the docs confirm that the pane's requests come from its own origin.
+  7. **Slice 10 checks on the deployed Space** (added 2026-12-20). Record each result here:
+     - A faked `X-Forwarded-For` (extra entries on the left, or a whole made-up header) can't get around the per-IP limit.
+     - Two real clients (for example a phone on mobile data and a PC) get separate buckets.
+     - The proxy's real SSE behaviour: whether events arrive one at a time or are buffered, and how long a quiet connection stays open (with heartbeats on and off).
+     - None of these checks logs an IP. They are observed from the client side and from `/v1/budget`.
 - **Status:** Open (approved for build 2026-12-20)

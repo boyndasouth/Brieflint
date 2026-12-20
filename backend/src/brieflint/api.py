@@ -30,8 +30,9 @@ from brieflint.cache import Cache, open_cache
 from brieflint.courtlistener import DEFAULT_BASE_URL, CourtListener
 from brieflint.evidence import strip_unverified
 from brieflint.extract import Document, extract_document
+from brieflint.groq_gate import CheckGate, GroqDay
 from brieflint.jobs import Job, JobManager
-from brieflint.llm import quiet_llm_logging
+from brieflint.llm import Complete, providers, quiet_llm_logging
 from brieflint.models import (
     MAX_REQUEST_CHARS,
     BudgetEvent,
@@ -47,6 +48,7 @@ from brieflint.models import (
 from brieflint.models import Budget as BudgetStatus
 from brieflint.nli import NLI, get_nli
 from brieflint.pipeline import run_check
+from brieflint.public import CLPublic, IPLimiter, client_ip
 from brieflint.ratelimit import Budget, LimitConfig
 from brieflint.verdict import summarize
 
@@ -65,6 +67,15 @@ class Services:
     # One check at a time: keeps the shared CourtListener budget and the SQLite cache simple.
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     jobs: JobManager = field(default_factory=JobManager)
+    ip: IPLimiter = field(default_factory=IPLimiter)  # D39 item 1
+    llm_complete: Complete | None = None  # tests inject recorded judge answers here
+    cl_public: CLPublic | None = field(init=False, default=None)  # D39 item 2
+    groq_day: GroqDay = field(init=False)  # D39 item 3
+
+    def __post_init__(self) -> None:
+        if self.cl is not None:
+            self.cl_public = CLPublic(self.cl)
+        self.groq_day = GroqDay(self.cache)
 
     async def aclose(self) -> None:
         await self.jobs.aclose()
@@ -120,7 +131,27 @@ CHECK_FAILED = "Something went wrong while checking. Try again."
 CHECK_STOPPED = "The check was stopped because no one was waiting for it. Run it again."
 BUSY = "Brieflint is busy. Try again in a minute."
 EXPIRED = "This check has finished or expired. Run the check again."
-PING_SECONDS = 15
+DAY_LIMIT = "Today's checking limit has been reached. Try again tomorrow."
+
+
+def ping_seconds() -> float:
+    """SSE heartbeat (a comment line) so proxies don't close a quiet stream, e.g. during C4."""
+    raw = os.environ.get("BRIEFLINT_SSE_PING_SECONDS", "").strip()
+    try:
+        return float(raw) if raw else 15.0
+    except ValueError:
+        return 15.0
+
+
+def _too_many(services: Services, key: str) -> JSONResponse:
+    minutes = max(1, round(services.ip.retry_after(key) / 60))
+    response = _error(
+        429,
+        f"You've run {services.ip.limit} checks in the last hour, the most this free service "
+        f"allows. Try again in about {minutes} minute{'s' if minutes != 1 else ''}.",
+    )
+    response.headers["Retry-After"] = str(services.ip.retry_after(key))
+    return response
 
 
 def safe_exception_line(exc: BaseException) -> str:
@@ -190,14 +221,25 @@ async def health() -> Health:
     return Health(version=__version__)
 
 
-def courtlistener_remaining(services: Services) -> int | None:
-    return services.cl.budget.remaining_requests() if services.cl is not None else None
+async def ai_review_available(services: Services) -> bool:
+    return bool(providers()) and await services.groq_day.available()
 
 
 async def budget(request: Request) -> BudgetStatus:
     services: Services = request.app.state.services
-    remaining = courtlistener_remaining(services)
-    return BudgetStatus(courtlistener_remaining=remaining, degraded=remaining == 0)
+    if services.cl_public is not None:
+        await services.cl_public.refresh()
+        checking = services.cl_public.public_left() >= 1
+    else:
+        checking = True  # no token: checks run, citations come back unverifiable
+    ai = await ai_review_available(services)
+    return BudgetStatus(
+        degraded=not checking or not ai,
+        checking_available=checking,
+        ai_review_available=ai,
+        checks_left_this_hour=services.ip.left(services.ip.key(client_ip(request))),
+        checks_without_client_ip_today=services.ip.unknown_today,
+    )
 
 
 class _JobEvents:
@@ -223,6 +265,7 @@ async def _run_job(
     try:
         if services.lock.locked():
             job.emit("progress", ProgressEvent(done=0, total=job.citation_count, stage="queued"))
+        gate = CheckGate(services.groq_day, services.llm_complete)
         async with services.lock:
             run = await run_check(
                 paragraphs,
@@ -234,6 +277,8 @@ async def _run_job(
                 nli=services.nli,
                 events=_JobEvents(job),
                 extracted=doc,
+                llm_complete=gate.complete,
+                llm_gate=gate,
             )
         strip_unverified(run.results)
         summary = summarize(
@@ -242,9 +287,14 @@ async def _run_job(
             quotes_over_limit=run.quotes_over_limit,
             propositions_over_limit=run.propositions_over_limit,
         )
-        if run.budget_degraded:
-            remaining = courtlistener_remaining(services)
-            job.emit("budget", BudgetEvent(courtlistener_remaining=remaining, degraded=True))
+        if run.budget_degraded or gate.out:
+            checking = services.cl_public is None or services.cl_public.public_left() >= 1
+            job.emit(
+                "budget",
+                BudgetEvent(
+                    degraded=True, checking_available=checking, ai_review_available=not gate.out
+                ),
+            )
         job.emit("done", summary)
     except asyncio.CancelledError:
         log.info("%s: stopped after %.2fs", job.check_id, time.perf_counter() - started)
@@ -258,7 +308,7 @@ async def _run_job(
         "%s: %d paragraphs, %d chars, %d citations (%d problem, %d warning, %d unverifiable, "
         "%d verified, %d not checked), %d lookups, %d cache hits, %d quotes, "
         "%d opinion requests, %d quotes over limit, %d propositions (%d over limit, stages %s, "
-        "%d LLM calls, %d downgrades), privacy=%s, %.2fs",
+        "%d LLM calls, %d downgrades, AI review out=%s, waited %.0fs), privacy=%s, %.2fs",
         job.check_id,
         len(paragraphs),
         total_chars,
@@ -278,6 +328,8 @@ async def _run_job(
         run.stages,
         sum(run.llm_calls.values()),
         sum(run.llm_downgrades.values()),
+        gate.out,
+        gate.waited_s,
         body.options.privacy_mode,
         time.perf_counter() - started,
     )
@@ -296,8 +348,15 @@ async def create_check(body: CheckRequest, request: Request) -> JSONResponse:
         return _error(422, "Each paragraph needs a unique id.")
 
     services: Services = request.app.state.services
+    key = services.ip.key(client_ip(request))  # never logged (D39 item 1)
+    if services.ip.left(key) <= 0:
+        return _too_many(services, key)
     if not services.jobs.has_room():
         return _error(503, BUSY)
+    if services.cl_public is not None:
+        await services.cl_public.refresh()
+        if services.cl_public.public_left() < 1:
+            return _error(503, DAY_LIMIT)  # D39 item 2: the lookup itself wouldn't fit
     # Extraction is CPU work: off the event loop, so open streams keep flowing.
     doc = await asyncio.to_thread(extract_document, body.paragraphs)
     if not services.jobs.has_room():
@@ -305,6 +364,7 @@ async def create_check(body: CheckRequest, request: Request) -> JSONResponse:
     check_id = f"chk_{secrets.token_hex(8)}"
     job = Job(check_id, len(doc.citations))
     services.jobs.start(job, _run_job(job, services, body.paragraphs, doc, body))
+    services.ip.record(key)
     accepted = CheckAccepted(check_id=check_id, citation_count=job.citation_count)
     return JSONResponse(status_code=202, content=accepted.model_dump())
 
@@ -332,7 +392,7 @@ async def check_events(
 
     return EventSourceResponse(
         events(),
-        ping=PING_SECONDS,
+        ping=ping_seconds(),
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
 
