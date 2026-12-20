@@ -6,7 +6,24 @@ const HtmlWebpackPlugin = require("html-webpack-plugin");
 const webpack = require("webpack");
 
 const urlDev = "https://localhost:3000/";
-const urlProd = "https://www.contoso.com/"; // CHANGE THIS TO YOUR PRODUCTION DEPLOYMENT LOCATION
+// Production builds point the manifest at the origin they're deployed to (D43): the Pages site, or
+// a PR preview's alias. Unset (e.g. CI's plain build), the manifest keeps the dev URLs.
+const publicOrigin = (process.env.BRIEFLINT_PUBLIC_ORIGIN || "").replace(/\/+$/, "");
+const urlProd = publicOrigin ? `${publicOrigin}/` : urlDev;
+// A preview manifest gets its own add-in id and name, so it can be sideloaded next to production.
+const preview = process.env.BRIEFLINT_PREVIEW === "1";
+const PROD_ID = "b0d09319-9c8c-4f74-9724-34034d59014f";
+const PREVIEW_ID = "5f0f7b52-6a3c-4b8e-9d0e-2c1b7a4e8f31";
+
+function productionManifest(content) {
+  let out = content.toString().replace(new RegExp(urlDev, "g"), urlProd);
+  if (preview) {
+    out = out
+      .replace(`<Id>${PROD_ID}</Id>`, `<Id>${PREVIEW_ID}</Id>`)
+      .replace('<DisplayName DefaultValue="Brieflint"/>', '<DisplayName DefaultValue="Brieflint (preview)"/>');
+  }
+  return out;
+}
 
 // The pane calls the API on its own origin (/api/v1/...). In dev, the dev server proxies /api to
 // the local backend, so there is no mixed content (https pane -> http API) and no CORS in Word
@@ -92,7 +109,7 @@ module.exports = async (env, options) => {
               if (dev) {
                 return content;
               } else {
-                return content.toString().replace(new RegExp(urlDev, "g"), urlProd);
+                return productionManifest(content);
               }
             },
           },

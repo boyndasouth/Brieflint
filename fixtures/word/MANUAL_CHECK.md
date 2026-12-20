@@ -1,4 +1,4 @@
-# M2/M3 manual check (run in Word desktop AND Word on the web)
+# Manual check, M2–M6 (run in Word desktop AND Word on the web)
 
 Setup: README → "Run the add-in locally (Windows)". Use copies of the fixture docs, not the originals.
 
@@ -79,11 +79,43 @@ D35 shows a check that couldn't run on a cite that is already a problem or warni
 - [ ] Web: the same note renders the same way.
 - [ ] A cite with no finding at all still shows "Couldn't check: …" and no note.
 
+## 10. Streaming and privacy mode (M6, D38/D39)
+- [ ] Fixture 1: during **Check document**, results appear a few at a time, with "N of 16 citations checked so far…" above them. The final list and summary match §2.
+- [ ] The step line under the spinner moves through "Looking up citations…", "Checking quotations against the opinions…", "Checking what each case says…" (or "Waiting for another check to finish…" if one is running).
+- [ ] Turn on **Privacy mode: no AI review**. The explanation appears under the toggle. Close and reopen the pane: the toggle is still on.
+- [ ] With privacy mode on, check fixture 2. No cite is a Problem only because of a proposition, and no reason says "AI review".
+
+## 11. Budget banner (D39, deployed Space)
+- [ ] If the daily AI-review limit has been reached, a blue banner says "AI review isn't available right now…" before the check (it is hidden when privacy mode is on).
+- [ ] If the daily checking limit is reached, an amber banner says "Today's checking limit…" and the check stops with a plain-English message, not a crash.
+- [ ] Run more checks than the hourly limit within an hour. The pane says "You've run N checks in the last hour…" and when to try again.
+
+## 12. Footnotes (D40, WordApi 1.5)
+Make a copy of fixture 2. At the end of the paragraph that ends "…347 F.3d 370, 391 (2d Cir. 2003).", insert a footnote (References → Insert Footnote) with the text `See Storey, 347 F.3d at 391; Id. at 392.` Add a second paragraph to the same footnote with `Fishoff v. Coty Inc., 634 F.3d 647, 654 (2d Cir. 2011).`
+- [ ] The Host line shows WordApi 1.5 or later. **Check document**. The footnote cites appear in the list, in reading order, right after the cites of that body paragraph. The `Id.` refers to Storey.
+- [ ] Clicking each footnote cite selects it inside the footnote, or the item shows "Couldn't find this citation in the document." Report which. Nothing is dropped.
+- [ ] Report whether footnote cites flagged as problems or warnings get highlighted. (Word doesn't document content controls inside footnotes.)
+- [ ] **Clear highlights** removes highlights in the body and the footnotes. The count includes the footnote cites, and the text is unchanged.
+- [ ] Report whether a body paragraph's cite next to a footnote mark is still selected exactly. (Word doesn't document whether paragraph text includes the mark.)
+- [ ] On a host without WordApi 1.5 (if you have one): an amber banner says "Footnotes not checked (this version of Word can't read them)…" after each check.
+
+## 13. Web playground (D42)
+- [ ] Open the playground URL. Paste `backend/tests/fixtures/clean_excerpt.txt` and click **Check text**. The summary matches the CLI's for that file.
+- [ ] The character counter shows. Paste more than 200,000 characters: the box turns red, says "Too long to check at once", and **Check text** is disabled.
+- [ ] Reload the page: the text and results are gone. The URL never contains any of the text. DevTools → Application shows nothing for this site in Local storage, Session storage or Cookies.
+- [ ] Privacy toggle and disclaimer are shown. Clicking a result does nothing in particular (there's no document to jump to).
+
+## 14. Deployed URLs (slice 10)
+Run §1–§3, §10, §12 and §13 again with the add-in sideloaded from the public manifest URL, on desktop and on the web. Also record:
+- [ ] In the pane, open DevTools (web: F12; desktop: right-click → Inspect, if enabled). Network → a request to `/v1/checks`: the `Origin` request header (D43 CORS question).
+- [ ] Results still stream one by one through the Space's proxy, not all at the end.
+
 ## Report back
 For each host:
 - the Host line;
 - pass or fail for each box above;
 - any cite that showed "Couldn't find…" or selected the wrong text;
-- what you saw with Track Changes on.
+- what you saw with Track Changes on;
+- §12 footnote results and the §14 `Origin` header.
 
 Web only: also include any `Brieflint:` lines from the browser console (F12).

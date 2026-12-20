@@ -869,4 +869,17 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
      - Two real clients (for example a phone on mobile data and a PC) get separate buckets.
      - The proxy's real SSE behaviour: whether events arrive one at a time or are buffered, and how long a quiet connection stays open (with heartbeats on and off).
      - None of these checks logs an IP. They are observed from the client side and from `/v1/budget`.
+- **Built (slice 9):**
+  - **deploy.yml** runs on `workflow_run` after CI passes for the same commit. Fork PRs never deploy.
+    - Each job is skipped until its repository variables are set (`CF_PAGES_PROJECT`, `HF_SPACE`, `BRIEFLINT_API_BASE`).
+    - Space staging is `backend/scripts/stage_space.py`. It copies a fixed list plus git-tracked `src/brieflint/**/*.py`, then refuses any other file in the staged tree (tested).
+  - **Previews** deploy with `--branch=pr-<n>`, giving `https://pr-<n>.<project>.pages.dev` (Cloudflare docs: aliases are lowercased, other characters become hyphens).
+    - A preview manifest gets its own add-in id and the name "Brieflint (preview)", so it can be sideloaded next to production.
+  - **Departure from item 2, "proxy headers on":** uvicorn is *not* told to trust the proxy.
+    - In uvicorn 0.57, `--forwarded-allow-ips="*"` makes `request.client` the *leftmost* X-Forwarded-For entry, which the client can forge (read in `uvicorn/middleware/proxy_headers.py`).
+    - The app already takes the client IP from the rightmost entry itself (D39) and never uses `request.client` unless `BRIEFLINT_CLIENT_IP_HEADER=-`. uvicorn keeps its default of trusting proxy headers from 127.0.0.1 only.
+  - **Model:** the NLI model is pinned to the frozen eval's revision (`6c749ce3…`, from `m5_frozen.json`). It is downloaded into the image and loaded from a local path with `HF_HUB_OFFLINE=1`.
+  - **Office origins (item 6): not settled by the docs.** Microsoft's pages say add-ins run in an iframe or webview under the same-origin policy, which implies the pane's requests carry its own origin. They never state the `Origin` header.
+    - So Office origins are not added yet, and none are documented to add.
+    - MANUAL_CHECK §14 records the real `Origin` header on desktop and web at slice 10. If it isn't the Pages origin, this entry is reopened.
 - **Status:** Open (approved for build 2026-12-20)

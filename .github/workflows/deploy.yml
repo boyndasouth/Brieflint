@@ -1,0 +1,131 @@
+# Deploy (DECISIONS D43). Runs only after CI passes for the same commit:
+#   - main: Cloudflare Pages production (add-in + manifest + playground) and the Hugging Face Space.
+#   - a pull request from this repo: a Pages preview at https://pr-<n>.<project>.pages.dev with its
+#     own manifest. Fork PRs never deploy (no secrets for fork code).
+#
+# Repository variables (Settings → Secrets and variables → Actions → Variables):
+#   CF_PAGES_PROJECT    Cloudflare Pages project name, e.g. brieflint
+#   HF_SPACE            Space id, e.g. owner/brieflint
+#   BRIEFLINT_API_BASE  the Space's API base, e.g. https://owner-brieflint.hf.space/v1
+# Repository secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, HF_TOKEN.
+# A job whose variables aren't set is skipped, so this is safe before the accounts exist.
+
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  pages:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      vars.CF_PAGES_PROJECT != '' &&
+      vars.BRIEFLINT_API_BASE != '' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      ((github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main') ||
+       (github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.pull_requests[0].number))
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: addin
+    env:
+      PROJECT: ${{ vars.CF_PAGES_PROJECT }}
+      PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: addin/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Where this deploy will live
+        run: |
+          set -euo pipefail
+          if [ -n "${PR}" ]; then
+            # Branch aliases are lowercased, other characters become hyphens: pr-<n> is stable.
+            echo "BRANCH=pr-${PR}" >> "$GITHUB_ENV"
+            echo "BRIEFLINT_PUBLIC_ORIGIN=https://pr-${PR}.${PROJECT}.pages.dev" >> "$GITHUB_ENV"
+            echo "BRIEFLINT_PREVIEW=1" >> "$GITHUB_ENV"
+          else
+            echo "BRANCH=main" >> "$GITHUB_ENV"
+            echo "BRIEFLINT_PUBLIC_ORIGIN=https://${PROJECT}.pages.dev" >> "$GITHUB_ENV"
+          fi
+      - name: Build
+        env:
+          BRIEFLINT_API_BASE: ${{ vars.BRIEFLINT_API_BASE }}
+        run: npm run build
+      - name: Manifest points at this origin only
+        run: |
+          set -euo pipefail
+          grep -q "${BRIEFLINT_PUBLIC_ORIGIN}/taskpane.html" dist/manifest.xml
+          if grep -q "localhost" dist/manifest.xml; then echo "manifest still has localhost"; exit 1; fi
+          test -f dist/index.html
+      - name: Deploy to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: >-
+          npx --yes wrangler@4 pages deploy dist
+          --project-name="${PROJECT}" --branch="${BRANCH}"
+          --commit-hash="${{ github.event.workflow_run.head_sha }}" --commit-dirty=true
+      - name: Summary
+        run: |
+          {
+            echo "Playground: ${BRIEFLINT_PUBLIC_ORIGIN}/"
+            echo "Manifest:   ${BRIEFLINT_PUBLIC_ORIGIN}/manifest.xml"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  space:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      vars.HF_SPACE != ''
+    runs-on: ubuntu-latest
+    env:
+      HF_SPACE: ${{ vars.HF_SPACE }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - name: Stage the Space from the allow-list (never a copy of backend/)
+        run: python3 backend/scripts/stage_space.py "$RUNNER_TEMP/space"
+      - name: Push to the Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        working-directory: ${{ runner.temp }}/space
+        run: |
+          set -euo pipefail
+          git init -q -b main
+          git config user.name "brieflint-deploy"
+          git config user.email "brieflint-deploy@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Deploy ${{ github.event.workflow_run.head_sha }}"
+          git push -q --force "https://${HF_SPACE%%/*}:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE}" main
+      - name: Wait for the Space to answer /health
+        if: vars.BRIEFLINT_API_BASE != ''
+        env:
+          API: ${{ vars.BRIEFLINT_API_BASE }}
+        run: |
+          # The image build (torch + model) takes several minutes; give it up to 30. Wait first so
+          # the old container (still serving while the new image builds) is less likely to answer.
+          sleep 120
+          for i in $(seq 1 60); do
+            if curl -fsS --max-time 20 "${API}/health" > /dev/null; then echo "healthy after ~$((i*30))s"; exit 0; fi
+            sleep 30
+          done
+          echo "Space didn't answer /health within 30 minutes"; exit 1
