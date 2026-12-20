@@ -12,19 +12,22 @@ import logging
 import os
 import secrets
 import time
+import traceback
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 
 from fastapi import APIRouter, FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from brieflint import __version__, cli
 from brieflint.cache import Cache, open_cache
 from brieflint.courtlistener import DEFAULT_BASE_URL, CourtListener
 from brieflint.evidence import strip_unverified
+from brieflint.llm import quiet_llm_logging
 from brieflint.models import (
     MAX_REQUEST_CHARS,
     CheckRequest,
@@ -97,6 +100,63 @@ class EnvCORSMiddleware:
                 max_age=600,
             )
         await self._inner(scope, receive, send)
+
+
+SERVER_ERROR = "Something went wrong on the server. Try again."
+
+
+def safe_exception_line(exc: BaseException) -> str:
+    """The exception's type and stack frames (file, line, function), never its message, args or
+    locals: those can hold document text (SPEC §10). Chained causes are named by type only."""
+    frames = [
+        f"{os.path.basename(f.filename)}:{f.lineno}:{f.name}"
+        for f in traceback.extract_tb(exc.__traceback__)
+    ]
+    causes = []
+    cur = exc.__cause__ or exc.__context__
+    while cur is not None and len(causes) < 5:
+        causes.append(type(cur).__name__)
+        cur = cur.__cause__ or cur.__context__
+    line = f"{type(exc).__name__} at {' > '.join(frames) or '?'}"
+    return line + (f" (caused by {' < '.join(causes)})" if causes else "")
+
+
+class SafeErrorsMiddleware:
+    """Catches every unhandled exception before Starlette or uvicorn can log it (they print the
+    message, which may quote request text). Logs `safe_exception_line` and answers 500 with a
+    plain-English message, if the response hasn't started yet."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        started = False
+
+        async def tracking_send(message: Message) -> None:
+            nonlocal started
+            if message["type"] == "http.response.start":
+                started = True
+            await send(message)
+
+        try:
+            await self.app(scope, receive, tracking_send)
+        except Exception as exc:  # noqa: BLE001 - the whole point is to catch everything
+            log.error("unhandled error on %s: %s", scope.get("path", "?"), safe_exception_line(exc))
+            if not started:
+                await _error(500, SERVER_ERROR)(scope, receive, send)
+
+
+async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """422 without FastAPI's default `input` echo (it would send document text back and into any
+    proxy log). Only the field paths are named."""
+    fields = sorted(
+        {".".join(str(x) for x in e.get("loc", ()) if x != "body") for e in exc.errors()}
+    )
+    where = f" ({', '.join(f for f in fields if f)})" if any(fields) else ""
+    return _error(422, f"The request isn't in the expected format{where}.")
 
 
 def max_request_chars() -> int:
@@ -185,6 +245,7 @@ def create_app(services: Services | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         owned = services is None
+        quiet_llm_logging()
         if owned:
             cli.load_env()
             app.state.services = build_services()
@@ -199,6 +260,9 @@ def create_app(services: Services | None = None) -> FastAPI:
     app = FastAPI(title="Brieflint", version=__version__, lifespan=lifespan)
     if services is not None:  # usable without running the lifespan (e.g. ASGITransport)
         app.state.services = services
+    app.add_exception_handler(RequestValidationError, validation_error)
+    # Added first, so it sits inside CORS: error responses still carry CORS headers.
+    app.add_middleware(SafeErrorsMiddleware)
     app.add_middleware(EnvCORSMiddleware)
     # /health stays at the root for the container health check; /v1/health is SPEC §6.
     app.add_api_route("/health", health, methods=["GET"])

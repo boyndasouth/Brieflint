@@ -750,3 +750,87 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
 - **Decision.** A sync makes the local window match the server's count: extra server usage is recorded as of now; when the server counts less (its rolling window let old requests go), the oldest local events go first. The server's count is authoritative. Regression tests cover both directions and a server that runs for 30 hours after starting with earlier processes' usage still in the day count (all three fail on the old code).
 - **No verdict changes.** The limiter decides only when requests are sent, never what a check concludes. Checked with `run_benchmark.py verify`: an offline replay of all 156 held-out rows from the cache and stored judge answers, full and privacy mode, gives records identical to `eval/reports/` and an identical results table (the replay makes no live calls: 2 lookups the run never cached, because CourtListener could not parse them, are answered "unparsed" as they were live; 0 judge answers missing, 0 opinion fetches); `report.py --check` passes. The eval-only `resync` workaround (D36) stays for runs of older code.
 - **Status:** Accepted (2026-12-20)
+
+## D38: SSE transport (replaces D12's synchronous POST; fills in SPEC §6)
+
+- **Context:** SPEC §6 has `POST /checks` → `202` and results over SSE. D12 kept a synchronous `200` until M6. The pipeline runs in stages (C1/C2 for every cite, then C3, then C4), and a cite's verdict needs all of its findings.
+- **Decision:**
+  1. `POST /v1/checks` returns `202 {check_id, citation_count}` and starts the check at once. **The synchronous POST is removed.** Tests compare the stream with `run_check` and the CLI's `--json`.
+  2. `GET /v1/checks/{id}/events` sends `citation`, `progress`, `budget`, `done`, `error` (SPEC §6, D6).
+     - A `citation` event goes out once nothing is left to run for that cite, so many cites still arrive together at the end of C4.
+     - `progress` gets an optional `stage`: `queued | looking_up | quotes | propositions`, so the pane can say "Waiting for another check to finish…".
+     - A ping every 15 s keeps proxies from closing the connection.
+  3. **Events live in memory only**, so the pane can reconnect with `Last-Event-ID`. They are deleted once `done` has been delivered, or 2 minutes after the check ends, whichever comes first. Paragraph text is dropped when the check finishes.
+  4. **Queue:** one check runs at a time (D12 item 5), with at most 3 waiting. Past that: `503 {message: "Brieflint is busy. Try again in a minute."}`.
+  5. The pipeline takes an optional event callback. Without it, behaviour is unchanged.
+  6. `GET /v1/budget` (SPEC §6) is added, so the pane can show the budget banner on open.
+- **Frozen rules (post-freeze change, like D37):** the callback changes `pipeline.py`, so the git tree hash of `backend/src/brieflint` no longer matches `eval/reports/m5_frozen.json`. The guard is the offline held-out replay (`run_benchmark.py verify`, full and privacy, then compare), which must give **0 diffs**, plus `report.py --check`. The held-out results and README tables are unchanged.
+- **Status:** Open (approved for build 2026-12-20)
+
+## D39: Public budget and the owner's reserve (fills in SPEC §6 abuse protection and §8)
+
+- **Decision:**
+  1. **Per IP:** `PER_IP_CHECKS_PER_HOUR` (10), counted when a check is accepted. Over the limit: `429` with `Retry-After` and a plain-English message.
+     - IPs are kept only in memory, as salted hashes. **The salt is random, rotates daily and is never written anywhere.** IPs are never logged.
+     - The client IP comes from the forwarded header HF Spaces sets (checked in the docs before building).
+  2. **CourtListener daily cap:** public checks stop spending when CourtListener's own `user` day count is at or below `CL_OWNER_RESERVE` (25 of 125), read from the API Usage endpoint (D37 sync).
+     - The reserve is headroom on the shared token, with no owner key. The owner's local runs with the same token count against the same day total.
+     - A check starts only if its lookup request fits. Otherwise: `503` "Today's checking limit has been reached. Try again tomorrow."
+     - Once a check has started, C1/C2 always finish. Opinion fetches past the cap leave C3/C4 `unverifiable`, "Checking limit reached. Try again later.", and a `budget` event is sent.
+  3. **Groq daily cap:** `GROQ_PUBLIC_DAILY_CAP` (80; the free tier gave 100/day in D33).
+     - Calls are counted per UTC day in the **production** database (counts only, no text). Groq's `x-ratelimit-remaining-requests` header can only lower what is left.
+     - **A short Groq 429** (per minute or tokens per minute): if `Retry-After` is ≤ 20 s, the server waits, once per claim. The wait counts towards the check's time. If the wait would be longer, that claim falls back to NLI only, with the note below.
+     - **A daily-limit 429, or reaching the cap,** marks Groq "out" for the rest of the check.
+     - **When Groq is out,** C4 runs NLI only, the same path as privacy mode. NLI alone never gives a problem (D22). Undecided claims get "AI review isn't available right now (daily limit). Checked by automated comparison only."
+     - The `budget` event and `GET /v1/budget` add `ai_review_available: bool`. The pane shows a banner.
+- **Tests:** one for each path: per-IP 429, refused at start, CourtListener cap mid-check, short Groq 429 (wait, and too long to wait), daily Groq 429, Groq cap reached.
+- **Status:** Open (approved for build 2026-12-20)
+
+## D40: Footnotes go after their body paragraph (fills in SPEC §7.3)
+
+- **Decision:**
+  - With WordApi 1.5, footnote paragraphs are sent with `location: "footnote"`, right after the body paragraph that holds their reference mark. Otherwise an `Id.` or *supra* in a footnote would resolve against the wrong cite.
+  - Without 1.5, the summary says "Footnotes not checked (this version of Word can't read them)". Footnotes are never skipped silently.
+  - A footnote cite that can't be anchored shows "Couldn't find this citation in the document". It is never dropped.
+- **Status:** Open (approved for build 2026-12-20)
+
+## D41: Brieflint Word comments are found by their prefix
+
+- **Decision:**
+  - Comments can't carry tags, so a Brieflint comment is any comment whose text starts with "Brieflint:".
+  - **Add as comments** (WordApi 1.4; the button is hidden without it) adds one comment per problem or warning, anchored on the cite. Each comment holds the verdict, the reason, any notes, the CourtListener link and the disclaimer.
+  - If Brieflint comments already exist, it offers **Replace** or **Cancel**.
+  - **Remove Brieflint comments** deletes them. It keeps any that have replies, and says how many it kept.
+  - What happens with Track Changes on is checked before this is built (MANUAL_CHECK §5).
+- **Status:** Open (approved for build 2026-12-20)
+
+## D42: The playground lives inside the add-in package (amends SPEC §11 layout)
+
+- **Decision:**
+  - The playground's code is in `addin/src/playground/`, built as a second webpack entry. That gives one `package.json`, one React, and the same lint, tsc and tests. `web/README.md` points there.
+  - It uses the pane's own result components, with a 200,000-character cap on both the client and the server.
+  - It has a privacy toggle and the "not legal advice, not a citator" disclaimer.
+  - It keeps no text anywhere: not in localStorage, not in the URL.
+- **Status:** Open (approved for build 2026-12-20)
+
+## D43: Deployment details (fills in D4)
+
+- **Decision:**
+  1. **Space:** `deploy.yml` pushes to the Space's git repo using `HF_TOKEN` (a GitHub secret).
+     - **What gets pushed is an explicit allow-list** of files from `backend/` (Dockerfile, `pyproject.toml`, `uv.lock`, `src/`, the Space README). It is never a copy of the folder.
+     - The job fails if the staged tree holds anything outside the list. That covers `.env*`, `eval/`, `tests/`, fixtures and recordings.
+  2. **Image:**
+     - The NLI model is downloaded at build time, pinned to a revision, and loaded with `HF_HUB_OFFLINE=1`.
+     - uvicorn runs with proxy headers on.
+     - Secrets live only in the Space settings.
+  3. **Production database:**
+     - Production uses its **own Turso database**. The eval cache is a read-only snapshot for replays, and the Space never gets its credentials.
+     - Groq day counts live in the production database.
+     - The eval harness refuses to run against the production database URL (`BRIEFLINT_PROD_DB_URL` names it), and a test checks this.
+  4. **Pages:** `deploy.yml` runs `wrangler pages deploy`, to production on `main` and to a preview for each PR. It uses `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (GitHub secrets).
+  5. **Manifest:** `manifest.xml` is built for each origin from `BRIEFLINT_PUBLIC_ORIGIN`, and each preview gets its own.
+  6. **CORS:**
+     - Allowed: the Pages production origin, `https://localhost:3000`, and previews matched by a regex anchored to this project's subdomain (`^https://[a-z0-9-]+\.<project>\.pages\.dev$`).
+     - A test checks that a lookalike origin is refused.
+     - Office web origins are left out only if the docs confirm that the pane's requests come from its own origin.
+- **Status:** Open (approved for build 2026-12-20)

@@ -129,11 +129,28 @@ def messages(claim: str, citation: str, passages: list[Passage]) -> list[dict[st
     return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
 
 
+LITELLM_LOGGERS = ("LiteLLM", "LiteLLM Router", "LiteLLM Proxy", "litellm")
+
+
+def quiet_llm_logging() -> None:
+    """LiteLLM can log or print prompts and provider replies (debug output, "Give Feedback"
+    banners on errors). Claims are document text, so keep it to warnings, without its extras."""
+    for name in LITELLM_LOGGERS:
+        logging.getLogger(name).setLevel(logging.WARNING)
+    try:
+        import litellm
+    except ImportError:
+        return
+    litellm.suppress_debug_info = True
+    litellm.turn_off_message_logging = True
+
+
 async def _litellm_complete(
     model: str, msgs: list[dict[str, str]], response_format: dict[str, Any]
 ) -> dict[str, Any]:
     import litellm
 
+    quiet_llm_logging()
     resp = await litellm.acompletion(
         model=model,
         messages=msgs,
