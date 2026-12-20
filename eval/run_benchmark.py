@@ -775,6 +775,33 @@ async def cmd_replay(args: argparse.Namespace) -> int:
 VERIFY_DIR = m5.WORK / "verify"
 
 
+class _RecordedCL:
+    """Stands in for CourtListener in `verify`: no network.
+
+    The cache keeps only definite lookup answers (200/300/400/404), so a cite CourtListener
+    couldn't read ("unparsed") is asked again on every run. In the held-out run every such
+    miss came back "unparsed"; this answers misses that way. If any had been something else,
+    the replayed record differs and `verify --part compare` reports it. Opinion fetches never
+    happen offline (all cached); one would fail loudly.
+    """
+
+    def __init__(self) -> None:
+        self.unparsed = 0
+        self.fetches = 0
+
+    async def lookup_citations(self, keys: list[str]) -> dict:
+        from brieflint.courtlistener import LookupResult
+
+        self.unparsed += len(keys)
+        return {k: LookupResult(k, "unparsed") for k in keys}
+
+    async def fetch_opinions(self, cluster_id: int) -> list:
+        from brieflint.courtlistener import CourtListenerError
+
+        self.fetches += 1
+        raise CourtListenerError("verify is offline: opinion not in the cache")
+
+
 async def cmd_verify(args: argparse.Namespace) -> int:
     """Offline: replay the held-out rows from the cache and stored judge answers, and check
     that every record, and the results table, come out identical to eval/reports (D37).
@@ -800,12 +827,13 @@ async def cmd_verify(args: argparse.Namespace) -> int:
         try:
             if args.part == "full":
                 judge = m5.Judge(m5.AnswerStore(), model=judge_model(), live=False)
+                rec_cl = _RecordedCL()
                 full_out.unlink(missing_ok=True)
                 for line in lines:
                     d = m5.documents([rows[line]])[0]
                     (run,) = await run_checks(
                         [d],
-                        cl=None,
+                        cl=rec_cl,  # type: ignore[arg-type]
                         cache=cache,
                         max_opinion_fetches=10_000,
                         nli=nli,
@@ -824,7 +852,11 @@ async def cmd_verify(args: argparse.Namespace) -> int:
                             "llm_downgrades": run.llm_downgrades,
                         },
                     )
-                print(f"full: {len(lines)} rows, {judge.missing} judge answers missing")
+                print(
+                    f"full: {len(lines)} rows, {judge.missing} judge answers missing, "
+                    f"{rec_cl.unparsed} uncached lookups answered 'unparsed', "
+                    f"{rec_cl.fetches} opinion fetches attempted"
+                )
             else:
                 docs = m5.documents([rows[i] for i in lines])
                 runs = await run_checks(
