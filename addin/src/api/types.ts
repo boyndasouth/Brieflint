@@ -164,9 +164,14 @@ export type CheckEvent =
 export interface CheckResponse {
   check_id: string;
   citation_count: number;
+  /** In the order they arrived; the list groups and sorts them. */
   citations: CitationResult[];
-  summary: CheckSummary;
-  budget_degraded: boolean;
+  /** The `done` payload; null while the check is still running. */
+  summary: CheckSummary | null;
+  /** The last `budget` event, if any. */
+  budget: BudgetEvent | null;
+  /** The last `progress` event, if any. */
+  progress: ProgressEvent | null;
 }
 
 // GET /health, GET /budget

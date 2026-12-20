@@ -108,6 +108,8 @@ module.exports = async (env, options) => {
     ],
     devServer: {
       hot: true,
+      // Compression buffers the SSE stream (D38) behind the /api proxy; results must arrive live.
+      compress: false,
       headers: {
         "Access-Control-Allow-Origin": "*",
       },

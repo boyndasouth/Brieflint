@@ -65,7 +65,8 @@ const response: CheckResponse = {
     not_checked: 0,
     footnotes_checked: false,
   },
-  budget_degraded: false,
+  budget: null,
+  progress: null,
 };
 
 function render(theme: typeof webLightTheme, anchors: Map<string, AnchorState>): string {

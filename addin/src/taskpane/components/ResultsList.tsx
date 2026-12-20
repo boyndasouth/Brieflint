@@ -36,9 +36,13 @@ const ResultsList: React.FC<ResultsListProps> = ({ response, anchors, selectedId
   return (
     <section className={styles.root} aria-label="Results">
       <Text className={styles.summary} role="status">
-        {summaryLine(response.summary)}
+        {response.summary
+          ? summaryLine(response.summary)
+          : `${response.citations.length} of ${response.citation_count} citations checked so far…`}
       </Text>
-      {response.citations.length === 0 && <Text>No case citations found in this document.</Text>}
+      {response.summary && response.citations.length === 0 && (
+        <Text>No case citations found in this document.</Text>
+      )}
       {groups.map((group) => (
         <section key={group.verdict} className={styles.group} aria-label={group.title}>
           <Subtitle2 as="h2">

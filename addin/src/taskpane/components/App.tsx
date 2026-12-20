@@ -1,4 +1,4 @@
-/* global console */
+/* global console, localStorage */
 import * as React from "react";
 import {
   Button,
@@ -8,6 +8,7 @@ import {
   MessageBarBody,
   MessageBarTitle,
   Spinner,
+  Switch,
   Text,
   makeStyles,
   tokens,
@@ -16,8 +17,9 @@ import { EraserRegular } from "@fluentui/react-icons";
 import Header from "./Header";
 import ResultsList from "./ResultsList";
 import type { AnchorState } from "./ResultItem";
-import type { CheckResponse } from "../../api/types";
-import { ApiError, ping, postCheck } from "../../api/client";
+import type { Budget, CheckResponse } from "../../api/types";
+import { ApiError, getBudget, ping, startCheck, streamCheck } from "../../api/client";
+import { applyEvent, budgetNotice, stageLabel, startView } from "../../logic/checkview";
 import { WAKE_TIMEOUT_MS } from "../../config";
 import { waitForServer } from "../../logic/health";
 import { canRunChecks, hostLine, type HostInfo } from "../../logic/hostinfo";
@@ -59,6 +61,24 @@ const useStyles = makeStyles({
   muted: { color: tokens.colorNeutralForeground3 },
 });
 
+const PRIVACY_KEY = "brieflint.privacyMode"; // the toggle's state only; never document text
+
+function loadPrivacy(): boolean {
+  try {
+    return localStorage.getItem(PRIVACY_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function savePrivacy(on: boolean): void {
+  try {
+    localStorage.setItem(PRIVACY_KEY, on ? "1" : "0");
+  } catch {
+    // storage blocked: the toggle still works for this session
+  }
+}
+
 const SERVER_DOWN =
   "Couldn't reach the Brieflint server. Check that it is running and your connection works, then try again.";
 
@@ -71,6 +91,8 @@ const App: React.FC<AppProps> = ({ title }: AppProps) => {
   const [serverReady, setServerReady] = React.useState(false);
   const [step, setStep] = React.useState("");
   const [response, setResponse] = React.useState<CheckResponse | null>(null);
+  const [privacy, setPrivacy] = React.useState<boolean>(loadPrivacy);
+  const [budget, setBudget] = React.useState<Budget | null>(null);
   const [error, setError] = React.useState<{ message: string; retry: () => void } | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
@@ -89,6 +111,7 @@ const App: React.FC<AppProps> = ({ title }: AppProps) => {
     });
     if (result === "ready") {
       setServerReady(true);
+      void getBudget().then(setBudget);
       setPhase((p) => (p === "waking" ? "idle" : p));
     } else {
       setServerReady(false);
@@ -126,11 +149,23 @@ const App: React.FC<AppProps> = ({ title }: AppProps) => {
       }
       const paragraphs = await readParagraphs();
       setStep("Checking citations…");
-      const result = await postCheck({ paragraphs, options: { depth: "full" } });
+      const accepted = await startCheck({
+        paragraphs,
+        options: { depth: "full", privacy_mode: privacy },
+      });
       setServerReady(true);
-      setResponse(result);
+      let view = startView(accepted);
+      setResponse(view);
       setSelectedId(null);
       setAnchors(new Map());
+      // Results appear as each citation finishes (D38); anchoring waits for the last one.
+      await streamCheck(accepted.check_id, (ev) => {
+        view = applyEvent(view, ev);
+        setResponse(view);
+        if (ev.event === "progress") setStep(stageLabel(ev.data));
+      });
+      const result = view;
+      void getBudget().then(setBudget);
 
       setStep("Marking citations in the document…");
       const text = new Map(paragraphs.map((p) => [p.id, p.text]));
@@ -195,7 +230,22 @@ const App: React.FC<AppProps> = ({ title }: AppProps) => {
           <Button icon={<EraserRegular />} onClick={clear} disabled={busy || !marked}>
             Clear highlights
           </Button>
+          <Switch
+            checked={privacy}
+            disabled={busy}
+            label="Privacy mode: no AI review"
+            onChange={(_, data) => {
+              setPrivacy(data.checked);
+              savePrivacy(data.checked);
+            }}
+          />
         </div>
+      )}
+      {supported && privacy && (
+        <Text size={200} className={styles.muted}>
+          Nothing from your document is sent to an AI provider. Propositions are checked by
+          automated comparison only, which can't flag a citation as a problem on its own.
+        </Text>
       )}
 
       {phase === "waking" && (
@@ -223,14 +273,37 @@ const App: React.FC<AppProps> = ({ title }: AppProps) => {
         </MessageBar>
       )}
 
-      {response?.budget_degraded && (
-        <MessageBar intent="warning">
-          <MessageBarBody>
-            The CourtListener checking limit was reached, so some citations couldn't be checked. Try
-            again later.
-          </MessageBarBody>
-        </MessageBar>
-      )}
+      {(() => {
+        const after = budgetNotice(response?.budget ?? null);
+        if (after) {
+          return (
+            <MessageBar intent="warning">
+              <MessageBarBody>{after}</MessageBarBody>
+            </MessageBar>
+          );
+        }
+        if (phase === "checking" || response) return null;
+        if (budget && !budget.checking_available) {
+          return (
+            <MessageBar intent="warning">
+              <MessageBarBody>
+                Today's checking limit for this free service has been reached. Try again tomorrow.
+              </MessageBarBody>
+            </MessageBar>
+          );
+        }
+        if (budget && !budget.ai_review_available && !privacy) {
+          return (
+            <MessageBar intent="info">
+              <MessageBarBody>
+                AI review isn't available right now (daily limit). Propositions will be checked by
+                automated comparison only.
+              </MessageBarBody>
+            </MessageBar>
+          );
+        }
+        return null;
+      })()}
 
       {response && (
         <ResultsList
