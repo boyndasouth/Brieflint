@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import re
 import secrets
 import time
 import traceback
@@ -93,13 +94,28 @@ def build_services() -> Services:
         cl = CourtListener(token, Budget(LimitConfig.from_env()), base_url=base_url)
     else:
         log.warning("COURTLISTENER_TOKEN is not set: citations will come back unverifiable")
-    return Services(cache=open_cache(), cl=cl, nli=get_nli())
+    return Services(cache=open_cache(production=True), cl=cl, nli=get_nli())
 
 
 def cors_origins() -> list[str]:
     raw = os.environ.get("CORS_ORIGINS", "")
     origins = [o.strip().rstrip("/") for o in raw.split(",") if o.strip()]
     return origins or list(DEFAULT_CORS_ORIGINS)
+
+
+_PAGES_PROJECT = re.compile(r"[a-z0-9][a-z0-9-]{0,57}")
+
+
+def cors_preview_regex() -> str | None:
+    """Origins of this project's Cloudflare Pages previews (D43): https://<alias>.<project>.pages.dev,
+    anchored at both ends, so a lookalike such as <project>.pages.dev.evil.example or
+    x.<project>-evil.pages.dev is refused. Unset or malformed PAGES_PROJECT: no previews."""
+    project = os.environ.get("PAGES_PROJECT", "").strip()
+    if not _PAGES_PROJECT.fullmatch(project):
+        if project:
+            log.warning("PAGES_PROJECT is not a valid Pages project name: previews not allowed")
+        return None
+    return rf"^https://[a-z0-9-]+\.{re.escape(project)}\.pages\.dev$"
 
 
 class EnvCORSMiddleware:
@@ -118,6 +134,7 @@ class EnvCORSMiddleware:
             self._inner = CORSMiddleware(
                 self.app,
                 allow_origins=cors_origins(),
+                allow_origin_regex=cors_preview_regex(),
                 allow_methods=["GET", "POST"],
                 # Last-Event-ID: a reconnecting stream resumes where it stopped (D38 item 3).
                 allow_headers=["Content-Type", "Last-Event-ID"],

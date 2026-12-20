@@ -246,12 +246,31 @@ def default_cache_dir() -> Path:
     return Path.home() / ".cache" / "brieflint"
 
 
-def open_cache(*, enabled: bool = True) -> Cache:
-    """Turso if TURSO_DATABASE_URL and TURSO_AUTH_TOKEN are set, else a local SQLite file."""
+class ProductionDatabaseRefused(RuntimeError):
+    """The production database was configured for something other than the API server (D43)."""
+
+
+def _db_key(url: str) -> str:
+    return url.strip().rstrip("/").lower()
+
+
+def open_cache(*, enabled: bool = True, production: bool = False) -> Cache:
+    """Turso if TURSO_DATABASE_URL and TURSO_AUTH_TOKEN are set, else a local SQLite file.
+
+    D43: production has its own Turso database, named by BRIEFLINT_PROD_DB_URL. Only the API
+    server passes `production=True`; the CLI, the eval harness and every script are refused it,
+    so an eval run can't read from or write to the production database by mistake.
+    """
     if not enabled:
         return SQLiteCache(":memory:")
     url = os.environ.get("TURSO_DATABASE_URL", "").strip()
     token = os.environ.get("TURSO_AUTH_TOKEN", "").strip()
+    prod = os.environ.get("BRIEFLINT_PROD_DB_URL", "").strip()
+    if url and prod and _db_key(url) == _db_key(prod) and not production:
+        raise ProductionDatabaseRefused(
+            "TURSO_DATABASE_URL is the production database (BRIEFLINT_PROD_DB_URL). Only the API "
+            "server may use it; point evals and the CLI at the eval cache instead."
+        )
     if url and token:
         return LibsqlCache(default_cache_dir() / "turso-replica.db", url, token)
     return SQLiteCache(default_cache_dir() / "cache.sqlite")

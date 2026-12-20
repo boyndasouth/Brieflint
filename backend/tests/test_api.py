@@ -156,6 +156,45 @@ def test_cors_allow_list(origin, allowed):
     assert (response.headers.get("access-control-allow-origin") == origin) is allowed
 
 
+def _preflight_allowed(origin: str) -> bool:
+    headers = {"Origin": origin, "Access-Control-Request-Method": "POST"}
+    with TestClient(create_app()) as client:
+        response = client.options("/v1/checks", headers=headers)
+    return response.headers.get("access-control-allow-origin") == origin
+
+
+@pytest.mark.parametrize(
+    ("origin", "allowed"),
+    [
+        ("https://pr-12.brieflint.pages.dev", True),
+        ("https://3f2a9c1b.brieflint.pages.dev", True),
+        ("https://brieflint.pages.dev", True),  # production, from CORS_ORIGINS
+        # Lookalikes (D43): all refused.
+        ("https://pr-12.brieflint.pages.dev.evil.example", False),
+        ("https://pr-12.brieflint-evil.pages.dev", False),
+        ("https://pr-12.evilbrieflint.pages.dev", False),
+        ("https://evil.example/.brieflint.pages.dev", False),
+        ("https://a.b.brieflint.pages.dev", False),
+        ("http://pr-12.brieflint.pages.dev", False),
+        ("https://pr-12.brieflint.pages.dev:8443", False),
+        ("https://pr-12xbrieflintxpages.dev", False),
+        ("https://PR-12.brieflint.pages.dev", False),
+        ("https://pr-12.other.pages.dev", False),
+    ],
+)
+def test_cors_pages_previews_are_anchored(monkeypatch, origin, allowed):
+    monkeypatch.setenv("CORS_ORIGINS", "https://brieflint.pages.dev")
+    monkeypatch.setenv("PAGES_PROJECT", "brieflint")
+    assert _preflight_allowed(origin) is allowed
+
+
+@pytest.mark.parametrize("project", ["", "Brief.lint", "x.pages.dev", ".*", "a)|(.*"])
+def test_cors_bad_pages_project_allows_no_previews(monkeypatch, project):
+    monkeypatch.setenv("PAGES_PROJECT", project)
+    assert _preflight_allowed("https://pr-1.brieflint.pages.dev") is False
+    assert _preflight_allowed("https://localhost:3000") is True
+
+
 def test_cors_origins_from_env(monkeypatch):
     monkeypatch.setenv("CORS_ORIGINS", "https://brieflint.pages.dev, https://localhost:3000/")
     headers = {"Origin": "https://brieflint.pages.dev", "Access-Control-Request-Method": "POST"}

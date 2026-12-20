@@ -69,7 +69,14 @@ def _no_live_env(monkeypatch, tmp_path):
     # per-IP limit and reserve.
     monkeypatch.setenv("CL_USAGE_SYNC_SECONDS", "0")
     monkeypatch.setenv("PER_IP_CHECKS_PER_HOUR", "1000")
-    for name in ("BRIEFLINT_CLIENT_IP_HEADER", "CL_OWNER_RESERVE", "GROQ_PUBLIC_DAILY_CAP"):
+    for name in (
+        "BRIEFLINT_CLIENT_IP_HEADER",
+        "CL_OWNER_RESERVE",
+        "GROQ_PUBLIC_DAILY_CAP",
+        "PAGES_PROJECT",
+        "CORS_ORIGINS",
+        "BRIEFLINT_PROD_DB_URL",
+    ):
         monkeypatch.delenv(name, raising=False)
 
     # Any HTTP request that respx doesn't intercept fails. respx patches over this inside each
