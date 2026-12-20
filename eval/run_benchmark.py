@@ -865,7 +865,8 @@ def main(argv: list[str] | None = None) -> int:
         "collect": cmd_collect,
         "freeze": cmd_freeze,
     }[args.cmd]
-    return asyncio.run(fn(args))
+    out = fn(args)
+    return asyncio.run(out) if asyncio.iscoroutine(out) else out
 
 
 if __name__ == "__main__":

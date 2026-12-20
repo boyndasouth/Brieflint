@@ -1,0 +1,11 @@
+{
+ "rows_done": 156,
+ "rows_planned": 156,
+ "discards": 16,
+ "rows_retried": 2,
+ "discards_by_reason": {
+  "budget": 15,
+  "cache_error": 1
+ },
+ "kept_after_transient_failures": 0
+}
