@@ -34,6 +34,8 @@ export interface ResultItemProps {
   anchor: AnchorState;
   selected: boolean;
   onSelect: (id: string) => void;
+  /** False in the playground: there is no document to select the cite in. */
+  inDocument?: boolean;
 }
 
 const useStyles = makeStyles({
@@ -53,6 +55,7 @@ const useStyles = makeStyles({
     },
   },
   selected: { backgroundColor: tokens.colorNeutralBackground1Selected },
+  static: { cursor: "auto", ":hover": { backgroundColor: tokens.colorNeutralBackground1 } },
   problem: { borderLeftColor: tokens.colorPaletteRedBorderActive },
   warning: { borderLeftColor: tokens.colorPaletteMarigoldBorderActive },
   // "Couldn't check" must not look like a problem: neutral and dashed.
@@ -82,6 +85,7 @@ const ResultItem: React.FC<ResultItemProps> = ({
   anchor,
   selected,
   onSelect,
+  inDocument = true,
 }) => {
   const styles = useStyles();
   const badge = BADGE[result.verdict];
@@ -96,13 +100,22 @@ const ResultItem: React.FC<ResultItemProps> = ({
   };
   return (
     <div
-      role="button"
-      tabIndex={0}
-      aria-current={selected || undefined}
-      aria-label={`${VERDICT_LABEL[result.verdict]}: ${result.full_text || result.matched_text}. Select in document.`}
-      className={mergeClasses(styles.item, styles[result.verdict], selected && styles.selected)}
-      onClick={activate}
-      onKeyDown={onKeyDown}
+      role={inDocument ? "button" : undefined}
+      tabIndex={inDocument ? 0 : undefined}
+      aria-current={(inDocument && selected) || undefined}
+      aria-label={
+        inDocument
+          ? `${VERDICT_LABEL[result.verdict]}: ${result.full_text || result.matched_text}. Select in document.`
+          : undefined
+      }
+      className={mergeClasses(
+        styles.item,
+        styles[result.verdict],
+        inDocument ? undefined : styles.static,
+        selected && styles.selected
+      )}
+      onClick={inDocument ? activate : undefined}
+      onKeyDown={inDocument ? onKeyDown : undefined}
     >
       <div className={styles.head}>
         <Badge appearance="tint" color={badge.color} icon={badge.icon} size="small">

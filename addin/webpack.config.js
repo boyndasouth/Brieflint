@@ -33,6 +33,11 @@ module.exports = async (env, options) => {
         dependOn: "react",
       },
       commands: "./src/commands/commands.ts",
+      // The web playground (D42): same components, no Office. Served as the site's index page.
+      playground: {
+        import: ["./src/playground/index.tsx", "./src/playground/playground.html"],
+        dependOn: "react",
+      },
     },
     output: {
       clean: true,
@@ -97,6 +102,11 @@ module.exports = async (env, options) => {
         filename: "commands.html",
         template: "./src/commands/commands.html",
         chunks: ["polyfill", "commands"],
+      }),
+      new HtmlWebpackPlugin({
+        filename: "index.html",
+        template: "./src/playground/playground.html",
+        chunks: ["polyfill", "playground", "react"],
       }),
       new webpack.ProvidePlugin({
         Promise: ["es6-promise", "Promise"],

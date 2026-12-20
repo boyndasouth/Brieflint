@@ -9,6 +9,8 @@ export interface ResultsListProps {
   anchors: ReadonlyMap<string, AnchorState>;
   selectedId: string | null;
   onSelect: (id: string) => void;
+  /** False in the playground (no document to select in). */
+  inDocument?: boolean;
 }
 
 const useStyles = makeStyles({
@@ -25,7 +27,13 @@ const useStyles = makeStyles({
   li: { listStyleType: "none" },
 });
 
-const ResultsList: React.FC<ResultsListProps> = ({ response, anchors, selectedId, onSelect }) => {
+const ResultsList: React.FC<ResultsListProps> = ({
+  response,
+  anchors,
+  selectedId,
+  onSelect,
+  inDocument = true,
+}) => {
   const styles = useStyles();
   const byId = React.useMemo(
     () => new Map<string, CitationResult>(response.citations.map((c) => [c.id, c])),
@@ -57,6 +65,7 @@ const ResultsList: React.FC<ResultsListProps> = ({ response, anchors, selectedId
                   anchor={anchors.get(r.id) ?? "pending"}
                   selected={selectedId === r.id}
                   onSelect={onSelect}
+                  inDocument={inDocument}
                 />
               </li>
             ))}

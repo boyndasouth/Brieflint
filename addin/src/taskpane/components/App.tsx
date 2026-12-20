@@ -16,12 +16,12 @@ import {
 import { EraserRegular } from "@fluentui/react-icons";
 import Header from "./Header";
 import ResultsList from "./ResultsList";
+import { BudgetBanner, Disclaimer } from "./Notices";
 import type { AnchorState } from "./ResultItem";
 import type { Budget, CheckResponse } from "../../api/types";
 import { ApiError, getBudget, ping, startCheck, streamCheck } from "../../api/client";
 import {
   applyEvent,
-  budgetNotice,
   footnoteNotice,
   stageLabel,
   startView,
@@ -288,37 +288,12 @@ const App: React.FC<AppProps> = ({ title }: AppProps) => {
         </MessageBar>
       )}
 
-      {(() => {
-        const after = budgetNotice(response?.budget ?? null);
-        if (after) {
-          return (
-            <MessageBar intent="warning">
-              <MessageBarBody>{after}</MessageBarBody>
-            </MessageBar>
-          );
-        }
-        if (phase === "checking" || response) return null;
-        if (budget && !budget.checking_available) {
-          return (
-            <MessageBar intent="warning">
-              <MessageBarBody>
-                Today's checking limit for this free service has been reached. Try again tomorrow.
-              </MessageBarBody>
-            </MessageBar>
-          );
-        }
-        if (budget && !budget.ai_review_available && !privacy) {
-          return (
-            <MessageBar intent="info">
-              <MessageBarBody>
-                AI review isn't available right now (daily limit). Propositions will be checked by
-                automated comparison only.
-              </MessageBarBody>
-            </MessageBar>
-          );
-        }
-        return null;
-      })()}
+      <BudgetBanner
+        after={response?.budget ?? null}
+        budget={budget}
+        hasCheck={phase === "checking" || response !== null}
+        privacy={privacy}
+      />
 
       {response && (
         <ResultsList
@@ -330,10 +305,7 @@ const App: React.FC<AppProps> = ({ title }: AppProps) => {
       )}
 
       <footer className={styles.footer}>
-        <Text size={200} className={styles.muted}>
-          Brieflint helps you review citations. It is not legal advice and not a citator: it does
-          not tell you whether a case is still good law.
-        </Text>
+        <Disclaimer className={styles.muted} />
         <Caption1 className={styles.muted}>Host: {hostLine(host)}</Caption1>
       </footer>
     </main>

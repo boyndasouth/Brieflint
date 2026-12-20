@@ -68,3 +68,16 @@ export function paragraphRef(paragraphId: string): ParagraphRef | null {
 export function totalChars(paragraphs: readonly Paragraph[]): number {
   return paragraphs.reduce((n, p) => n + p.text.length, 0);
 }
+
+/**
+ * Split pasted text into paragraphs the way the CLI does (extract.paragraphs_from_text): on blank
+ * lines, ids p1..pn, blocks kept as they are. So the playground and `brieflint check` get the same
+ * results for the same text.
+ */
+export function paragraphsFromText(text: string): Paragraph[] {
+  return text
+    .replace(/\r\n/g, "\n")
+    .split(/\n\s*\n/)
+    .filter((block) => block.trim() !== "")
+    .map((block, i) => ({ id: `p${i + 1}`, text: block, location: "body" as const }));
+}
