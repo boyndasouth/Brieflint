@@ -25,6 +25,7 @@ PRIVACY = m5.REPORTS / "m5_heldout_privacy.json"
 RUN_SUMMARY = m5.REPORTS / "m5_heldout_run.json"
 PREFETCH = m5.REPORTS / "m5_prefetch.json"
 BASELINES = m5.ROOT / "eval" / "paper_baselines.json"
+REVIEW = m5.REPORTS / "m5_review.json"  # D33 review of clean-cite problems (no text)
 OUT = m5.REPORTS / "m5_results.md"
 README = m5.ROOT / "README.md"
 START, END = "<!-- m5-results:start -->", "<!-- m5-results:end -->"
@@ -162,9 +163,7 @@ def coverage_table(u: dict[str, list[dict]]) -> list[str]:
 
 
 def clean_stats(recs: list[dict], excluded: set[tuple[int, str]]) -> dict:
-    clean = [
-        r for r in recs if m5.label_of(r) == "clean" and (r["line"], r["cite"]) not in excluded
-    ]
+    clean = [r for r in recs if m5.label_of(r) == "clean" and (r["line"], r["id"]) not in excluded]
     chk = [r for r in clean if m5.is_checked(r)]
     return {
         "clean": len(clean),
@@ -178,6 +177,94 @@ def clean_stats(recs: list[dict], excluded: set[tuple[int, str]]) -> dict:
             sorted(Counter(m5.unchecked_reason(r) for r in clean if not m5.is_checked(r)).items())
         ),
     }
+
+
+# Plain names for the reasons behind a warning (D32 item 3 breakdown, report only).
+WARNING_CAUSES = {
+    "ambiguous": "C1: several cases at this cite (cite not checked, outside the rate)",
+    "not_found_uncovered": "C1: not found, in a reporter CourtListener covers poorly",
+    "name_partial": "C2: case name only partly matches",
+    "name_unknown": "C2: case name couldn't be compared",
+    "year_mismatch": "C2: year differs",
+    "quote_near_miss": "C3: quote close but not exact",
+    "quote_not_found_weak": "C3: quote not found (weak)",
+    "quote_owner_ambiguous": "C3: quote's owner unclear",
+    "prop_not_addressed": "C4: the opinion doesn't address the statement",
+    "prop_contradicted_weak": "C4: weak contradiction",
+}
+
+
+def warning_breakdown(recs: list[dict]) -> list[str]:
+    """Clean-cite warnings grouped by what raised them, with two (row, cite) examples each."""
+    groups: dict[str, list[dict]] = {}
+    for r in recs:
+        if m5.label_of(r) != "clean" or r["verdict"] != "warning":
+            continue
+        fails = {o["signal"] for o in r["outcomes"] if o["status"] == "fail"}
+        sigs = fails or {o["signal"] for o in r["outcomes"] if o["status"] == "unknown"}
+        named = sorted(WARNING_CAUSES.get(x, x) for x in sigs if x in WARNING_CAUSES) or ["other"]
+        groups.setdefault(" + ".join(named), []).append(r)
+    checked = sum(1 for g in groups.values() for r in g if m5.is_checked(r))
+    lines = [
+        f"{sum(map(len, groups.values()))} warnings on clean cites, {checked} of them on checked "
+        "cites (the warning rate's numerator).",
+        "",
+        "| Cause (check: reason) | Count | Examples (row, cite) |",
+        "|---|---|---|",
+    ]
+    for name, g in sorted(groups.items(), key=lambda x: (-len(x[1]), x[0])):
+        ex = "; ".join(f"{r['line']} `{r['cite']}`" for r in g[:2])
+        lines.append(f"| {name} | {len(g)} | {ex} |")
+    return lines
+
+
+def review_section(frozen: dict, review: dict) -> list[str]:
+    """D33 review of clean-cite problems: classes, label errors by tag, known bugs, limits."""
+    out = []
+    if review:
+        cls = Counter(i["cls"] for i in review["items"])
+        out += [
+            "#### Review of clean-cite problems (D33)",
+            "",
+            f"{len(review['items'])} clean-cite problems reviewed ({review['skipped']}): "
+            + ", ".join(f"{cls[k]} {k}" for k in review["classes"])
+            + f". {review['live_requests']} CourtListener request was used for the review.",
+            "",
+            *[f"- **{k}**: {v}." for k, v in review["classes"].items()],
+            "",
+        ]
+    errs = frozen.get("suspected_label_errors", [])
+    if errs:
+        tags = Counter(e.get("tag", "") for e in errs)
+        out += [
+            "Suspected label errors, excluded from the secondary rate only (rule frozen in D33): "
+            + ", ".join(f"{n} {t}" for t, n in tags.items())
+            + ".",
+            "",
+        ]
+        for tag in tags:
+            out += [f"*{tag}*", ""]
+            out += [
+                f"- row {e['line']}, `{e['cite']}`: {e['finding']} ({e['evidence']})"
+                for e in errs
+                if e.get("tag", "") == tag
+            ]
+            out.append("")
+    if review:
+        others = [i for i in review["items"] if i["cls"] != "LABEL_ERROR"]
+        out += ["Other reviewed problems (they stay false alarms in both rates):", ""]
+        out += [
+            f"- row {i['line']}, `{i['cite']}`: {i['cls']}"
+            + (f" ({i['bug']})" if i.get("bug") else "")
+            + f": {i['note']}"
+            for i in others
+        ]
+        out += ["", "#### Known post-freeze bugs (not fixed in this run)", ""]
+        out += [f"- {k}: {v}" for k, v in review["known_bugs"].items()]
+        out += ["", "#### Known limitations", ""]
+        out += [f"- {x}" for x in review["known_limitations"]]
+        out.append("")
+    return out
 
 
 def excerpt_accuracy(rows: list[dict], plan: dict) -> tuple[str, str, int]:
@@ -315,7 +402,8 @@ def render() -> str:
         *coverage_table(u),
         "",
     ]
-    excluded = {(e["line"], e["cite"]) for e in frozen.get("suspected_label_errors", [])}
+    excluded = {(e["line"], e["id"]) for e in frozen.get("suspected_label_errors", [])}
+    review = json.loads(REVIEW.read_text(encoding="utf-8")) if REVIEW.exists() else {}
     head = clean_stats(recs, set())
     sec = clean_stats(recs, excluded)
     out += [
@@ -332,13 +420,8 @@ def render() -> str:
         f'{head["ambiguous_warnings"]} show an "ambiguous citation" warning in the product.',
         "",
     ]
-    if frozen.get("suspected_label_errors"):
-        out += ["Suspected label errors (rule frozen in D33):", ""]
-        out += [
-            f"- row {e['line']}, `{e['cite']}`: {e['finding']} ({e['evidence']})"
-            for e in frozen["suspected_label_errors"]
-        ]
-        out.append("")
+    out += review_section(frozen, review)
+    out += ["#### Warnings on clean cites, by cause", "", *warning_breakdown(recs), ""]
     acc, weighted, n_ex = excerpt_accuracy(rows, plan)
     stages: Counter = Counter()
     downgrades: Counter = Counter()
@@ -388,8 +471,9 @@ def render() -> str:
         f"| Rows discarded and retried (budget or provider limits) | "
         f"{run.get('discards', 0)} discards over {run.get('rows_retried', 0)} rows |",
         "",
-        "Latency leaves out waiting on the CourtListener limiter, the spacing between judge "
-        "calls and the batched lookup pass, and was measured on a laptop (D32 item 8).",
+        "Latency leaves out waiting on the CourtListener limiter and the spacing between judge "
+        "calls, and was measured on a laptop (D32 item 8). The run sent lookups row by row "
+        "(D36), so rows with uncached cites include their lookup request.",
         "",
         "### Ablations (labelled cites caught, end to end; clean-cite rates on checked cites)",
         "",

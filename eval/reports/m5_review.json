@@ -1,0 +1,191 @@
+{
+ "about": "D33 review of held-out clean-cite problems (approved 2026-12-20). Cites and findings only, no excerpt text.",
+ "live_requests": 1,
+ "classes": {
+  "LABEL_ERROR": "the excerpt's cite is wrong and D33's evidence shows it; excluded from the secondary rate only",
+  "BRIEF_SLIP": "the brief is wrong but D33's strict evidence doesn't apply; stays in both rates",
+  "BRIEFLINT_BUG": "Brieflint is wrong; stays a false alarm in both rates"
+ },
+ "skipped": "9 proposition-check (C4) problems: never label errors under D33",
+ "items": [
+  {
+   "line": 145,
+   "cite": "587 U.S. 460",
+   "cls": "LABEL_ERROR",
+   "note": "Miller v. Alabama is 567 U.S. 460 (live lookup)",
+   "id": "c6"
+  },
+  {
+   "line": 161,
+   "cite": "481 F. 2d 946",
+   "cls": "LABEL_ERROR",
+   "note": "Sherar v. Cullen is 481 F.2d 945; 481 F.2d 946 returns 404 (live lookup)",
+   "id": "c6"
+  },
+  {
+   "line": 271,
+   "cite": "216 F.3d 659",
+   "cls": "LABEL_ERROR",
+   "note": "lookup shows United States v. Andreas (2000) at the cite; Vela v. City of Houston is 276 F.3d 659 (live lookup)",
+   "id": "c6"
+  },
+  {
+   "line": 78,
+   "cite": "873 F.2d 701",
+   "cls": "LABEL_ERROR",
+   "note": "lookup shows Jalil v. Avdel Corp. at the cite (cached)",
+   "id": "c6"
+  },
+  {
+   "line": 191,
+   "cite": "489 U.S. 379",
+   "cls": "LABEL_ERROR",
+   "note": "City of Canton v. Harris is 489 U.S. 378 (cached lookup)",
+   "id": "c1"
+  },
+  {
+   "line": 170,
+   "cite": "122 F.3d 191",
+   "cls": "LABEL_ERROR",
+   "note": "lookup shows United States v. Mitchell (1997) at the cite; Jordahl v. Democratic Party of Va. is 122 F.3d 192 (live lookup)",
+   "id": "c5"
+  },
+  {
+   "line": 286,
+   "cite": "687 F.3d 671",
+   "cls": "LABEL_ERROR",
+   "note": "lookup shows Petrofac, Inc. v. DynMcDermott (cached); the brief names United States v. Braswell",
+   "id": "c2"
+  },
+  {
+   "line": 128,
+   "cite": "Id.",
+   "cls": "LABEL_ERROR",
+   "note": "short form of 581 F.3d 1115, labelled case_name_mismatch; Contreras is 581 F.3d 1163 (live lookup)",
+   "id": "c13"
+  },
+  {
+   "line": 128,
+   "cite": "Id.",
+   "cls": "LABEL_ERROR",
+   "note": "second Id. short form of the same labelled cite",
+   "id": "c14"
+  },
+  {
+   "line": 128,
+   "cite": "581 F.3d at 1164",
+   "cls": "LABEL_ERROR",
+   "note": "short form of the same labelled cite",
+   "id": "c16"
+  },
+  {
+   "line": 260,
+   "cite": "Id.",
+   "cls": "BRIEF_SLIP",
+   "note": "the quote is the citing court's holding; the brief's Id. points to Village of Oakwood",
+   "id": "c4"
+  },
+  {
+   "line": 45,
+   "cite": "462 B.R. 283",
+   "cls": "BRIEFLINT_BUG",
+   "note": "docket numbers in the extracted name (same case: In re DiMare)",
+   "bug": "B1",
+   "id": "c2"
+  },
+  {
+   "line": 82,
+   "cite": "516 F.3d 1024",
+   "cls": "BRIEFLINT_BUG",
+   "note": "'P&V. Enters.' vs 'P & v Enterprises' (same case)",
+   "bug": "B2",
+   "id": "c9"
+  },
+  {
+   "line": 176,
+   "cite": "id.",
+   "cls": "BRIEFLINT_BUG",
+   "note": "Id. refers to the record (Page ID), tied to a case",
+   "bug": "B3",
+   "id": "c8"
+  },
+  {
+   "line": 176,
+   "cite": "Id.",
+   "cls": "BRIEFLINT_BUG",
+   "note": "Id. refers to the record (Page ID), tied to a case",
+   "bug": "B3",
+   "id": "c9"
+  },
+  {
+   "line": 102,
+   "cite": "Id.",
+   "cls": "BRIEFLINT_BUG",
+   "note": "Id. refers to 118 Cong. Rec., tied to an earlier case cite",
+   "bug": "B3",
+   "id": "c6"
+  },
+  {
+   "line": 247,
+   "cite": "Id.",
+   "cls": "BRIEFLINT_BUG",
+   "note": "Id. after an unresolvable cite (Three Boys Music, 618 N.Y.S.4th 372) skipped back to Apple Computer",
+   "bug": "B4",
+   "id": "c6"
+  },
+  {
+   "line": 280,
+   "cite": "552 U.S. 985",
+   "cls": "BRIEFLINT_BUG",
+   "note": "cert. denied order: printed in U.S. Reports, not indexed by CourtListener",
+   "bug": "B5",
+   "id": "c9"
+  },
+  {
+   "line": 284,
+   "cite": "62 Bus. Law. 1233",
+   "cls": "BRIEFLINT_BUG",
+   "note": "law review cite treated as a reporter",
+   "bug": "B6",
+   "id": "c1"
+  },
+  {
+   "line": 3,
+   "cite": "384 U.S. 436",
+   "cls": "BRIEFLINT_BUG",
+   "note": "quote belongs to the cite before it (Mayor of Baltimore v. Porter) in list-style text",
+   "bug": "B7",
+   "id": "c5"
+  },
+  {
+   "line": 247,
+   "cite": "676 F.3d 841",
+   "cls": "BRIEFLINT_BUG",
+   "note": "long quote is Cavalier's, with a sentence spliced into it; only 'must go to the jury' is L.A. Printex's",
+   "bug": "B7",
+   "id": "c15"
+  },
+  {
+   "line": 191,
+   "cite": "489 U.S. at 390",
+   "cls": "BRIEFLINT_BUG",
+   "note": "valid pincite inside City of Canton (378-); inherited the full cite's first-page error",
+   "bug": "B8",
+   "id": "c4"
+  }
+ ],
+ "known_bugs": {
+  "B1": "Docket numbers end up in the extracted case name.",
+  "B2": "The name comparison trips on punctuation ('P&V.' vs 'P & v').",
+  "B3": "An Id. that refers to the record or to legislative history is tied to a case.",
+  "B4": "An Id. after an unresolvable (fake) cite skips back to an earlier case.",
+  "B5": "Cert. denied and other subsequent-history U.S. cites are looked up as cases.",
+  "B6": "Journal (law review) cites are treated as reporters.",
+  "B7": "Quote attribution fails in list-style text and with spliced nested quotes.",
+  "B8": "A short form inherits its full cite's first-page error even when its pincite is valid.",
+  "B9": "The backend limiter's sync with CourtListener's usage report only adds usage, so a long-running server refuses requests CourtListener allows (D36; fixed after the report, D37)."
+ },
+ "known_limitations": [
+  "Off-by-one first pages (City of Canton 489 U.S. 378, Jordahl 122 F.3d 192, Sherar 481 F.2d 945) give 'not found' or a wrong case where a 'did you mean' suggestion would help. M6 candidate, no rule change."
+ ]
+}

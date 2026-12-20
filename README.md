@@ -93,9 +93,86 @@ Unit: the citation. The paper's unit is the hallucinated segment (paper p. 8), s
 | | Clean cites | Checked | Problem rate (95% CI) | Warning rate (95% CI) |
 |---|---|---|---|---|
 | **Headline** (only `optional` spans excluded) | 648 | 312 | 9.9% (7.1–13.8) | 30.8% (25.9–36.1) |
-| Secondary: excluding suspected label errors | 648 | 312 | 9.9% (7.1–13.8) | 30.8% (25.9–36.1) |
+| Secondary: excluding suspected label errors | 638 | 302 | 7.0% (4.6–10.4) | 31.8% (26.8–37.2) |
 
 Clean cites not checked: {'C4 uncertain (no decision)': 1, 'Westlaw/Lexis cite': 23, 'ambiguous (several cases at this cite)': 57, 'evidence not verifiable': 11, 'full cite cut from the excerpt': 237, "reporter CourtListener doesn't cover": 7}. Of those, 57 show an "ambiguous citation" warning in the product.
+
+#### Review of clean-cite problems (D33)
+
+22 clean-cite problems reviewed (9 proposition-check (C4) problems: never label errors under D33): 10 LABEL_ERROR, 1 BRIEF_SLIP, 11 BRIEFLINT_BUG. 1 CourtListener request was used for the review.
+
+- **LABEL_ERROR**: the excerpt's cite is wrong and D33's evidence shows it; excluded from the secondary rate only.
+- **BRIEF_SLIP**: the brief is wrong but D33's strict evidence doesn't apply; stays in both rates.
+- **BRIEFLINT_BUG**: Brieflint is wrong; stays a false alarm in both rates.
+
+Suspected label errors, excluded from the secondary rate only (rule frozen in D33): 7 wrong cite in the brief, 3 short form of labelled error.
+
+*wrong cite in the brief*
+
+- row 145, `587 U.S. 460`: not found (Miller v. Alabama is 567 U.S. 460 (live lookup))
+- row 161, `481 F. 2d 946`: not found (Sherar v. Cullen is 481 F.2d 945; 481 F.2d 946 returns 404 (live lookup))
+- row 271, `216 F.3d 659`: name and year mismatch (lookup shows United States v. Andreas (2000) at the cite; Vela v. City of Houston is 276 F.3d 659 (live lookup))
+- row 78, `873 F.2d 701`: name mismatch (lookup shows Jalil v. Avdel Corp. at the cite (cached))
+- row 191, `489 U.S. 379`: not found (City of Canton v. Harris is 489 U.S. 378 (cached lookup))
+- row 170, `122 F.3d 191`: name and year mismatch (lookup shows United States v. Mitchell (1997) at the cite; Jordahl v. Democratic Party of Va. is 122 F.3d 192 (live lookup))
+- row 286, `687 F.3d 671`: name mismatch (lookup shows Petrofac, Inc. v. DynMcDermott (cached); the brief names United States v. Braswell)
+
+*short form of labelled error*
+
+- row 128, `Id.`: name mismatch (inherited) (short form of 581 F.3d 1115, labelled case_name_mismatch; Contreras is 581 F.3d 1163 (live lookup))
+- row 128, `Id.`: name mismatch (inherited) (second Id. short form of the same labelled cite)
+- row 128, `581 F.3d at 1164`: name mismatch (inherited) (short form of the same labelled cite)
+
+Other reviewed problems (they stay false alarms in both rates):
+
+- row 260, `Id.`: BRIEF_SLIP: the quote is the citing court's holding; the brief's Id. points to Village of Oakwood
+- row 45, `462 B.R. 283`: BRIEFLINT_BUG (B1): docket numbers in the extracted name (same case: In re DiMare)
+- row 82, `516 F.3d 1024`: BRIEFLINT_BUG (B2): 'P&V. Enters.' vs 'P & v Enterprises' (same case)
+- row 176, `id.`: BRIEFLINT_BUG (B3): Id. refers to the record (Page ID), tied to a case
+- row 176, `Id.`: BRIEFLINT_BUG (B3): Id. refers to the record (Page ID), tied to a case
+- row 102, `Id.`: BRIEFLINT_BUG (B3): Id. refers to 118 Cong. Rec., tied to an earlier case cite
+- row 247, `Id.`: BRIEFLINT_BUG (B4): Id. after an unresolvable cite (Three Boys Music, 618 N.Y.S.4th 372) skipped back to Apple Computer
+- row 280, `552 U.S. 985`: BRIEFLINT_BUG (B5): cert. denied order: printed in U.S. Reports, not indexed by CourtListener
+- row 284, `62 Bus. Law. 1233`: BRIEFLINT_BUG (B6): law review cite treated as a reporter
+- row 3, `384 U.S. 436`: BRIEFLINT_BUG (B7): quote belongs to the cite before it (Mayor of Baltimore v. Porter) in list-style text
+- row 247, `676 F.3d 841`: BRIEFLINT_BUG (B7): long quote is Cavalier's, with a sentence spliced into it; only 'must go to the jury' is L.A. Printex's
+- row 191, `489 U.S. at 390`: BRIEFLINT_BUG (B8): valid pincite inside City of Canton (378-); inherited the full cite's first-page error
+
+#### Known post-freeze bugs (not fixed in this run)
+
+- B1: Docket numbers end up in the extracted case name.
+- B2: The name comparison trips on punctuation ('P&V.' vs 'P & v').
+- B3: An Id. that refers to the record or to legislative history is tied to a case.
+- B4: An Id. after an unresolvable (fake) cite skips back to an earlier case.
+- B5: Cert. denied and other subsequent-history U.S. cites are looked up as cases.
+- B6: Journal (law review) cites are treated as reporters.
+- B7: Quote attribution fails in list-style text and with spliced nested quotes.
+- B8: A short form inherits its full cite's first-page error even when its pincite is valid.
+- B9: The backend limiter's sync with CourtListener's usage report only adds usage, so a long-running server refuses requests CourtListener allows (D36; fixed after the report, D37).
+
+#### Known limitations
+
+- Off-by-one first pages (City of Canton 489 U.S. 378, Jordahl 122 F.3d 192, Sherar 481 F.2d 945) give 'not found' or a wrong case where a 'did you mean' suggestion would help. M6 candidate, no rule change.
+
+#### Warnings on clean cites, by cause
+
+153 warnings on clean cites, 96 of them on checked cites (the warning rate's numerator).
+
+| Cause (check: reason) | Count | Examples (row, cite) |
+|---|---|---|
+| C1: several cases at this cite (cite not checked, outside the rate) | 57 | 114 `293 F.3d 175`; 73 `396 F.3d 53` |
+| C4: the opinion doesn't address the statement | 42 | 73 `509 U.S. 544`; 265 `80 F.3d 501` |
+| C3: quote close but not exact | 14 | 63 `492 U.S. 136`; 161 `447 U.S. 752` |
+| C2: case name only partly matches | 12 | 7 `415 F.3d 24`; 96 `479 F.3d 875` |
+| C1: not found, in a reporter CourtListener covers poorly | 8 | 158 `209 CMR 32`; 280 `128 S.Ct. 464` |
+| C2: year differs | 5 | 347 `353 U.S. 222`; 230 `581 F.3d 849` |
+| C3: quote not found (weak) | 4 | 265 `370 F.3d 1`; 161 `303 U.S. 197` |
+| C3: quote's owner unclear + C4: the opinion doesn't address the statement | 3 | 240 `172 S.W.3d 603`; 7 `id.` |
+| C4: weak contradiction | 3 | 314 `224 F. Supp. 934`; 20 `254 Kan. 870` |
+| C2: case name couldn't be compared + C4: the opinion doesn't address the statement | 2 | 78 `446 F.3d 541`; 78 `Id. at 550` |
+| C2: case name only partly matches + C2: year differs | 1 | 89 `340 U.S. 147` |
+| C2: case name only partly matches + C3: quote close but not exact | 1 | 239 `Id. at 944` |
+| C2: year differs + C3: quote close but not exact + C3: quote not found (weak) | 1 | 173 `Id.` |
 
 ### Excerpts, cascade and cost
 
@@ -112,7 +189,7 @@ Clean cites not checked: {'C4 uncertain (no decision)': 1, 'Westlaw/Lexis cite':
 | LLM tokens per 100 citations (in / out) | 34130 / 12224 |
 | Rows discarded and retried (budget or provider limits) | 16 discards over 2 rows |
 
-Latency leaves out waiting on the CourtListener limiter, the spacing between judge calls and the batched lookup pass, and was measured on a laptop (D32 item 8).
+Latency leaves out waiting on the CourtListener limiter and the spacing between judge calls, and was measured on a laptop (D32 item 8). The run sent lookups row by row (D36), so rows with uncached cites include their lookup request.
 
 ### Ablations (labelled cites caught, end to end; clean-cite rates on checked cites)
 

@@ -9,6 +9,92 @@
  "uv_lock_sha256": "642c009e4879c573",
  "eyecite": "2.7.8",
  "reporters_db": "3.2.70",
- "suspected_label_errors": [],
- "label_error_rule": "D33: wrong case at the cite (lookup), the brief's own quotation differs from a clean opinion passage, or the dataset's correction log; never a C4 flag or a Brieflint error. Secondary rate only."
+ "suspected_label_errors": [
+  {
+   "line": 145,
+   "cite": "587 U.S. 460",
+   "finding": "not found",
+   "evidence": "Miller v. Alabama is 567 U.S. 460 (live lookup)",
+   "tag": "wrong cite in the brief",
+   "id": "c6"
+  },
+  {
+   "line": 161,
+   "cite": "481 F. 2d 946",
+   "finding": "not found",
+   "evidence": "Sherar v. Cullen is 481 F.2d 945; 481 F.2d 946 returns 404 (live lookup)",
+   "tag": "wrong cite in the brief",
+   "id": "c6"
+  },
+  {
+   "line": 271,
+   "cite": "216 F.3d 659",
+   "finding": "name and year mismatch",
+   "evidence": "lookup shows United States v. Andreas (2000) at the cite; Vela v. City of Houston is 276 F.3d 659 (live lookup)",
+   "tag": "wrong cite in the brief",
+   "id": "c6"
+  },
+  {
+   "line": 78,
+   "cite": "873 F.2d 701",
+   "finding": "name mismatch",
+   "evidence": "lookup shows Jalil v. Avdel Corp. at the cite (cached)",
+   "tag": "wrong cite in the brief",
+   "id": "c6"
+  },
+  {
+   "line": 191,
+   "cite": "489 U.S. 379",
+   "finding": "not found",
+   "evidence": "City of Canton v. Harris is 489 U.S. 378 (cached lookup)",
+   "tag": "wrong cite in the brief",
+   "id": "c1"
+  },
+  {
+   "line": 170,
+   "cite": "122 F.3d 191",
+   "finding": "name and year mismatch",
+   "evidence": "lookup shows United States v. Mitchell (1997) at the cite; Jordahl v. Democratic Party of Va. is 122 F.3d 192 (live lookup)",
+   "tag": "wrong cite in the brief",
+   "id": "c5"
+  },
+  {
+   "line": 286,
+   "cite": "687 F.3d 671",
+   "finding": "name mismatch",
+   "evidence": "lookup shows Petrofac, Inc. v. DynMcDermott (cached); the brief names United States v. Braswell",
+   "tag": "wrong cite in the brief",
+   "id": "c2"
+  },
+  {
+   "line": 128,
+   "cite": "Id.",
+   "finding": "name mismatch (inherited)",
+   "evidence": "short form of 581 F.3d 1115, labelled case_name_mismatch; Contreras is 581 F.3d 1163 (live lookup)",
+   "tag": "short form of labelled error",
+   "id": "c13"
+  },
+  {
+   "line": 128,
+   "cite": "Id.",
+   "finding": "name mismatch (inherited)",
+   "evidence": "second Id. short form of the same labelled cite",
+   "tag": "short form of labelled error",
+   "id": "c14"
+  },
+  {
+   "line": 128,
+   "cite": "581 F.3d at 1164",
+   "finding": "name mismatch (inherited)",
+   "evidence": "short form of the same labelled cite",
+   "tag": "short form of labelled error",
+   "id": "c16"
+  }
+ ],
+ "label_error_rule": "D33: wrong case at the cite (lookup), the brief's own quotation differs from a clean opinion passage, or the dataset's correction log; never a C4 flag or a Brieflint error. Secondary rate only.",
+ "label_review": {
+  "approved": "2026-12-20",
+  "live_requests": 1,
+  "live_note": "1 CourtListener citation-lookup request on 2026-12-20 (approved), not cached"
+ }
 }
