@@ -772,6 +772,112 @@ async def cmd_replay(args: argparse.Namespace) -> int:
     return 0
 
 
+VERIFY_DIR = m5.WORK / "verify"
+
+
+async def cmd_verify(args: argparse.Namespace) -> int:
+    """Offline: replay the held-out rows from the cache and stored judge answers, and check
+    that every record, and the results table, come out identical to eval/reports (D37).
+
+    --part full|privacy replays one mode into eval/data/m5/verify/ (the two can run side by
+    side); --part compare checks the replays against the committed reports.
+    """
+    order, rows = heldout()
+    committed = {r["line"]: r for r in read_jsonl(m5.REPORTS / "m5_heldout_records.jsonl")}
+    lines = [i for i in order if i in committed]
+    VERIFY_DIR.mkdir(parents=True, exist_ok=True)
+    full_out, priv_out = VERIFY_DIR / "full_records.jsonl", VERIFY_DIR / "privacy.json"
+    if args.part in ("full", "privacy"):
+        frozen = frozen_pins()
+        now = m5.rules_tree()
+        print(f"rule code {now[:12]} (frozen {frozen['rules_tree'][:12]})")
+        nli = get_nli()
+        if nli is None:
+            print("NLI model not available (uv sync --extra nli).", file=sys.stderr)
+            return 1
+        cache = open_cache()
+        memo: dict[int, str] = {}
+        try:
+            if args.part == "full":
+                judge = m5.Judge(m5.AnswerStore(), model=judge_model(), live=False)
+                full_out.unlink(missing_ok=True)
+                for line in lines:
+                    d = m5.documents([rows[line]])[0]
+                    (run,) = await run_checks(
+                        [d],
+                        cl=None,
+                        cache=cache,
+                        max_opinion_fetches=10_000,
+                        nli=nli,
+                        llm_complete=judge,
+                    )
+                    recs, missed = await m5.build_records(
+                        line, rows[line], extract_document(d), run, cache, memo
+                    )
+                    append_jsonl(
+                        full_out,
+                        {
+                            "line": line,
+                            "records": recs,
+                            "not_extracted": missed,
+                            "stages": run.stages,
+                            "llm_downgrades": run.llm_downgrades,
+                        },
+                    )
+                print(f"full: {len(lines)} rows, {judge.missing} judge answers missing")
+            else:
+                docs = m5.documents([rows[i] for i in lines])
+                runs = await run_checks(
+                    docs,
+                    cl=None,
+                    cache=cache,
+                    max_opinion_fetches=10_000,
+                    privacy_mode=True,
+                    nli=nli,
+                )
+                privacy = {}
+                for line, d, run in zip(lines, docs, runs, strict=True):
+                    recs, _ = await m5.build_records(
+                        line, rows[line], extract_document(d), run, cache, memo
+                    )
+                    privacy.update({f"{line}:{r['id']}": r["outcomes"] for r in recs})
+                write_json(priv_out, dict(sorted(privacy.items())))
+                print(f"privacy: {len(privacy)} records")
+        finally:
+            await cache.close()
+        return 0
+    # compare
+    import report
+
+    replay = {r["line"]: r for r in read_jsonl(full_out)}
+    priv = json.loads(priv_out.read_text(encoding="utf-8"))
+    priv_committed = json.loads((m5.REPORTS / "m5_heldout_privacy.json").read_text("utf-8"))
+    diffs = []
+    for line in lines:
+        a, b = committed[line], replay.get(line, {})
+        for key in ("records", "not_extracted", "stages", "llm_downgrades"):
+            if json.loads(json.dumps(a[key], sort_keys=True)) != b.get(key):
+                diffs.append(f"row {line}: {key}")
+    pdiff = sorted(
+        k for k in set(priv) | set(priv_committed) if priv.get(k) != priv_committed.get(k)
+    )
+    # Render the results table from the replayed records (run metadata kept) and compare.
+    tmp = VERIFY_DIR / "records_replayed.jsonl"
+    with tmp.open("w", encoding="utf-8", newline="\n") as fh:
+        for line in lines:
+            row = {**committed[line], **{k: replay[line][k] for k in ("records", "not_extracted")}}
+            fh.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n")
+    report.RECORDS, report.PRIVACY = tmp, priv_out
+    same_table = report.render() == report.OUT.read_text(encoding="utf-8")
+    print(
+        f"verify: {len(lines)} rows; {len(diffs)} full-run differences, {len(pdiff)} privacy "
+        f"differences; results table {'identical' if same_table else 'DIFFERENT'}"
+    )
+    for x in (diffs + pdiff)[:20]:
+        print("  " + x)
+    return 0 if not diffs and not pdiff and same_table else 1
+
+
 async def cmd_freeze(_: argparse.Namespace) -> int:
     """Write eval/reports/m5_frozen.json from the committed rule code (D29 item 4, D33)."""
     if m5.FROZEN.exists():
@@ -851,6 +957,8 @@ def main(argv: list[str] | None = None) -> int:
     dr.add_argument("--poll-minutes", type=float, default=10.0)
     dr.add_argument("--hours", type=float, default=10.0, help="stop after this long")
     sub.add_parser("replay")
+    v = sub.add_parser("verify")
+    v.add_argument("--part", choices=("full", "privacy", "compare"), required=True)
     sub.add_parser("collect")
     sub.add_parser("freeze")
     args = ap.parse_args(argv)
@@ -862,6 +970,7 @@ def main(argv: list[str] | None = None) -> int:
         "run": cmd_run,
         "drip": cmd_drip,
         "replay": cmd_replay,
+        "verify": cmd_verify,
         "collect": cmd_collect,
         "freeze": cmd_freeze,
     }[args.cmd]

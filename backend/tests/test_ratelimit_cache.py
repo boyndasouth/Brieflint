@@ -101,6 +101,72 @@ def test_sync_from_usage_rows():
     assert budget.citations.remaining() == 10
 
 
+def test_sync_lowers_usage_when_the_servers_count_drops():
+    # D37: the server's rolling window let old requests go; the local window must follow.
+    clock = FakeClock()
+    w = SlidingWindow(125, 86400, clock)
+    w.set_remaining(54)  # server: 71 used
+    w.take(10)
+    clock.t += 3 * 3600
+    w.set_remaining(87)  # server: 38 used now
+    assert w.remaining() == 87
+    w.set_remaining(80)  # server counts more again: the extra is added
+    assert w.remaining() == 80
+
+
+def test_sync_drops_oldest_events_first():
+    clock = FakeClock()
+    w = SlidingWindow(10, 3600, clock)
+    w.take(3)
+    clock.t += 100
+    w.take(2)
+    w.set_remaining(8)  # server: 2 used, i.e. only the newest event
+    assert [n for _, n in w._events] == [2]
+    clock.t += 3601  # the newest event (taken at +100) expires an hour later
+    assert w.remaining() == 10
+
+
+async def test_long_running_server_is_never_refused_while_the_server_has_room():
+    # Regression (D36/D37): a process syncing every 10 minutes for 30 hours, started while
+    # earlier processes' requests were still in the server's rolling day count. Before D37
+    # the first sync stored that usage as one lump stamped "now" and kept it for 24 h, so the
+    # process was refused while the server had room. The fake server keeps a true rolling
+    # 24 h window of 125.
+    clock = FakeClock()
+    clock.t = 100_000.0
+    cfg = LimitConfig()
+    budget = Budget(cfg, clock=clock, sleep=clock.sleep, max_wait_s=600)
+    # 100 requests made by earlier processes over the 20 hours before this one started.
+    sent: list[float] = [clock.t - 20 * 3600 + i * 720 for i in range(100)]
+    start = clock.t
+
+    def server_rows() -> list[dict]:
+        out = []
+        for window, limit in ((60, cfg.per_minute), (3600, cfg.per_hour), (86400, cfg.per_day)):
+            used = sum(1 for t in sent if t > clock.t - window)
+            out.append({"scope": "user", "window_seconds": window, "remaining": limit - used})
+        return out
+
+    def day_remaining() -> int:
+        return cfg.per_day - sum(1 for t in sent if t > clock.t - 86400)
+
+    refused_with_room = 0
+    for _ in range(30 * 6):  # every 10 minutes for 30 hours
+        budget.sync_from_usage(server_rows())
+        for _ in range(3):  # demand: up to 3 requests per 10 minutes
+            room = day_remaining()
+            try:
+                budget.settle(await budget.acquire_request())
+            except BudgetExhausted:
+                refused_with_room += room > 0
+                break
+            sent.append(clock.t)
+        clock.t += 600
+    assert refused_with_room == 0
+    assert max(sum(1 for u in sent if t <= u < t + 86400) for t in sent) <= cfg.per_day
+    assert sum(1 for t in sent if t >= start) > cfg.per_day  # it kept working past a day
+
+
 def test_block_after_429():
     clock = FakeClock()
     budget = Budget(LimitConfig(), clock=clock)

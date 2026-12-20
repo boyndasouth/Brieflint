@@ -81,10 +81,27 @@ class SlidingWindow:
             self._events = deque(sorted(self._events, key=lambda e: e[0]))
 
     def set_remaining(self, remaining: float) -> None:
-        """Sync with the server's view (API Usage endpoint): record the extra usage as of now."""
-        extra = (self.limit - remaining) - self.used()
-        if extra > 0:
-            self.take(extra)
+        """Sync with the server's view (API Usage endpoint), which is authoritative.
+
+        If the server counts more than we do, the extra is recorded as of now. If it counts
+        less (its rolling window has let old requests go), our oldest events go too, oldest
+        first, as the server's do (D37). Before D37 this only ever added, so a long-running
+        process kept old usage for a whole window and refused requests the server allowed.
+        """
+        server_used = self.limit - remaining
+        used = self.used()
+        if server_used > used:
+            self.take(server_used - used)
+            return
+        excess = used - server_used
+        while excess > 0 and self._events:
+            oldest = self._events[0]
+            if oldest[1] <= excess:
+                excess -= oldest[1]
+                self._events.popleft()
+            else:
+                oldest[1] -= excess
+                excess = 0
 
     def block_until(self, monotonic_deadline: float) -> None:
         """After a 429: nothing is available before the deadline the server gave."""

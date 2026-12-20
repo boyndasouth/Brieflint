@@ -743,3 +743,10 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   - Pins were checked on every start; all 156 rows carry identical pins.
 - **Backend limiter bug.** `Budget.sync_from_usage` (through `SlidingWindow.set_remaining`) only adds: the server's usage is recorded as one lump stamped "now" and stays for the whole window after the server's rolling count drops. In a process running for hours the local day window fills up and refuses requests the server would allow: from 21:31 UTC on 2026-12-17, row 57 was refused 15 times while the server showed 44 requests free. Eval-only workaround (`resync` in `run_benchmark.py`, commit `6ac13c0`): clear the windows, then sync, before each row. The backend limiter is pinned rule code and stayed unchanged until after the report; the fix is D37.
 - **Status:** Accepted (2026-12-20)
+
+## D37: The limiter follows CourtListener's rolling count down as well as up (post-freeze fix)
+
+- **Context.** D36: `SlidingWindow.set_remaining` only added usage, so a process running for hours refused requests CourtListener allowed (known post-freeze bug B9). The fix was held back until the M5 report was out.
+- **Decision.** A sync makes the local window match the server's count: extra server usage is recorded as of now; when the server counts less (its rolling window let old requests go), the oldest local events go first. The server's count is authoritative. Regression tests cover both directions and a server that runs for 30 hours after starting with earlier processes' usage still in the day count (all three fail on the old code).
+- **No verdict changes.** The limiter decides only when requests are sent, never what a check concludes. Checked with `run_benchmark.py verify`: an offline replay of all 156 held-out rows from the cache and stored judge answers, full and privacy mode, gives records identical to `eval/reports/` and an identical results table; `report.py --check` passes. The eval-only `resync` workaround (D36) stays for runs of older code.
+- **Status:** Accepted (2026-12-20)
