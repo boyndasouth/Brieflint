@@ -4,22 +4,25 @@ import {
   anchorTag,
   anchorTitle,
   highlightFor,
-  isBrieflintTag,
   planAnchors,
   restoreValue,
   titleWasHighlighted,
   type SearchPlan,
 } from "../logic/anchors";
+import type { ParagraphRef } from "../logic/paragraphs";
 import type { AnchorState } from "../taskpane/components/ResultItem";
+import { brieflintControls, resolveParagraphs } from "./locate";
 
 /**
- * Anchoring (SPEC §7.2), WordApi 1.1 only: paragraph.search, Range.insertContentControl,
- * ContentControl tag/title/appearance/font/select/delete, ContentControlCollection.getByTag.
+ * Anchoring (SPEC Â§7.2), WordApi 1.1: paragraph.search, Range.insertContentControl,
+ * ContentControl tag/title/appearance/font/select/delete. Cites in footnotes (D40) are found
+ * through Paragraph.footnotes / NoteItem.body (WordApi 1.5); if Word won't anchor one, it shows
+ * as "couldn't find" and is never dropped.
  * Errors are logged by code only, never with document text.
  */
 
 export interface CiteLocation {
-  paragraphIndex: number;
+  paragraph: ParagraphRef;
   text: string;
   hit: number;
 }
@@ -43,12 +46,6 @@ function highlightValue(value: string | null): string {
 function errorCode(e: unknown): string {
   const code = (e as { code?: unknown })?.code;
   return typeof code === "string" ? code : e instanceof Error ? e.name : "unknown";
-}
-
-function getParagraphs(context: Word.RequestContext): Word.ParagraphCollection {
-  const paragraphs = context.document.body.paragraphs;
-  paragraphs.load("items/style"); // any light property: we only need the item proxies
-  return paragraphs;
 }
 
 /** Wrap one search hit: hidden content control with our tag; highlight problems and warnings. */
@@ -77,10 +74,12 @@ async function anchorBatch(
   priors: Map<string, string | null>
 ): Promise<void> {
   await Word.run(async (context) => {
-    const paragraphs = getParagraphs(context);
-    await context.sync();
-    const found = searches.map((s) => {
-      const paragraph = paragraphs.items[s.paragraphIndex];
+    const targets = await resolveParagraphs(
+      context,
+      searches.map((s) => s.paragraph)
+    );
+    const found = searches.map((s, i) => {
+      const paragraph = targets[i];
       if (!paragraph) return null;
       const hits = paragraph.search(s.text, { matchCase: true });
       hits.load("items/font/highlightColor");
@@ -110,9 +109,7 @@ async function anchorOne(
   priors: Map<string, string | null>
 ): Promise<boolean> {
   return Word.run(async (context) => {
-    const paragraphs = getParagraphs(context);
-    await context.sync();
-    const paragraph = paragraphs.items[search.paragraphIndex];
+    const [paragraph] = await resolveParagraphs(context, [search.paragraph]);
     if (!paragraph) return false;
     const hits = paragraph.search(search.text, { matchCase: true });
     hits.load("items/font/highlightColor");
@@ -142,7 +139,7 @@ export async function anchorCitations(
   const locations = new Map<string, CiteLocation>();
   for (const s of plan.searches) {
     for (const c of s.cites) {
-      locations.set(c.id, { paragraphIndex: s.paragraphIndex, text: s.text, hit: c.hit });
+      locations.set(c.id, { paragraph: s.paragraph, text: s.text, hit: c.hit });
     }
   }
 
@@ -185,13 +182,11 @@ export async function clearAnchors(
   onlyCheckId?: string
 ): Promise<number> {
   return Word.run(async (context) => {
-    const controls = context.document.body.contentControls;
-    controls.load("items/tag,items/title");
-    await context.sync();
+    const controls = await brieflintControls(context, "items/tag,items/title");
     const prefix = onlyCheckId ? anchorTag(onlyCheckId, "") : null;
     let removed = 0;
-    for (const cc of controls.items) {
-      if (!isBrieflintTag(cc.tag) || (prefix && !cc.tag.startsWith(prefix))) continue;
+    for (const cc of controls) {
+      if (prefix && !cc.tag.startsWith(prefix)) continue;
       if (priors.has(cc.tag))
         cc.font.highlightColor = highlightValue(restoreValue(priors.get(cc.tag)));
       else if (titleWasHighlighted(cc.title)) cc.font.highlightColor = NO_HIGHLIGHT;
@@ -214,19 +209,15 @@ export async function selectCitation(
 ): Promise<boolean> {
   return Word.run(async (context) => {
     const tag = anchorTag(checkId, citationId);
-    const controls = context.document.body.contentControls;
-    controls.load("items/tag");
-    await context.sync();
-    const control = controls.items.find((cc) => cc.tag === tag);
+    const controls = await brieflintControls(context, "items/tag");
+    const control = controls.find((cc) => cc.tag === tag);
     if (control) {
       control.select("Select");
       await context.sync();
       return true;
     }
     if (!fallback) return false;
-    const paragraphs = getParagraphs(context);
-    await context.sync();
-    const paragraph = paragraphs.items[fallback.paragraphIndex];
+    const [paragraph] = await resolveParagraphs(context, [fallback.paragraph]);
     if (!paragraph) return false;
     const hits = paragraph.search(fallback.text, { matchCase: true });
     hits.load("items/text");
@@ -239,12 +230,9 @@ export async function selectCitation(
   });
 }
 
-/** Whether the document has any Brieflint content controls (e.g. left from an earlier session). */
+/** Whether the document (body or footnotes) has Brieflint content controls, e.g. from an earlier session. */
 export async function hasAnchors(): Promise<boolean> {
   return Word.run(async (context) => {
-    const controls = context.document.body.contentControls;
-    controls.load("items/tag");
-    await context.sync();
-    return controls.items.some((cc) => isBrieflintTag(cc.tag));
+    return (await brieflintControls(context, "items/tag")).length > 0;
   });
 }

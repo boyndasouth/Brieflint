@@ -19,11 +19,18 @@ import ResultsList from "./ResultsList";
 import type { AnchorState } from "./ResultItem";
 import type { Budget, CheckResponse } from "../../api/types";
 import { ApiError, getBudget, ping, startCheck, streamCheck } from "../../api/client";
-import { applyEvent, budgetNotice, stageLabel, startView } from "../../logic/checkview";
+import {
+  applyEvent,
+  budgetNotice,
+  footnoteNotice,
+  stageLabel,
+  startView,
+  type FootnoteStatus,
+} from "../../logic/checkview";
 import { WAKE_TIMEOUT_MS } from "../../config";
 import { waitForServer } from "../../logic/health";
 import { canRunChecks, hostLine, type HostInfo } from "../../logic/hostinfo";
-import { readParagraphs } from "../../word/read";
+import { readDocument } from "../../word/read";
 import {
   anchorCitations,
   clearAnchors,
@@ -93,6 +100,7 @@ const App: React.FC<AppProps> = ({ title }: AppProps) => {
   const [response, setResponse] = React.useState<CheckResponse | null>(null);
   const [privacy, setPrivacy] = React.useState<boolean>(loadPrivacy);
   const [budget, setBudget] = React.useState<Budget | null>(null);
+  const [footnotes, setFootnotes] = React.useState<FootnoteStatus | null>(null);
   const [error, setError] = React.useState<{ message: string; retry: () => void } | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
@@ -147,7 +155,7 @@ const App: React.FC<AppProps> = ({ title }: AppProps) => {
       } catch {
         console.warn("Brieflint: couldn't clear earlier markers before checking");
       }
-      const paragraphs = await readParagraphs();
+      const { paragraphs, footnotes: footnoteStatus } = await readDocument();
       setStep("Checking citations…");
       const accepted = await startCheck({
         paragraphs,
@@ -156,6 +164,7 @@ const App: React.FC<AppProps> = ({ title }: AppProps) => {
       setServerReady(true);
       let view = startView(accepted);
       setResponse(view);
+      setFootnotes(footnoteStatus);
       setSelectedId(null);
       setAnchors(new Map());
       // Results appear as each citation finishes (D38); anchoring waits for the last one.
@@ -270,6 +279,12 @@ const App: React.FC<AppProps> = ({ title }: AppProps) => {
       {notice && (
         <MessageBar intent="info">
           <MessageBarBody>{notice}</MessageBarBody>
+        </MessageBar>
+      )}
+
+      {response && footnoteNotice(footnotes) && (
+        <MessageBar intent="warning">
+          <MessageBarBody>{footnoteNotice(footnotes)}</MessageBarBody>
         </MessageBar>
       )}
 

@@ -33,11 +33,44 @@ function cite(
 function hits(plan: ReturnType<typeof planAnchors>): Record<string, [number, string, number]> {
   const out: Record<string, [number, string, number]> = {};
   for (const s of plan.searches)
-    for (const c of s.cites) out[c.id] = [s.paragraphIndex, s.text, c.hit];
+    for (const c of s.cites) out[c.id] = [s.paragraph.body, s.text, c.hit];
   return out;
 }
 
 describe("planAnchors", () => {
+  it("searches footnote cites in their footnote paragraph, apart from the body (D40)", () => {
+    const paragraphs = new Map([
+      ["2", "Miller, 174 F.3d 366 (2d Cir. 1999).1"],
+      ["fn2.0.0", "See Miller, 174 F.3d 366; Id. at 370."],
+    ]);
+    const plan = planAnchors(
+      [
+        cite("c1", "2", "174 F.3d 366"),
+        cite("c2", "fn2.0.0", "174 F.3d 366"),
+        cite("c3", "fn2.0.0", "Id. at 370"),
+      ],
+      paragraphs
+    );
+    expect(plan.missing).toEqual([]);
+    expect(plan.searches).toHaveLength(3);
+    const where = Object.fromEntries(
+      plan.searches.flatMap((s) => s.cites.map((c) => [c.id, [s.paragraph, c.hit]]))
+    );
+    expect(where).toEqual({
+      c1: [{ body: 2 }, 0],
+      c2: [{ body: 2, footnote: { note: 0, paragraph: 0 } }, 0],
+      c3: [{ body: 2, footnote: { note: 0, paragraph: 0 } }, 0],
+    });
+  });
+
+  it("reports a cite in an unknown footnote id as missing, never dropping it", () => {
+    const plan = planAnchors(
+      [cite("c1", "fn2.0", "174 F.3d 366")],
+      new Map([["fn2.0", "174 F.3d 366"]])
+    );
+    expect(plan).toEqual({ searches: [], missing: ["c1"] });
+  });
+
   it("picks the same cite twice in one paragraph by order of occurrence (one search)", () => {
     const text =
       "Varghese v. China S. Airlines, 925 F.3d 1339 (11th Cir. 2019). See also X. Above all, Varghese, 925 F.3d 1339.";

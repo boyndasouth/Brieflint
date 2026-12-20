@@ -817,6 +817,12 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   - With WordApi 1.5, footnote paragraphs are sent with `location: "footnote"`, right after the body paragraph that holds their reference mark. Otherwise an `Id.` or *supra* in a footnote would resolve against the wrong cite.
   - Without 1.5, the summary says "Footnotes not checked (this version of Word can't read them)". Footnotes are never skipped silently.
   - A footnote cite that can't be anchored shows "Couldn't find this citation in the document". It is never dropped.
+- **Built (slice 6):**
+  - Reading uses `Paragraph.footnotes` and `NoteItem.body.paragraphs` (WordApi 1.5), in three syncs. A footnote paragraph's id is `fn<body index>.<note>.<paragraph>`, so a result maps back to it without keeping Word proxies.
+  - If reading footnotes throws, the body is still checked and the pane says "Footnotes not checked (Word couldn't read them this time)".
+  - Without WordApi 1.5 the pane shows the D40 notice after every check, since it can't tell whether the document has footnotes.
+  - Clear, select and "earlier markers" also look in each footnote body's content controls.
+  - **Not documented, so checked by hand (MANUAL_CHECK):** whether `insertContentControl` and `search` work inside a footnote body; whether `body.contentControls` also lists controls in footnotes (handled either way: controls are deduplicated by tag); whether a body paragraph's `text` includes the footnote reference mark.
 - **Status:** Open (approved for build 2026-12-20)
 
 ## D41: Brieflint Word comments are found by their prefix

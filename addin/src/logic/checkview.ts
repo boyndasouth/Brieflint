@@ -65,3 +65,17 @@ export function budgetNotice(budget: BudgetEvent | null): string | null {
   }
   return "Some citations couldn't be fully checked because of a checking limit. Try again later.";
 }
+
+/** Whether a check read the footnotes (D40). */
+export type FootnoteStatus = "read" | "unsupported" | "failed";
+
+/** What to tell the user when footnotes weren't checked; they're never skipped silently. */
+export function footnoteNotice(status: FootnoteStatus | null): string | null {
+  if (status === "unsupported") {
+    return "Footnotes not checked (this version of Word can't read them). Check citations in footnotes by hand.";
+  }
+  if (status === "failed") {
+    return "Footnotes not checked (Word couldn't read them this time). Try again, or check citations in footnotes by hand.";
+  }
+  return null;
+}

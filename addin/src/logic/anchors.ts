@@ -1,6 +1,6 @@
 import type { CitationResult, Verdict } from "../api/types";
 import { byDocumentOrder } from "./results";
-import { paragraphIndex } from "./paragraphs";
+import { paragraphRef, type ParagraphRef } from "./paragraphs";
 
 /** Word's search() rejects strings longer than this. */
 export const SEARCH_MAX_CHARS = 255;
@@ -41,7 +41,8 @@ export function restoreValue(prior: string | null | undefined): string | null {
 
 /** One `paragraph.search(text)` and which of its hits belongs to which citation. */
 export interface SearchPlan {
-  paragraphIndex: number;
+  /** The body or footnote paragraph to search in (D40). */
+  paragraph: ParagraphRef;
   text: string;
   cites: Array<{ id: string; hit: number }>;
 }
@@ -85,12 +86,12 @@ export function planAnchors(
   const searches = new Map<string, SearchPlan>();
   const missing: string[] = [];
   for (const [paragraphId, cites] of byParagraph) {
-    const index = paragraphIndex(paragraphId);
+    const ref = paragraphRef(paragraphId);
     const text = paragraphText.get(paragraphId);
     let cursor = 0;
     for (const c of [...cites].sort(byDocumentOrder)) {
       const needle = c.matched_text;
-      if (index === null || text === undefined || !needle || needle.length > SEARCH_MAX_CHARS) {
+      if (ref === null || text === undefined || !needle || needle.length > SEARCH_MAX_CHARS) {
         missing.push(c.id);
         continue;
       }
@@ -101,8 +102,8 @@ export function planAnchors(
       }
       const hit = occurrences(text, needle).filter((o) => o < at).length;
       cursor = at + needle.length;
-      const key = `${index}\u0000${needle}`;
-      const plan = searches.get(key) ?? { paragraphIndex: index, text: needle, cites: [] };
+      const key = `${paragraphId}\u0000${needle}`;
+      const plan = searches.get(key) ?? { paragraph: ref, text: needle, cites: [] };
       plan.cites.push({ id: c.id, hit });
       searches.set(key, plan);
     }

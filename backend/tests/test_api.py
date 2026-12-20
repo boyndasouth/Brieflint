@@ -96,6 +96,27 @@ def test_word_paragraph_ids_are_kept(with_token):
     assert c["verdict"] == "unverifiable"
 
 
+def test_footnote_paragraphs_follow_their_body_paragraph(with_token):
+    """D40: the add-in sends footnote paragraphs right after the body paragraph holding their
+    mark, so an Id. in a footnote resolves to the cite before it, and the summary says footnotes
+    were checked."""
+    paragraphs = [
+        {"id": "0", "text": "Varghese, 925 F.3d 1339 (11th Cir. 2019)."},
+        {"id": "fn0.0.0", "text": "Id. at 1345.", "location": "footnote"},
+        {"id": "1", "text": "Nothing cited here."},
+    ]
+    with respx.mock(assert_all_called=False) as router:
+        mock_recorded_lookup(router, "mata_excerpt")
+        with TestClient(create_app()) as client:
+            client.app.state.services.cl = None  # offline, as above
+            _, events = stream_check(client, {"paragraphs": paragraphs})
+    result = collect(events)
+    full, short = sorted(result["citations"], key=lambda c: c["id"])
+    assert (full["paragraph_id"], short["paragraph_id"]) == ("0", "fn0.0.0")
+    assert short["resolves_to"] == full["id"]
+    assert result["summary"]["footnotes_checked"] is True
+
+
 def test_health_on_root_and_v1():
     with TestClient(create_app()) as client:
         for path in ("/health", "/v1/health"):

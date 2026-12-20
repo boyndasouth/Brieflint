@@ -27,3 +27,12 @@ export function detectHost(): HostInfo {
   console.info("Brieflint requirement sets:", JSON.stringify(supported));
   return info;
 }
+
+/** Footnotes (Body/Paragraph.footnotes, NoteItem) need WordApi 1.5 (SPEC §7.3, D40). */
+export function canReadFootnotes(): boolean {
+  try {
+    return Office.context.requirements.isSetSupported("WordApi", "1.5");
+  } catch {
+    return false;
+  }
+}
