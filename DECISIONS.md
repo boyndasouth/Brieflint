@@ -772,6 +772,8 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   - An exception during the check, or in the stream after the response started, ends the stream with one `error` event, "Something went wrong while checking. Try again.". The log records the exception type and stack frames only (slice 1).
   - `CheckResponse` is removed from `models.py`. In `types.ts` it stays as a client-side type for what the pane assembles from the stream.
 - **Frozen rules (post-freeze change, like D37):** the callback changes `pipeline.py`, so the git tree hash of `backend/src/brieflint` no longer matches `eval/reports/m5_frozen.json`. The guard is the offline held-out replay (`run_benchmark.py verify`, full and privacy, then compare), which must give **0 diffs**, plus `report.py --check`. The held-out results and README tables are unchanged. Slice 1 also changed `llm.py` (LiteLLM logging only) and `api.py`; the replay covers them too.
+  - **Replay at slice 2 (commit `283469c`, rules tree `7bdc263b399a`; frozen `424d51f686ea`), 2026-12-20:** `run_benchmark.py verify`, offline. Full: 156 rows, 0 judge answers missing, 0 opinion fetches, 2 uncached lookups answered "unparsed" (as in D37). Privacy: 905 records. Compare: **0 full-run differences, 0 privacy differences; results table identical**. `report.py --check` passes. The two parts must run one after the other: run at the same time, they both open the local Turso replica and the second fails with "database is locked".
+  - The replay is run again before deploy if a later slice changes `pipeline.py` or `llm.py`, and the final commit is recorded here.
 - **Status:** Open (approved for build 2026-12-20)
 
 ## D39: Public budget and the owner's reserve (fills in SPEC §6 abuse protection and §8)
