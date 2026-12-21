@@ -835,6 +835,25 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   - **Remove Brieflint comments** deletes them. It keeps any that have replies, and says how many it kept.
   - What happens with Track Changes on is checked before this is built (MANUAL_CHECK §5).
 - **Status:** Open (approved for build 2026-12-20)
+- **Track Changes amendment, proposed 2026-12-20, status: Review.**
+  - **Findings (MANUAL_CHECK §5):**
+    - Desktop, by hand: a check adds 73 revisions on fixture 1. Clear leaves 0, and the text stays unchanged.
+    - Offline through Word's COM engine:
+      - Reject All with marks present removes them without touching the text.
+      - Accept All makes them ordinary marks, which Clear still removes.
+      - Comments are not revisions.
+      - **Risk found:** once marks are permanent, Clear with tracking on leaves formatting revisions. Rejecting those restores the highlight without its content control, and Brieflint can't remove that highlight any more.
+  - **Proposed rule:** every Brieflint write to the document runs with tracking off, then restores the user's mode exactly (Off / TrackAll / TrackMineOnly). Writes are marking, Clear, adding comments and removing comments.
+    - Uses `Document.changeTrackingMode`: WordApi 1.4, read/write, documented with no platform exception.
+    - The mode is read and switched off in the same `Word.run` as the writes. It is restored in a `finally`, in a fresh `Word.run`, so it is also restored after an error or a cancelled check.
+    - If restoring fails, the pane says "Brieflint couldn't turn Track Changes back on. Turn it on again in Review → Track Changes."
+    - The batched-then-one-by-one fallback reads the mode once and restores it once, after the last write.
+  - **Without WordApi 1.4:** marks are added as today. When the pane can tell tracking is on, it shows: "Track Changes is on: Brieflint's marks will appear as revisions. Use Clear highlights before accepting or rejecting changes." Without 1.4 it can't read the mode, so this notice is shown whenever 1.4 is missing.
+  - **Comments** (WordApi 1.4) follow the same rule, so the mode is always readable where comments are offered.
+  - **Unknowns:**
+    - Word on the web is untested.
+    - The COM engine isn't the add-in. The by-hand re-check in MANUAL_CHECK §5 confirms the add-in's behaviour.
+    - The docs don't say whether a document-protection or co-authoring setting can refuse the mode change. If it does, the write goes ahead with tracking on and the pane shows the notice.
 
 ## D42: The playground lives inside the add-in package (amends SPEC §11 layout)
 

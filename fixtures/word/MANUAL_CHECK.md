@@ -51,6 +51,25 @@ The pane's wording differs from the CLI's in only three places:
 - [ ] **Clear highlights**. Report whether any revisions are left: the Reviewing Pane revision count, and whether markup shows anything from Brieflint.
 - [ ] Report whether the document text is still unchanged, with Track Changes ON and with it OFF.
 
+**Results so far (2026-12-20):**
+- **Word desktop, by hand (fixture 1):** Check with Track Changes on added 73 revisions: 32 insertions (two per content control) and 41 formatting (highlights). After **Clear highlights**, 0 revisions were left. Reject All afterwards left the text unchanged. Word on the web was not tested.
+- **Offline, Word desktop engine via COM** (scratch copies of fixture 1, 3 cites, same content-control and highlight calls; not the add-in itself, so the by-hand re-check below still applies):
+  - Marks made **with tracking on**: 2 insertion revisions per cite plus formatting revisions. The text is never changed.
+    - **Reject All** while marks are present removes the controls and highlights and leaves the text unchanged.
+    - **Accept All** keeps the controls and highlights as ordinary marks, and **Clear** still removes them.
+  - **Comments are not revisions.** Neither Reject All nor Accept All removes or changes them.
+  - **Clear with tracking on, after marks became permanent** (accepted, or made with tracking off) leaves one formatting revision per cite. Rejecting those brings the red highlight back **without** its content control, so Brieflint can no longer find or clear it. Clear with tracking off leaves nothing behind.
+  - So Brieflint must turn tracking off for adding **and** removing marks (D41 proposal).
+
+**Re-check after slice 7 (D41 fix), desktop and web, fixture 1 fresh copy:**
+- [ ] Track Changes ON → **Check document**: the Reviewing Pane shows **0** revisions from Brieflint. Review → Track Changes is still ON afterwards.
+- [ ] Repeat with **Track Changes → For Everyone** and **Just Mine** (desktop): the same mode is back on afterwards.
+- [ ] **Add as comments**, then **Remove Brieflint comments** with tracking ON: 0 revisions, and tracking is still ON.
+- [ ] **Check document**, then **Accept All**, then **Clear highlights** (tracking ON): 0 revisions, no highlight left. Then **Reject All**: still no highlight.
+- [ ] With marks present (before Clear): **Reject All**. The text is unchanged; report whether highlights or markers remain.
+- [ ] Close the pane mid-check (tracking ON), reopen: Review → Track Changes is still ON.
+- [ ] If your Word lacks WordApi 1.4 (Host line), the pane shows the Track Changes notice and nothing breaks.
+
 ## 6. States
 - [ ] Stop the backend, then reopen the pane. You should see "Waking the server…" and, after the timeout, an error with **Try again**. To shorten the wait, build with `set BRIEFLINT_WAKE_TIMEOUT_MS=15000` (PowerShell: `$env:BRIEFLINT_WAKE_TIMEOUT_MS=15000`) before starting the dev server.
 - [ ] Start the backend and click **Try again**. **Check document** becomes clickable.
