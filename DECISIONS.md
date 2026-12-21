@@ -901,6 +901,13 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   - **Model:** the NLI model is pinned to the frozen eval's revision (`6c749ce3…`, from `m5_frozen.json`). It is downloaded into the image and loaded from a local path with `HF_HUB_OFFLINE=1`.
   - **CORS previews (item 6):** `PAGES_PROJECT` gives `^https://[a-z0-9-]+\.<project>\.pages\.dev$`, with the project name escaped. A malformed name allows no previews. Tested with nine lookalike origins (suffix, prefix and port tricks, http, upper case, nested subdomain), all refused.
   - **Production database (item 3):** the guard is in `open_cache`, not in eval/. It refuses `BRIEFLINT_PROD_DB_URL` unless the caller passes `production=True`, and only the API server does. Every eval script, the CLI and the scripts get the refusal without each needing its own check. Tests cover `run_benchmark.py` and check that no eval script passes `production=True`.
+  - **Local image smoke test (2026-12-20):** the Space tree was staged by `stage_space.py` (31 files), built with Docker, and run with `--network none` and no secrets.
+    - The model loaded offline, and startup took about 23 s.
+    - `/health` returned 200, and `/v1/budget` answered.
+    - A privacy-mode check of `clean_excerpt.txt` streamed 12 citations and `done`. The citation count and not-checked count match the CLI. Everything else was "couldn't check", because there was no CourtListener token and the cache was empty.
+    - The container log had no document text and no IPs.
+    - Two changes came from the test: `--no-access-log` (uvicorn's access log prints the connecting IP), and `LITELLM_LOCAL_MODEL_COST_MAP=True` (LiteLLM otherwise fetches a price list from GitHub at startup).
+    - Torch is the CPU build. The image holds about 2.4 GB: a 1.6 GB virtualenv and the 715 MB model.
   - **Office origins (item 6): not settled by the docs.** Microsoft's pages say add-ins run in an iframe or webview under the same-origin policy, which implies the pane's requests carry its own origin. They never state the `Origin` header.
     - So Office origins are not added yet, and none are documented to add.
     - MANUAL_CHECK §14 records the real `Origin` header on desktop and web at slice 10. If it isn't the Pages origin, this entry is reopened.
