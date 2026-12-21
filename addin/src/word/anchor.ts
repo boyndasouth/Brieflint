@@ -12,6 +12,7 @@ import {
 import type { ParagraphRef } from "../logic/paragraphs";
 import type { AnchorState } from "../taskpane/components/ResultItem";
 import { brieflintControls, resolveParagraphs } from "./locate";
+import { withTrackingSuspended } from "./tracking";
 
 /**
  * Anchoring (SPEC Â§7.2), WordApi 1.1: paragraph.search, Range.insertContentControl,
@@ -131,6 +132,15 @@ export async function anchorCitations(
   citations: readonly CitationResult[],
   paragraphText: ReadonlyMap<string, string>
 ): Promise<AnchorOutcome> {
+  // One mark batch (batched try plus one-by-one fallback) with Track Changes off (D41).
+  return withTrackingSuspended(() => anchorUnwrapped(checkId, citations, paragraphText));
+}
+
+async function anchorUnwrapped(
+  checkId: string,
+  citations: readonly CitationResult[],
+  paragraphText: ReadonlyMap<string, string>
+): Promise<AnchorOutcome> {
   const plan = planAnchors(citations, paragraphText);
   const verdicts = new Map(citations.map((c) => [c.id, c.verdict]));
   const states = new Map<string, AnchorState>();
@@ -152,7 +162,7 @@ export async function anchorCitations(
 
   // Fallback. Undo a partial batch first (restoring any highlight it recorded).
   try {
-    await clearAnchors(priors, checkId);
+    await clearUnwrapped(priors, checkId);
   } catch (e) {
     console.warn(`Brieflint: cleanup before fallback failed (${errorCode(e)})`);
   }
@@ -178,6 +188,16 @@ export async function anchorCitations(
  * highlight is left alone. Returns how many controls were removed.
  */
 export async function clearAnchors(
+  priors: ReadonlyMap<string, string | null>,
+  onlyCheckId?: string
+): Promise<number> {
+  // One Clear batch with Track Changes off (D41): clearing with tracking on would leave
+  // formatting revisions whose rejection brings highlights back without their markers.
+  return withTrackingSuspended(() => clearUnwrapped(priors, onlyCheckId));
+}
+
+// Not wrapped: callers already hold the tracking guard (batches never nest).
+function clearUnwrapped(
   priors: ReadonlyMap<string, string | null>,
   onlyCheckId?: string
 ): Promise<number> {

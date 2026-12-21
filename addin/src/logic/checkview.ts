@@ -79,3 +79,15 @@ export function footnoteNotice(status: FootnoteStatus | null): string | null {
   }
   return null;
 }
+
+/** Shown without WordApi 1.4, where Brieflint can't read or switch Track Changes (D41). */
+export const TRACKING_UNAVAILABLE =
+  "If Track Changes is on, Brieflint's marks will appear as revisions. Use Clear highlights before accepting or rejecting changes.";
+
+/** What to say when the Track Changes guard couldn't do its job (D41). */
+export function trackingNotice(problem: "suspend_failed" | "restore_failed"): string {
+  if (problem === "restore_failed") {
+    return "Brieflint couldn't turn Track Changes back on. Turn it on again in Review → Track Changes.";
+  }
+  return "Track Changes is on: Brieflint's marks appeared as revisions. Use Clear highlights before accepting or rejecting changes.";
+}

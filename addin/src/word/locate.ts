@@ -1,6 +1,7 @@
 /* global Word */
 import type { ParagraphRef } from "../logic/paragraphs";
 import { isBrieflintTag } from "../logic/anchors";
+import { isBrieflintComment } from "../logic/comments";
 import { canReadFootnotes } from "./requirements";
 
 /**
@@ -81,6 +82,39 @@ export async function brieflintControls(
     if (!isBrieflintTag(cc.tag) || seen.has(cc.tag)) continue;
     seen.add(cc.tag);
     out.push(cc);
+  }
+  return out;
+}
+
+/**
+ * Brieflint's comments (D41: text starts with "Brieflint:"): the body's, plus each footnote
+ * body's when Word can read footnotes, deduplicated by comment id. WordApi 1.4.
+ */
+export async function brieflintComments(context: Word.RequestContext): Promise<Word.Comment[]> {
+  const collections: Word.CommentCollection[] = [];
+  const main = context.document.body.getComments();
+  main.load("items/id,items/content");
+  collections.push(main);
+  let notes: Word.NoteItemCollection | null = null;
+  if (canReadFootnotes()) {
+    notes = context.document.body.footnotes;
+    notes.load("items/type");
+  }
+  await context.sync();
+  if (notes && notes.items.length > 0) {
+    for (const note of notes.items) {
+      const comments = note.body.getComments();
+      comments.load("items/id,items/content");
+      collections.push(comments);
+    }
+    await context.sync();
+  }
+  const seen = new Set<string>();
+  const out: Word.Comment[] = [];
+  for (const c of collections.flatMap((col) => col.items)) {
+    if (!isBrieflintComment(c.content) || seen.has(c.id)) continue;
+    seen.add(c.id);
+    out.push(c);
   }
   return out;
 }

@@ -835,7 +835,7 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
   - **Remove Brieflint comments** deletes them. It keeps any that have replies, and says how many it kept.
   - What happens with Track Changes on is checked before this is built (MANUAL_CHECK §5).
 - **Status:** Open (approved for build 2026-12-20)
-- **Track Changes amendment, proposed 2026-12-20, status: Review.**
+- **Track Changes amendment: Accepted 2026-12-20** (proposed as Review; approved with the amendments under "As approved" below).
   - **Findings (MANUAL_CHECK §5):**
     - Desktop, by hand: a check adds 73 revisions on fixture 1. Clear leaves 0, and the text stays unchanged.
     - Offline through Word's COM engine:
@@ -854,6 +854,19 @@ Format: `D<n>: title · context · decision · status: Open | Review | Approved`
     - Word on the web is untested.
     - The COM engine isn't the add-in. The by-hand re-check in MANUAL_CHECK §5 confirms the add-in's behaviour.
     - The docs don't say whether a document-protection or co-authoring setting can refuse the mode change. If it does, the write goes ahead with tracking on and the pane shows the notice.
+  - **As approved (amendments):**
+    - **Per write batch, not per check.** One mark batch (the batched attempt plus its one-by-one fallback), one Clear, one comment add, one comment remove. The mode is restored right after each batch, so closing the pane or a crash in the middle of a check rarely leaves tracking off: nothing is written while results stream in. Replace is two batches: remove, then add.
+    - **One shared helper, no overlap.** `withTrackingSuspended` (`addin/src/logic/tracking.ts`, used through `addin/src/word/tracking.ts`) runs batches one at a time through a queue. A Clear started during a mark batch waits, so it can't capture "Off" as the user's mode. Inner steps (the fallback's cleanup) call the unwrapped functions, so batches never nest.
+    - **Restore exactly, but don't fight the user.** The mode captured at the start of a batch is restored in `finally`, after errors too. If the mode is no longer "Off" at the end (the user changed it during the batch), it is left alone.
+    - **Co-authoring:** on Word on the web with co-authors, the mode applies to the whole document, so the off-window briefly affects the others too. Keeping batches short is the mitigation.
+  - **Built (slice 7):**
+    - Unit tests for the helper: both modes restored, Off untouched, restore after an error, the user's change kept, overlapping batches queued, a failed batch doesn't block the queue, suspend and restore failures reported. A source test checks that every module writing to the document uses the helper, and that the four write functions call it.
+    - If tracking can't be turned off, the batch still runs and the pane says "Track Changes is on: Brieflint's marks appeared as revisions…".
+    - **Wording change:** without WordApi 1.4 the notice reads "If Track Changes is on, Brieflint's marks will appear as revisions. Use Clear highlights before accepting or rejecting changes." The pane can't read the mode there, so it can't say that tracking *is* on.
+    - **Comments:**
+      - Each comment goes on the cite's content control if it still has one; otherwise the cite is found again by search.
+      - A failed batch first removes reply-less Brieflint comments, which is only possible when there were none or Replace just removed them. Then it retries one by one.
+      - Comments in footnote bodies are included when WordApi 1.5 is there, deduplicated by comment id.
 
 ## D42: The playground lives inside the add-in package (amends SPEC §11 layout)
 

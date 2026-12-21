@@ -13,7 +13,7 @@ import {
   makeStyles,
   tokens,
 } from "@fluentui/react-components";
-import { EraserRegular } from "@fluentui/react-icons";
+import { CommentAddRegular, CommentDismissRegular, EraserRegular } from "@fluentui/react-icons";
 import Header from "./Header";
 import ResultsList from "./ResultsList";
 import { BudgetBanner, Disclaimer } from "./Notices";
@@ -29,7 +29,7 @@ import {
 } from "../../logic/checkview";
 import { WAKE_TIMEOUT_MS } from "../../config";
 import { waitForServer } from "../../logic/health";
-import { canRunChecks, hostLine, type HostInfo } from "../../logic/hostinfo";
+import { canRunChecks, hostLine, supportsComments, type HostInfo } from "../../logic/hostinfo";
 import { readDocument } from "../../word/read";
 import {
   anchorCitations,
@@ -39,6 +39,10 @@ import {
   type CiteLocation,
 } from "../../word/anchor";
 import { detectHost } from "../../word/requirements";
+import { addComments, countBrieflintComments, removeBrieflintComments } from "../../word/comments";
+import { onTrackingProblem } from "../../word/tracking";
+import { addedMessage, commentTargets, removedMessage } from "../../logic/comments";
+import { trackingNotice, TRACKING_UNAVAILABLE } from "../../logic/checkview";
 
 interface AppProps {
   title: string;
@@ -93,6 +97,7 @@ const App: React.FC<AppProps> = ({ title }: AppProps) => {
   const styles = useStyles();
   const host = React.useMemo<HostInfo>(() => detectHost(), []);
   const supported = canRunChecks(host);
+  const canComment = supportsComments(host); // WordApi 1.4: comments and changeTrackingMode
 
   const [phase, setPhase] = React.useState<Phase>("idle");
   const [serverReady, setServerReady] = React.useState(false);
@@ -101,6 +106,9 @@ const App: React.FC<AppProps> = ({ title }: AppProps) => {
   const [privacy, setPrivacy] = React.useState<boolean>(loadPrivacy);
   const [budget, setBudget] = React.useState<Budget | null>(null);
   const [footnotes, setFootnotes] = React.useState<FootnoteStatus | null>(null);
+  const [commenting, setCommenting] = React.useState(false);
+  const [replacePrompt, setReplacePrompt] = React.useState<number | null>(null);
+  const [tracking, setTracking] = React.useState<string | null>(null);
   const [error, setError] = React.useState<{ message: string; retry: () => void } | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
@@ -218,7 +226,67 @@ const App: React.FC<AppProps> = ({ title }: AppProps) => {
     }
   };
 
-  const busy = phase === "checking" || phase === "waking";
+  React.useEffect(
+    () => onTrackingProblem((problem) => setTracking(trackingNotice(problem))),
+    []
+  );
+
+  const writeComments = async (replace: boolean): Promise<void> => {
+    if (!response) return;
+    setReplacePrompt(null);
+    setCommenting(true);
+    setNotice(null);
+    try {
+      const parts: string[] = [];
+      if (replace) {
+        const { removed, kept } = await removeBrieflintComments();
+        parts.push(removedMessage(removed, kept));
+      }
+      const { added, missing } = await addComments(
+        response.check_id,
+        response.citations,
+        locations.current
+      );
+      parts.push(addedMessage(added, missing));
+      setNotice(parts.join(" "));
+    } catch {
+      setNotice("Couldn't add the comments. Try again.");
+    } finally {
+      setCommenting(false);
+    }
+  };
+
+  const addAsComments = async (): Promise<void> => {
+    setNotice(null);
+    try {
+      const existing = await countBrieflintComments();
+      if (existing > 0) {
+        setReplacePrompt(existing);
+        return;
+      }
+    } catch {
+      setNotice("Couldn't read the document's comments. Try again.");
+      return;
+    }
+    await writeComments(false);
+  };
+
+  const removeComments = async (): Promise<void> => {
+    setReplacePrompt(null);
+    setCommenting(true);
+    setNotice(null);
+    try {
+      const { removed, kept } = await removeBrieflintComments();
+      setNotice(removedMessage(removed, kept));
+    } catch {
+      setNotice("Couldn't remove the comments. Try again.");
+    } finally {
+      setCommenting(false);
+    }
+  };
+
+  const busy = phase === "checking" || phase === "waking" || commenting;
+  const flagged = response ? commentTargets(response.citations).length : 0;
 
   return (
     <main className={styles.root}>
@@ -239,6 +307,20 @@ const App: React.FC<AppProps> = ({ title }: AppProps) => {
           <Button icon={<EraserRegular />} onClick={clear} disabled={busy || !marked}>
             Clear highlights
           </Button>
+          {canComment && (
+            <Button
+              icon={<CommentAddRegular />}
+              onClick={addAsComments}
+              disabled={busy || phase !== "done" || flagged === 0}
+            >
+              Add as comments
+            </Button>
+          )}
+          {canComment && (
+            <Button icon={<CommentDismissRegular />} onClick={removeComments} disabled={busy}>
+              Remove Brieflint comments
+            </Button>
+          )}
           <Switch
             checked={privacy}
             disabled={busy}
@@ -271,6 +353,41 @@ const App: React.FC<AppProps> = ({ title }: AppProps) => {
           <MessageBarActions>
             <Button size="small" onClick={error.retry}>
               Try again
+            </Button>
+          </MessageBarActions>
+        </MessageBar>
+      )}
+
+      {replacePrompt !== null && (
+        <MessageBar intent="warning">
+          <MessageBarBody>
+            This document already has {replacePrompt} Brieflint comment
+            {replacePrompt === 1 ? "" : "s"}. Replace them with comments from this check? Comments
+            with replies are kept.
+          </MessageBarBody>
+          <MessageBarActions>
+            <Button size="small" appearance="primary" onClick={() => void writeComments(true)}>
+              Replace
+            </Button>
+            <Button size="small" onClick={() => setReplacePrompt(null)}>
+              Cancel
+            </Button>
+          </MessageBarActions>
+        </MessageBar>
+      )}
+
+      {supported && !canComment && (
+        <MessageBar intent="info">
+          <MessageBarBody>{TRACKING_UNAVAILABLE}</MessageBarBody>
+        </MessageBar>
+      )}
+
+      {tracking && (
+        <MessageBar intent="warning">
+          <MessageBarBody>{tracking}</MessageBarBody>
+          <MessageBarActions>
+            <Button size="small" onClick={() => setTracking(null)}>
+              Dismiss
             </Button>
           </MessageBarActions>
         </MessageBar>

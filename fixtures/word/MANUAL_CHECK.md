@@ -61,14 +61,14 @@ The pane's wording differs from the CLI's in only three places:
   - **Clear with tracking on, after marks became permanent** (accepted, or made with tracking off) leaves one formatting revision per cite. Rejecting those brings the red highlight back **without** its content control, so Brieflint can no longer find or clear it. Clear with tracking off leaves nothing behind.
   - So Brieflint must turn tracking off for adding **and** removing marks (D41 proposal).
 
-**Re-check after slice 7 (D41 fix), desktop and web, fixture 1 fresh copy:**
-- [ ] Track Changes ON → **Check document**: the Reviewing Pane shows **0** revisions from Brieflint. Review → Track Changes is still ON afterwards.
-- [ ] Repeat with **Track Changes → For Everyone** and **Just Mine** (desktop): the same mode is back on afterwards.
-- [ ] **Add as comments**, then **Remove Brieflint comments** with tracking ON: 0 revisions, and tracking is still ON.
-- [ ] **Check document**, then **Accept All**, then **Clear highlights** (tracking ON): 0 revisions, no highlight left. Then **Reject All**: still no highlight.
-- [ ] With marks present (before Clear): **Reject All**. The text is unchanged; report whether highlights or markers remain.
-- [ ] Close the pane mid-check (tracking ON), reopen: Review → Track Changes is still ON.
-- [ ] If your Word lacks WordApi 1.4 (Host line), the pane shows the Track Changes notice and nothing breaks.
+**One pass after slice 7 (D41): run on Word desktop AND Word on the web, fixture 1 fresh copy each time.** Keep the Reviewing Pane open (Review → Reviewing Pane) to count revisions.
+- [ ] **0 Brieflint revisions:** turn Track Changes ON (For Everyone), then **Check document**. The Reviewing Pane shows 0 revisions, the highlights are there, and Track Changes is still ON.
+- [ ] **Mode restored exactly:** repeat with Track Changes → **Just Mine** (desktop; on the web, use whatever modes it offers). The same mode is on afterwards. Then with Track Changes OFF: it is still OFF afterwards.
+- [ ] **Reject All with marks present:** after a check (tracking ON), Review → Reject All. The text is unchanged (compare with an untouched copy). Report whether highlights or markers remain. They should, because they were added untracked. Then **Clear highlights** removes them, with 0 revisions.
+- [ ] **Accept All, then Clear:** fresh copy, check (tracking ON), Accept All, **Clear highlights**. 0 revisions and no highlight left. Then Reject All: still no highlight comes back.
+- [ ] **Comments with tracking ON:** check, then **Add as comments**. There is one comment per problem or warning, each starting "Brieflint:", with 0 revisions. **Add as comments** again offers **Replace** or **Cancel**. Replace leaves one set, not two. Reply to one comment yourself, then **Remove Brieflint comments**: it says it kept 1 with replies, and 0 revisions are left. Tracking is still ON throughout.
+- [ ] **Closing the pane mid-check:** tracking ON, **Check document**, close the pane while results are still arriving. Reopen it: Review → Track Changes is still ON. Report any leftover highlights (**Clear highlights** should remove them).
+- [ ] **No WordApi 1.4** (only if you have such a host; check the Host line): the pane shows "If Track Changes is on, Brieflint's marks will appear as revisions…". There are no comment buttons, and checking still works.
 
 ## 6. States
 - [ ] Stop the backend, then reopen the pane. You should see "Waking the server…" and, after the timeout, an error with **Try again**. To shorten the wait, build with `set BRIEFLINT_WAKE_TIMEOUT_MS=15000` (PowerShell: `$env:BRIEFLINT_WAKE_TIMEOUT_MS=15000`) before starting the dev server.
@@ -135,6 +135,7 @@ For each host:
 - pass or fail for each box above;
 - any cite that showed "Couldn't find…" or selected the wrong text;
 - what you saw with Track Changes on;
-- §12 footnote results and the §14 `Origin` header.
+- §12 footnote results and the §14 `Origin` header;
+- the §5 after-slice-7 pass, per host.
 
 Web only: also include any `Brieflint:` lines from the browser console (F12).
