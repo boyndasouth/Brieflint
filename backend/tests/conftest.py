@@ -73,7 +73,7 @@ def _no_live_env(monkeypatch, tmp_path):
         "BRIEFLINT_CLIENT_IP_HEADER",
         "CL_OWNER_RESERVE",
         "GROQ_PUBLIC_DAILY_CAP",
-        "PAGES_PROJECT",
+        "PAGES_SUBDOMAIN",
         "CORS_ORIGINS",
         "BRIEFLINT_PROD_DB_URL",
     ):

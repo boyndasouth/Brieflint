@@ -184,13 +184,13 @@ def _preflight_allowed(origin: str) -> bool:
 )
 def test_cors_pages_previews_are_anchored(monkeypatch, origin, allowed):
     monkeypatch.setenv("CORS_ORIGINS", "https://brieflint.pages.dev")
-    monkeypatch.setenv("PAGES_PROJECT", "brieflint")
+    monkeypatch.setenv("PAGES_SUBDOMAIN", "brieflint")
     assert _preflight_allowed(origin) is allowed
 
 
-@pytest.mark.parametrize("project", ["", "Brief.lint", "x.pages.dev", ".*", "a)|(.*"])
-def test_cors_bad_pages_project_allows_no_previews(monkeypatch, project):
-    monkeypatch.setenv("PAGES_PROJECT", project)
+@pytest.mark.parametrize("sub", ["", "Brief.lint", "x.pages.dev", ".*", "a)|(.*"])
+def test_cors_bad_pages_subdomain_allows_no_previews(monkeypatch, sub):
+    monkeypatch.setenv("PAGES_SUBDOMAIN", sub)
     assert _preflight_allowed("https://pr-1.brieflint.pages.dev") is False
     assert _preflight_allowed("https://localhost:3000") is True
 

@@ -1,10 +1,11 @@
 # Deploy (DECISIONS D43). Runs only after CI passes for the same commit:
 #   - main: Cloudflare Pages production (add-in + manifest + playground) and the Hugging Face Space.
 #   - a pull request from this repo: a Pages preview at https://pr-<n>.<project>.pages.dev with its
-#     own manifest. Fork PRs never deploy (no secrets for fork code).
+#     own manifest (<project> is the pages.dev label, see CF_PAGES_SUBDOMAIN). Fork PRs never deploy (no secrets for fork code).
 #
 # Repository variables (Settings → Secrets and variables → Actions → Variables):
 #   CF_PAGES_PROJECT    Cloudflare Pages project name, e.g. brieflint
+#   CF_PAGES_SUBDOMAIN  its pages.dev label if Cloudflare added a suffix (brieflint-4xa); optional
 #   HF_SPACE            Space id, e.g. owner/brieflint
 #   BRIEFLINT_API_BASE  the Space's API base, e.g. https://owner-brieflint.hf.space/v1
 # Repository secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, HF_TOKEN.
@@ -39,6 +40,7 @@ jobs:
         working-directory: addin
     env:
       PROJECT: ${{ vars.CF_PAGES_PROJECT }}
+      SUBDOMAIN: ${{ vars.CF_PAGES_SUBDOMAIN || vars.CF_PAGES_PROJECT }}
       PR: ${{ github.event.workflow_run.pull_requests[0].number }}
     steps:
       - uses: actions/checkout@v4
@@ -57,11 +59,11 @@ jobs:
           if [ -n "${PR}" ]; then
             # Branch aliases are lowercased, other characters become hyphens: pr-<n> is stable.
             echo "BRANCH=pr-${PR}" >> "$GITHUB_ENV"
-            echo "BRIEFLINT_PUBLIC_ORIGIN=https://pr-${PR}.${PROJECT}.pages.dev" >> "$GITHUB_ENV"
+            echo "BRIEFLINT_PUBLIC_ORIGIN=https://pr-${PR}.${SUBDOMAIN}.pages.dev" >> "$GITHUB_ENV"
             echo "BRIEFLINT_PREVIEW=1" >> "$GITHUB_ENV"
           else
             echo "BRANCH=main" >> "$GITHUB_ENV"
-            echo "BRIEFLINT_PUBLIC_ORIGIN=https://${PROJECT}.pages.dev" >> "$GITHUB_ENV"
+            echo "BRIEFLINT_PUBLIC_ORIGIN=https://${SUBDOMAIN}.pages.dev" >> "$GITHUB_ENV"
           fi
       - name: Build
         env:

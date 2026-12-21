@@ -103,19 +103,21 @@ def cors_origins() -> list[str]:
     return origins or list(DEFAULT_CORS_ORIGINS)
 
 
-_PAGES_PROJECT = re.compile(r"[a-z0-9][a-z0-9-]{0,57}")
+_PAGES_SUBDOMAIN = re.compile(r"[a-z0-9][a-z0-9-]{0,57}")
 
 
 def cors_preview_regex() -> str | None:
-    """Origins of this project's Cloudflare Pages previews (D43): https://<alias>.<project>.pages.dev,
-    anchored at both ends, so a lookalike such as <project>.pages.dev.evil.example or
-    x.<project>-evil.pages.dev is refused. Unset or malformed PAGES_PROJECT: no previews."""
-    project = os.environ.get("PAGES_PROJECT", "").strip()
-    if not _PAGES_PROJECT.fullmatch(project):
-        if project:
-            log.warning("PAGES_PROJECT is not a valid Pages project name: previews not allowed")
+    """Origins of this project's Cloudflare Pages previews (D43): https://<alias>.<sub>.pages.dev,
+    where <sub> is PAGES_SUBDOMAIN, the project's pages.dev label (the project name, or the name
+    plus a suffix if Cloudflare added one). Anchored at both ends, so a lookalike such as
+    <sub>.pages.dev.evil.example or x.<sub>-evil.pages.dev is refused. Unset or malformed: no
+    previews."""
+    sub = os.environ.get("PAGES_SUBDOMAIN", "").strip()
+    if not _PAGES_SUBDOMAIN.fullmatch(sub):
+        if sub:
+            log.warning("PAGES_SUBDOMAIN is not a valid pages.dev label: previews not allowed")
         return None
-    return rf"^https://[a-z0-9-]+\.{re.escape(project)}\.pages\.dev$"
+    return rf"^https://[a-z0-9-]+\.{re.escape(sub)}\.pages\.dev$"
 
 
 class EnvCORSMiddleware:
